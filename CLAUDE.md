@@ -1,6 +1,6 @@
 # Ghostbarkers: Manhattan Dash — La La Corgi Studios
 
-A single-file browser game (`index.html`, Three.js from CDN) made by **La La Corgi Studios** (Instagram: @lalacorgi.studios, domain: lalacorgi.com).
+A single-file browser game (`ghostbarkers/index.html`, Three.js from CDN) made by **La La Corgi Studios** (Instagram: @lalacorgi.studios, domain: lalacorgi.com).
 
 ## Purpose
 The game exists to **grow the @lalacorgi.studios Instagram** and **drive traffic to the merch store**. Keep it simple and fun for casual players; don't add complexity (no leaderboards, accounts, or friend-challenge links — these were deliberately removed).
@@ -17,7 +17,7 @@ The game exists to **grow the @lalacorgi.studios Instagram** and **drive traffic
 - Share text includes the player's score/stars and tags @lalacorgi.studios; plain link, no challenge params.
 - Personal best is stored in the browser's localStorage (`ghostbarkers_lalacorgi_best`).
 
-## Settings to edit (top of the `<script>` in index.html)
+## Settings to edit (top of the `<script>` in ghostbarkers/index.html)
 - `IG_URL`, `IG_HANDLE`
 - `SHOP_URL` — **still a placeholder**, must be replaced with the real store link
 - `DISCOUNT_CODE` / `DISCOUNT_LABEL` — **still placeholders** (`GHOSTPAW15`, `15% OFF`); must match a real code created in the store
@@ -26,11 +26,13 @@ The game exists to **grow the @lalacorgi.studios Instagram** and **drive traffic
 ## Working across two computers
 The project lives at `C:\LaLaCorgi\Games` on each computer and syncs through GitHub.
 - Repo: https://github.com/chiaicedtea/ghostbarkers (public, account `chiaicedtea`)
-- Live game (GitHub Pages): https://chiaicedtea.github.io/ghostbarkers/ — a custom domain like play.lalacorgi.com may be added later
+- Site layout (multi-game hub): the repo root `index.html` is the La La Corgi Studios games landing page; each game lives in its own folder (Ghostbarkers is in `ghostbarkers/`), shared images in `assets/`. Links in the landing page are relative so it works at any address.
+- Hosting: Cloudflare Pages at https://play.lalacorgi.com/ (game at https://play.lalacorgi.com/ghostbarkers/). Cloudflare settings: no build command, output directory `/`, deploys from `main`.
+- Old GitHub Pages address https://chiaicedtea.github.io/ghostbarkers/ now shows the landing page; the game there is at /ghostbarkers/ghostbarkers/.
 - Second-computer setup steps: `SETUP-OTHER-COMPUTER.md`
 - Start of a session: pull the latest from GitHub.
 - End of a session: commit and push.
-- The game is published with GitHub Pages from the `main` branch.
+- The site is published from the `main` branch (Cloudflare Pages redeploys on every push).
 
 ## When editing
 - Make targeted edits; the owner wants everything else in the game kept as-is.
