@@ -1379,7 +1379,8 @@
         // =====================================================================
         const IG_HANDLE = 'lalacorgi.studios';
         const IG_URL = 'https://www.instagram.com/lalacorgi.studios/';
-        const SHOP_URL = 'https://YOUR-MERCH-STORE.com';   // TODO: replace with your merch store link
+        const SHOP_URL = 'https://lalacorgi.com/';        // La La Corgi merch store
+        const GAME_URL = 'https://play.lalacorgi.com/ghostbarkers/'; // link used in Share (always the real site, even on previews)
         const DISCOUNT_CODE = 'GHOSTPAW15';                // TODO: replace with your real store code
         const DISCOUNT_LABEL = '15% OFF';                  // TODO: match what the code gives
         const BEST_SCORE_KEY = 'ghostbarkers_lalacorgi_best';
@@ -4966,7 +4967,7 @@
 
         function shareGameWithFriends(withScore = false) {
             try {
-                const shareUrl = window.location.href.split('?')[0].split('#')[0];
+                const shareUrl = GAME_URL;
                 const starStr = '⭐'.repeat(lastStars);
                 const shareText = withScore && score > 0
                     ? `🐾⚡ I scored ${score.toLocaleString()} pts ${starStr} in Ghostbarkers: Manhattan Dash with Ghostbarker the corgi! Can you beat me? Follow @${IG_HANDLE}`
