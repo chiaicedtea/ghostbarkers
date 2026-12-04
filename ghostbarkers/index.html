@@ -835,6 +835,14 @@
 
         .primary-btn:active { transform: translateY(3px); }
 
+        /* Try Again / Play Again on the results card: the biggest, brightest button */
+        .primary-btn.restart-big {
+            padding: 18px 18px;
+            font-size: 1.25rem;
+            margin-bottom: 12px;
+        }
+        #restart-btn.secondary-btn { margin-bottom: 8px; }
+
         .btn-row {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -1228,15 +1236,16 @@
             </div>
 
             <button id="next-round-btn" class="primary-btn hidden">NEXT ROUND →</button>
+            <!-- Big main button when the run is over; small outlined one under NEXT ROUND -->
+            <button id="restart-btn" class="primary-btn restart-big">PLAY AGAIN</button>
             <div class="btn-row">
                 <a id="end-shop-btn" class="shop-btn" target="_blank" rel="noopener">🛍️ SHOP MERCH</a>
                 <a id="end-ig-btn" class="ig-btn" target="_blank" rel="noopener">📸 FOLLOW LA LA</a>
             </div>
             <div class="btn-row">
-                <button id="restart-btn" class="secondary-btn">PLAY AGAIN</button>
                 <button id="end-share-btn" class="share-btn">SHARE 📲</button>
+                <button id="back-menu-btn" class="secondary-btn">MAIN MENU</button>
             </div>
-            <button id="back-menu-btn" class="secondary-btn" style="margin-top:0;">MAIN MENU</button>
         </div>
     </div>
 
@@ -5415,6 +5424,7 @@
                 endTitleEl.textContent = 'TOP GHOSTBARKER!';
                 nextRoundBtn.classList.add('hidden');
                 restartBtn.textContent = 'PLAY AGAIN';
+                restartBtn.className = 'primary-btn restart-big';
                 fireworkTimer = 0.05;
                 audio.playRoundClear();
             } else if (roundCleared) {
@@ -5423,6 +5433,7 @@
                 nextRoundBtn.classList.remove('hidden');
                 nextRoundBtn.textContent = `NEXT: ROUND ${ROUNDS[currentRoundIdx + 1].num} →`;
                 restartBtn.textContent = 'RESTART RUN';
+                restartBtn.className = 'secondary-btn';
                 fireworkTimer = 0.05;
                 audio.playRoundClear();
             } else {
@@ -5430,6 +5441,7 @@
                 endTitleEl.textContent = 'PATROL OVER!';
                 nextRoundBtn.classList.add('hidden');
                 restartBtn.textContent = 'TRY AGAIN';
+                restartBtn.className = 'primary-btn restart-big';
                 audio.stopMusic();
             }
 
