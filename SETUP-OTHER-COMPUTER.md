@@ -3,7 +3,7 @@
 One-time setup so you can work on Ghostbarkers from either computer.
 
 - GitHub project: https://github.com/chiaicedtea/ghostbarkers
-- Live game: https://chiaicedtea.github.io/ghostbarkers/
+- Live game: https://play.lalacorgi.com/ghostbarkers/ (games hub: https://play.lalacorgi.com/)
 
 ## Easiest: let Claude Code do it
 Open Claude Code on the other computer and say:
