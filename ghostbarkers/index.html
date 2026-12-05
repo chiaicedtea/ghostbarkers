@@ -4824,7 +4824,85 @@
             groundRing.position.y = 0.06;
             g.add(groundRing);
 
+            g.userData.groundRing = groundRing;
+            addPickupGlow(g, ringCol);
             return g;
+        }
+
+        // Pickup "treasure" look so power-ups never read as obstacles: a soft colored halo,
+        // a glowing light pillar from the street, and twinkling sparkles orbiting the item.
+        // Textures, geometry and materials are shared, so this stays cheap on phones.
+        let pickupTex = null;
+        function addPickupGlow(g, col) {
+            if (!pickupTex) {
+                pickupTex = {
+                    halo: makeGlowTexture(64, [[0, 'rgba(255,255,255,0.95)'], [0.35, 'rgba(255,255,255,0.45)'], [1, 'rgba(255,255,255,0)']]),
+                    flare: makeFlareTexture(64),
+                    pillar: (() => {
+                        const c = document.createElement('canvas');
+                        c.width = 4; c.height = 64;
+                        const x = c.getContext('2d');
+                        const grd = x.createLinearGradient(0, 0, 0, 64);
+                        grd.addColorStop(0, 'rgba(255,255,255,0)');
+                        grd.addColorStop(1, 'rgba(255,255,255,0.75)');
+                        x.fillStyle = grd;
+                        x.fillRect(0, 0, 4, 64);
+                        return new THREE.CanvasTexture(c);
+                    })()
+                };
+            }
+            const add = (key, make) => sharedFxMat(key + col, make);
+            const halo = new THREE.Sprite(add('puHalo', () => new THREE.SpriteMaterial({
+                map: pickupTex.halo, color: col, transparent: true, opacity: 0.85,
+                blending: THREE.AdditiveBlending, depthWrite: false
+            })));
+            halo.geometry.userData.shared = true;
+            halo.position.y = 1.25;
+            halo.scale.set(2.5, 2.5, 1);
+            g.add(halo);
+
+            const pillar = new THREE.Mesh(
+                sharedFxGeo('puPillar', () => new THREE.CylinderGeometry(0.62, 0.62, 3.2, 14, 1, true)),
+                add('puPillar', () => new THREE.MeshBasicMaterial({
+                    map: pickupTex.pillar, color: col, transparent: true, opacity: 0.55,
+                    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+                }))
+            );
+            pillar.position.y = 1.6;
+            g.add(pillar);
+
+            const sparkMat = add('puSpark', () => new THREE.SpriteMaterial({
+                map: pickupTex.flare, color: 0xffffff, transparent: true, opacity: 1,
+                blending: THREE.AdditiveBlending, depthWrite: false
+            }));
+            const sparks = [];
+            for (let k = 0; k < 3; k++) {
+                const sp = new THREE.Sprite(sparkMat);
+                g.add(sp);
+                sparks.push(sp);
+            }
+            g.userData.halo = halo;
+            g.userData.pillar = pillar;
+            g.userData.sparks = sparks;
+            g.userData.phase = Math.random() * Math.PI * 2;
+        }
+
+        function animatePickupGlow(g, t) {
+            const u = g.userData;
+            if (!u.halo) return;
+            const p = t + u.phase;
+            // the item bobs, but its street ring and light pillar stay planted on the road
+            u.groundRing.position.y = 0.06 - g.position.y;
+            u.pillar.position.y = 1.6 - g.position.y;
+            const hs = 2.4 + Math.sin(p * 5.0) * 0.35;
+            u.halo.scale.set(hs, hs, 1);
+            u.sparks.forEach((sp, k) => {
+                const a = p * 2.2 + k * (Math.PI * 2 / 3);
+                sp.position.set(Math.cos(a) * 0.95, 1.25 + Math.sin(p * 3 + k * 2) * 0.45, Math.sin(a) * 0.95);
+                const tw = Math.max(0, Math.sin(p * 6 + k * 2.1));
+                const s = 0.25 + tw * 0.4;
+                sp.scale.set(s, s, 1);
+            });
         }
 
         // =====================================================================
@@ -6632,7 +6710,8 @@
                                 ent.mesh.userData.spinB.rotation.x += dt * 2.6;
                                 ent.mesh.userData.spinB.rotation.y -= dt * 2.2;
                             }
-                            ent.mesh.position.y = Math.sin(tSec * 4.5 + ent.z * 0.2) * 0.16;
+                            ent.mesh.position.y = 0.25 + Math.sin(tSec * 4.5 + ent.z * 0.2) * 0.28;
+                            animatePickupGlow(ent.mesh, tSec);
                         }
 
                         ent.mesh.position.z = ent.z;
@@ -6644,6 +6723,7 @@
                         if (Math.abs(ent.z) < zRange && absDX < ent.hitRadius) {
                             if (ent.kind === 'powerup') {
                                 audio.playPowerup();
+                                spawnBurstParticles(new THREE.Vector3(ent.x, 1.4, 0), 0xffffff, 12);
                                 powerupFlashEl.style.opacity = '0.85';
                                 setTimeout(() => { powerupFlashEl.style.opacity = '0'; }, 140);
 
