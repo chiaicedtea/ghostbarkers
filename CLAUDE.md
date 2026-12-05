@@ -15,6 +15,7 @@ The game exists to **grow the @lalacorgi.studios Instagram** and **drive traffic
 - **3 stars unlocks a merch discount code** (tap to copy). Fewer stars shows a locked teaser.
 - End screen buttons: Shop Merch, Follow La La (Instagram), Play Again, Share, Main Menu.
 - Share text includes the player's score/stars and tags @lalacorgi.studios; plain link, no challenge params.
+- First-time players get a short "how to play" demo after the intro (a corgi paw swipes ◀ ▶, taps, swipes ▲ while Ghostbarker copies it). Shown once per browser (localStorage `ghostbarkers_lalacorgi_tutorial_seen`), skippable after 1.2s. Clear that key to see it again.
 - Personal best is stored in the browser's localStorage (`ghostbarkers_lalacorgi_best`).
 
 ## Settings to edit (top of the `<script>` in ghostbarkers/index.html)

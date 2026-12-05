@@ -584,6 +584,137 @@
             transform: translateX(-50%) translateY(0);
         }
 
+        /* First-time "how to play" demo: a corgi paw acts out each gesture while Ghostbarker copies it */
+        #tutorial-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 14;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.35s ease;
+        }
+        #tutorial-overlay.show { opacity: 1; }
+        #tutorial-overlay.hidden { display: none; }
+        .tut-card {
+            position: absolute;
+            top: max(19%, 140px);
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(88vw, 380px);
+            text-align: center;
+            background: rgba(9, 14, 32, 0.84);
+            border: 2px solid rgba(0, 245, 255, 0.55);
+            border-radius: 22px;
+            padding: 12px 16px 12px;
+            box-shadow: 0 0 22px rgba(0, 245, 255, 0.28), 0 10px 30px rgba(0, 0, 0, 0.45);
+        }
+        .tut-kicker {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.62rem;
+            font-weight: 800;
+            letter-spacing: 0.22em;
+            color: #ff7ac8;
+        }
+        .tut-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(1.15rem, 5.6vw, 1.55rem);
+            font-weight: 900;
+            letter-spacing: 0.04em;
+            color: var(--neon-yellow);
+            text-shadow: 0 0 12px rgba(255, 213, 0, 0.55);
+            margin: 4px 0 2px;
+        }
+        .tut-label.pop { animation: tutPop 0.38s cubic-bezier(0.2, 1.6, 0.4, 1); }
+        @keyframes tutPop {
+            0% { transform: scale(0.7); opacity: 0.2; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .tut-sub {
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: #e2e8f0;
+        }
+        .tut-keys {
+            margin-top: 5px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #94a3b8;
+        }
+        .tut-keys kbd {
+            display: inline-block;
+            min-width: 1.6em;
+            padding: 1px 5px;
+            margin: 0 1px;
+            border-radius: 5px;
+            border: 1px solid rgba(148, 163, 184, 0.6);
+            border-bottom-width: 2px;
+            background: rgba(30, 41, 59, 0.9);
+            color: #f8fafc;
+            font-family: inherit;
+            font-size: 0.7rem;
+        }
+        .tut-dots { margin-top: 8px; display: flex; justify-content: center; gap: 7px; }
+        .tut-dots span {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: rgba(148, 163, 184, 0.45);
+            transition: background 0.2s ease, transform 0.2s ease;
+        }
+        .tut-dots span.on { background: var(--neon-cyan); transform: scale(1.3); box-shadow: 0 0 8px var(--neon-cyan); }
+        .tut-dots span.done { background: var(--neon-green); }
+        .tut-stage {
+            position: absolute;
+            left: 50%;
+            top: 54%;
+            width: 0;
+            height: 0;
+        }
+        .tut-trail {
+            position: absolute;
+            border-radius: 999px;
+            background: linear-gradient(90deg, rgba(0, 245, 255, 0.1), rgba(0, 245, 255, 0.95));
+            box-shadow: 0 0 16px rgba(0, 245, 255, 0.85);
+            opacity: 0;
+        }
+        .tut-trail.vertical { background: linear-gradient(0deg, rgba(57, 255, 20, 0.1), rgba(57, 255, 20, 0.95)); box-shadow: 0 0 16px rgba(57, 255, 20, 0.85); }
+        .tut-trail.reverse { background: linear-gradient(270deg, rgba(0, 245, 255, 0.1), rgba(0, 245, 255, 0.95)); }
+        .tut-paw {
+            position: absolute;
+            left: -34px;
+            top: -34px;
+            width: 68px;
+            height: 68px;
+            opacity: 0;
+            will-change: transform, opacity;
+            filter: drop-shadow(0 0 10px rgba(0, 245, 255, 0.75)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+        }
+        .tut-paw .pad, .tut-paw .bean { position: absolute; background: #ff9ec7; border: 3px solid #fff4e6; }
+        .tut-paw .pad { left: 14px; top: 30px; width: 40px; height: 32px; border-radius: 48% 48% 42% 42% / 56% 56% 44% 44%; }
+        .tut-paw .bean { width: 17px; height: 20px; border-radius: 50%; }
+        .tut-paw .b1 { left: 2px; top: 16px; transform: rotate(-24deg); }
+        .tut-paw .b2 { left: 16px; top: 2px; transform: rotate(-8deg); }
+        .tut-paw .b3 { left: 35px; top: 2px; transform: rotate(8deg); }
+        .tut-paw .b4 { left: 49px; top: 16px; transform: rotate(24deg); }
+        .tut-skip {
+            position: absolute;
+            left: 50%;
+            bottom: max(22px, env(safe-area-inset-bottom));
+            transform: translateX(-50%);
+            background: rgba(9, 14, 32, 0.8);
+            border: 1px solid rgba(255, 122, 200, 0.5);
+            border-radius: 999px;
+            padding: 7px 14px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.62rem;
+            font-weight: 800;
+            letter-spacing: 0.14em;
+            color: rgba(248, 250, 252, 0.8);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            white-space: nowrap;
+        }
+        .tut-skip.show { opacity: 1; }
+        @media (min-width: 700px) and (min-height: 600px) { .tut-paw { zoom: 1.3; } }
+
         #round-banner {
             position: fixed;
             top: 36%;
@@ -1142,6 +1273,22 @@
     <div id="popup-layer"></div>
     <div id="share-toast">CHALLENGE LINK COPIED!</div>
     <div id="gesture-hint">SWIPE ◀ ▶ MOVE &nbsp;•&nbsp; SWIPE ▲ JUMP FENCES &nbsp;•&nbsp; TAP TO SHOOT</div>
+
+    <!-- First-time controls demo -->
+    <div id="tutorial-overlay" class="hidden" aria-live="polite">
+        <div class="tut-card">
+            <div class="tut-kicker">HOW TO PLAY</div>
+            <div class="tut-label" id="tut-label">SWIPE ◀ ▶ TO MOVE</div>
+            <div class="tut-sub" id="tut-sub">One swipe = one lane</div>
+            <div class="tut-keys" id="tut-keys"></div>
+            <div class="tut-dots" id="tut-dots"><span></span><span></span><span></span></div>
+        </div>
+        <div class="tut-stage">
+            <div class="tut-trail" id="tut-trail"></div>
+            <div class="tut-paw" id="tut-paw"><span class="bean b1"></span><span class="bean b2"></span><span class="bean b3"></span><span class="bean b4"></span><span class="pad"></span></div>
+        </div>
+        <div class="tut-skip" id="tut-skip">TAP TO SKIP</div>
+    </div>
 
     <!-- Paused after switching apps mid-run -->
     <div id="pause-overlay" class="hidden" role="button" aria-label="Tap to keep playing">
@@ -2631,7 +2778,7 @@
         let shockwaves = [];
 
         // Game State
-        let gameState = 'MENU'; // MENU | INTRO | PLAYING | ROUND_CLEAR | GAME_OVER
+        let gameState = 'MENU'; // MENU | INTRO | TUTORIAL | PLAYING | ROUND_CLEAR | GAME_OVER
         let gamePaused = false;  // frozen mid-run after the player switched apps; tap to continue
 
         // Corgi close-ups: Ghostbarker faces the camera to say hi before a run (INTRO)
@@ -2642,6 +2789,27 @@
         let poseBlend = 0;          // 0 = chase cam from behind, 1 = front close-up
         let poseConfettiTimer = 0;
         let introsPlayed = 0;
+        // First-time controls demo (runs once per browser, between the intro and Round 1)
+        const TUTORIAL_KEY = 'ghostbarkers_lalacorgi_tutorial_seen';
+        let tutorialSeen = (() => { try { return localStorage.getItem(TUTORIAL_KEY) === '1'; } catch (e) { return false; } })();
+        let tutorialTime = 0;
+        let tutorialStep = -1;
+        let tutorialActionIdx = 0;
+        let tutorialBeam = 0;
+        const TUTORIAL_SKIP_GRACE = 1.2;
+        const TUTORIAL_END = 7.0;
+        const TUTORIAL_STEPS = [
+            { at: 0.0, label: 'SWIPE ◀ ▶ TO MOVE', sub: 'One swipe = one lane. Dodge cones & cabs!', keys: 'Keys: <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>' },
+            { at: 3.0, label: 'TAP TO SHOOT', sub: 'Tap anywhere to blast the ghosts!', keys: 'Key: <kbd>SPACE</kbd> (hold to keep firing)' },
+            { at: 5.0, label: 'SWIPE ▲ TO JUMP', sub: 'Hop over the police fences!', keys: 'Keys: <kbd>↑</kbd> or <kbd>W</kbd>' }
+        ];
+        // What the paw acts out (t = moment the gesture lands)
+        const TUTORIAL_GESTURES = [
+            { t: 0.7, type: 'swipe', dx: -1, dy: 0 },
+            { t: 1.8, type: 'swipe', dx: 1, dy: 0 },
+            { t: 3.35, type: 'tap', taps: [0, 0.8] },
+            { t: 5.45, type: 'swipe', dx: 0, dy: -1, side: 1 }
+        ];
         let pendingEndScreen = false;
         // Camera framing that moves the celebrating corgi into the space the results card leaves free
         let viewOffX = 0, viewOffY = 0, viewZoom = 1, viewAdjActive = false;
@@ -2736,6 +2904,14 @@
         const popupLayerEl = document.getElementById('popup-layer');
         const shareToastEl = document.getElementById('share-toast');
         const gestureHintEl = document.getElementById('gesture-hint');
+        const tutorialEl = document.getElementById('tutorial-overlay');
+        const tutLabelEl = document.getElementById('tut-label');
+        const tutSubEl = document.getElementById('tut-sub');
+        const tutKeysEl = document.getElementById('tut-keys');
+        const tutSkipEl = document.getElementById('tut-skip');
+        const tutPawEl = document.getElementById('tut-paw');
+        const tutTrailEl = document.getElementById('tut-trail');
+        const tutDotEls = Array.from(document.querySelectorAll('#tut-dots span'));
         const roundBannerEl = document.getElementById('round-banner');
         const bannerTitleEl = document.getElementById('banner-title');
         const bannerSubtitleEl = document.getElementById('banner-subtitle');
@@ -5329,6 +5505,7 @@
                 startScreenEl.classList.add('hidden');
                 endScreenEl.classList.add('hidden');
                 pendingEndScreen = false;
+                if (!tutorialEl.classList.contains('hidden')) hideTutorial();
 
                 if (resetRun) {
                     // Ghostbarker turns to the camera to say hi, then the run begins
@@ -5425,8 +5602,158 @@
             poseTimer = 0;
             hidePoseCaption();
             hudEl.style.display = 'flex';
+            if (!tutorialSeen && currentRoundIdx === 0) {
+                startTutorial();
+                return;
+            }
             gameState = 'PLAYING';
             showRoundBanner(currentRoundIdx);
+        }
+
+        function startTutorial() {
+            gameState = 'TUTORIAL';
+            tutorialTime = 0;
+            tutorialStep = -1;
+            tutorialActionIdx = 0;
+            tutorialBeam = 0;
+            const desktop = !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+            tutKeysEl.style.display = desktop ? '' : 'none';
+            tutSkipEl.textContent = desktop ? 'CLICK OR PRESS ANY KEY TO SKIP' : 'TAP TO SKIP';
+            tutSkipEl.classList.remove('show');
+            tutorialEl.classList.remove('hidden');
+            void tutorialEl.offsetWidth;
+            tutorialEl.classList.add('show');
+        }
+
+        function endTutorial() {
+            if (gameState !== 'TUTORIAL') return;
+            tutorialSeen = true;
+            try { localStorage.setItem(TUTORIAL_KEY, '1'); } catch (e) {}
+            hideTutorial();
+            gameState = 'PLAYING';
+            showRoundBanner(currentRoundIdx);
+        }
+
+        function hideTutorial() {
+            tutorialEl.classList.remove('show');
+            tutorialEl.classList.add('hidden');
+            tutorialBeam = 0;
+            if (beamGroup) beamGroup.visible = false;
+            if (beamLight) beamLight.intensity = 0;
+            audio.setBeamHum(false);
+        }
+
+        function trySkipTutorial() {
+            if (gameState !== 'TUTORIAL' || tutorialTime < TUTORIAL_SKIP_GRACE) return;
+            endTutorial();
+        }
+
+        // Runs each frame during the demo: moves the paw, and has Ghostbarker copy each gesture.
+        // Returns true while the demo blaster is firing.
+        function updateTutorial(dt, tSec) {
+            tutorialTime += dt;
+            const t = tutorialTime;
+            if (t >= TUTORIAL_END) { endTutorial(); return false; }
+
+            let step = 0;
+            TUTORIAL_STEPS.forEach((s, i) => { if (t >= s.at) step = i; });
+            if (step !== tutorialStep) {
+                tutorialStep = step;
+                const s = TUTORIAL_STEPS[step];
+                tutLabelEl.textContent = s.label;
+                tutSubEl.textContent = s.sub;
+                tutKeysEl.innerHTML = s.keys;
+                tutLabelEl.classList.remove('pop');
+                void tutLabelEl.offsetWidth;
+                tutLabelEl.classList.add('pop');
+                tutDotEls.forEach((d, i) => {
+                    d.classList.toggle('on', i === step);
+                    d.classList.toggle('done', i < step);
+                });
+            }
+            if (t >= TUTORIAL_SKIP_GRACE) tutSkipEl.classList.add('show');
+
+            // Fire each gesture's move at the moment the paw lands it
+            const actions = [];
+            TUTORIAL_GESTURES.forEach(g => {
+                if (g.type === 'tap') g.taps.forEach(o => actions.push({ at: g.t + o, g }));
+                else actions.push({ at: g.t + 0.16, g });
+            });
+            while (tutorialActionIdx < actions.length && t >= actions[tutorialActionIdx].at) {
+                const g = actions[tutorialActionIdx].g;
+                tutorialActionIdx++;
+                if (g.type === 'tap') {
+                    tutorialBeam = 0.5;
+                    audio.playProtonZap();
+                    const r = tutPawEl.getBoundingClientRect();
+                    spawnTapRipple(r.left + r.width / 2, r.top + r.height / 2);
+                } else if (g.dy < 0) {
+                    triggerJump();
+                } else {
+                    switchLane(g.dx);
+                }
+            }
+
+            // Paw pose
+            const dist = Math.min(96, window.innerWidth * 0.22);
+            let px = 0, py = 0, op = 0, sc = 1, trail = null;
+            for (const g of TUTORIAL_GESTURES) {
+                const len = g.type === 'tap' ? g.taps[g.taps.length - 1] + 0.55 : 0.75;
+                const u = t - g.t;
+                if (u < -0.35 || u > len) continue;
+                op = u < -0.15 ? (u + 0.35) / 0.2 : (u > len - 0.3 ? (len - u) / 0.3 : 1);
+                if (g.type === 'tap') {
+                    py = dist * 0.15;
+                    sc = 1;
+                    g.taps.forEach(o => {
+                        const v = u - o;
+                        if (v >= -0.12 && v < 0) sc = Math.min(sc, 1 + v / 0.12 * 0.22);
+                        else if (v >= 0 && v < 0.2) sc = Math.min(sc, 0.78 + (v / 0.2) * 0.22);
+                    });
+                } else {
+                    const p = THREE.MathUtils.clamp(u / 0.32, 0, 1);
+                    const e = 1 - Math.pow(1 - p, 3);
+                    // Jump demo swipes beside Ghostbarker so the paw doesn't cover the hop
+                    const sx = -g.dx * dist * 0.5 + (g.side || 0) * dist * 1.1, sy = -g.dy * dist * 0.5;
+                    px = sx + g.dx * dist * e;
+                    py = sy + g.dy * dist * e;
+                    sc = u < 0 ? 1.08 + u * 0.2 : (u < 0.32 ? 0.9 : 0.9 + Math.min(1, (u - 0.32) / 0.2) * 0.1);
+                    if (u >= 0) trail = { sx, sy, ex: px, ey: py, g, a: op };
+                }
+                break;
+            }
+            tutPawEl.style.opacity = op.toFixed(3);
+            tutPawEl.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) scale(${sc.toFixed(3)})`;
+            if (trail) {
+                const th = 14;
+                const vertical = trail.g.dy !== 0;
+                tutTrailEl.className = 'tut-trail' + (vertical ? ' vertical' : (trail.g.dx < 0 ? ' reverse' : ''));
+                const x0 = Math.min(trail.sx, trail.ex), x1 = Math.max(trail.sx, trail.ex);
+                const y0 = Math.min(trail.sy, trail.ey), y1 = Math.max(trail.sy, trail.ey);
+                tutTrailEl.style.left = (vertical ? x0 - th / 2 : x0) + 'px';
+                tutTrailEl.style.top = (vertical ? y0 : -th / 2) + 'px';
+                tutTrailEl.style.width = (vertical ? th : Math.max(1, x1 - x0)) + 'px';
+                tutTrailEl.style.height = (vertical ? Math.max(1, y1 - y0) : th) + 'px';
+                tutTrailEl.style.opacity = (trail.a * 0.9).toFixed(3);
+            } else {
+                tutTrailEl.style.opacity = '0';
+            }
+
+            // Demo blaster: a short straight beam, no energy cost
+            if (tutorialBeam > 0) {
+                tutorialBeam -= dt;
+                wandTipMesh.getWorldPosition(_beamStart);
+                _beamFar.set(corgiX, 1.38 + corgiY * 0.4, -MAX_BEAM_RANGE);
+                updateLiveProtonBeam(_beamStart, _beamFar, false, tSec);
+                audio.setBeamHum(true);
+                if (roadShaderMat) roadShaderMat.uniforms.uBeamActive.value = 1.0;
+                return true;
+            }
+            beamGroup.visible = false;
+            beamLight.intensity = 0;
+            audio.setBeamHum(false);
+            if (roadShaderMat) roadShaderMat.uniforms.uBeamActive.value = 0.0;
+            return false;
         }
 
         function finishCelebration() {
@@ -5569,7 +5896,7 @@
         }
 
         function switchLane(delta) {
-            if (gameState !== 'PLAYING') return;
+            if (gameState !== 'PLAYING' && gameState !== 'TUTORIAL') return;
             const next = Math.max(0, Math.min(4, currentLane + delta));
             if (next !== currentLane) {
                 lastAvoidedLane = currentLane;
@@ -5583,7 +5910,7 @@
         }
 
         function triggerJump() {
-            if (gameState !== 'PLAYING') return;
+            if (gameState !== 'PLAYING' && gameState !== 'TUTORIAL') return;
             if (jumpTimer > 0) return; // Already airborne
             jumpTimer = JUMP_DURATION;
             laneHopTimer = 0;
@@ -5635,6 +5962,7 @@
 
             container.addEventListener('pointerdown', (e) => {
                 if (poseMode !== 'none' && trySkipPose()) { e.preventDefault(); return; }
+                if (gameState === 'TUTORIAL') { e.preventDefault(); trySkipTutorial(); return; }
                 if (gameState !== 'PLAYING') return;
                 if (e.target.closest('button') || e.target.closest('input')) return;
                 e.preventDefault();
@@ -5777,6 +6105,11 @@
                     return;
                 }
                 if (poseMode !== 'none' && !e.repeat && trySkipPose()) { e.preventDefault(); return; }
+                if (gameState === 'TUTORIAL') {
+                    if (!e.repeat) trySkipTutorial();
+                    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+                    return;
+                }
                 if (gameState !== 'PLAYING') return;
                 if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
                     if (!e.repeat) switchLane(-1);
@@ -6746,6 +7079,8 @@
                         }
                     }
                 }
+
+                if (gameState === 'TUTORIAL') activelyFiring = updateTutorial(dt, tSec);
 
                 updateChainArcs(dt, gameState === 'PLAYING' ? runSpeed * dt : 0);
 
