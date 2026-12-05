@@ -19,7 +19,8 @@ The game exists to **grow the @lalacorgi.studios Instagram** and **drive traffic
 
 ## Settings to edit (top of the `<script>` in ghostbarkers/index.html)
 - `IG_URL`, `IG_HANDLE`
-- `SHOP_URL` — **still a placeholder**, must be replaced with the real store link
+- `SHOP_URL` — the merch store (https://lalacorgi.com)
+- `GAME_URL` — the link Share always uses (https://play.lalacorgi.com/ghostbarkers/), so previews and old addresses still share the real site
 - `DISCOUNT_CODE` / `DISCOUNT_LABEL` — **still placeholders** (`GHOSTPAW15`, `15% OFF`); must match a real code created in the store
 - Shop links automatically get `utm_source=ghostbarkers_game` tags for analytics.
 
