@@ -2842,6 +2842,8 @@
         let chainTimer = 0;         // Round 3: busts arc lightning to nearby ghosts
         let firstNewEnemySpawned = false;
         let boostDropsSpawned = 0;
+        let boostRandomDrops = 0;
+        const BOOST_RANDOM_MAX = 1; // extra random drops of the round's blaster boost, on top of the 2 sure ones
         // Each round's blaster boost drops twice for sure: once in your lane early on so you
         // learn it, then again in a random lane as the round speeds up toward the finish.
         const BOOST_DROP_TIMES = [5.0, 18.0];
@@ -5545,6 +5547,7 @@
                 chainTimer = 0;
                 firstNewEnemySpawned = false;
                 boostDropsSpawned = 0;
+                boostRandomDrops = 0;
                 combo = 0;
                 comboTimer = 0;
                 setFeverState(false);
@@ -6359,9 +6362,11 @@
 
             // 1) 4 Colorful Power-Ups
             if (roll < cfg.powerupChance) {
-                const puChoices = cfg.powerups.slice();
+                let puChoices = cfg.powerups.slice();
+                if (boostRandomDrops >= BOOST_RANDOM_MAX) puChoices = puChoices.filter(t => t !== cfg.boost);
                 if (lives < 3) for (let m = 0; m < cfg.medboneWeight; m++) puChoices.push('medbone');
                 const puType = puChoices[Math.floor(Math.random() * puChoices.length)];
+                if (puType === cfg.boost) boostRandomDrops++;
                 entity = makePowerupEntity(puType, lane, z);
             }
             // 2) Spectral Ghosts & Stay Puft Mini-Bosses
