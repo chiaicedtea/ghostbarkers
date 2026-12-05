@@ -631,6 +631,41 @@
 
         #round-banner #banner-new:empty { display: none; }
 
+        /* Paused (shown when the player comes back after switching apps mid-run) */
+        #pause-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 30;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            text-align: center;
+            cursor: pointer;
+            background: rgba(4, 6, 16, 0.62);
+            -webkit-tap-highlight-color: transparent;
+            touch-action: none;
+        }
+        #pause-overlay h2 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(1.7rem, 6.5vw, 2.7rem);
+            font-weight: 900;
+            color: var(--neon-yellow);
+            text-shadow: 0 0 24px rgba(255, 213, 0, 0.9), 0 4px 12px #000;
+            letter-spacing: 0.08em;
+        }
+        #pause-overlay p {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(0.72rem, 3vw, 0.95rem);
+            font-weight: 800;
+            color: var(--neon-cyan);
+            text-shadow: 0 0 14px rgba(0, 245, 255, 0.95), 0 2px 6px #000;
+            letter-spacing: 0.12em;
+            animation: pausePulse 1.4s ease-in-out infinite;
+        }
+        @keyframes pausePulse { 50% { opacity: 0.45; } }
+
         /* Corgi close-up caption (start-of-run hello + round-clear celebration) */
         #pose-caption {
             position: fixed;
@@ -1108,6 +1143,12 @@
     <div id="share-toast">CHALLENGE LINK COPIED!</div>
     <div id="gesture-hint">SWIPE ◀ ▶ MOVE &nbsp;•&nbsp; SWIPE ▲ JUMP FENCES &nbsp;•&nbsp; TAP TO SHOOT</div>
 
+    <!-- Paused after switching apps mid-run -->
+    <div id="pause-overlay" class="hidden" role="button" aria-label="Tap to keep playing">
+        <h2>PAUSED</h2>
+        <p>TAP TO KEEP PLAYING</p>
+    </div>
+
     <!-- Round Announcement Banner -->
     <div id="round-banner">
         <h2 id="banner-title">ROUND 1</h2>
@@ -1403,6 +1444,7 @@
                 this.muted = false;
 
                 this.isPlayingMusic = false;
+                this.hiddenSuspended = false;
                 this.bpm = 118;
                 this.intensity = 1;
                 this.step = 0;
@@ -1439,7 +1481,8 @@
                         const data = this.noiseBuffer.getChannelData(0);
                         for (let i = 0; i < sr; i++) data[i] = Math.random() * 2 - 1;
                     }
-                    if (this.ctx && this.ctx.state === 'suspended') {
+                    // 'interrupted' is iOS Safari's state after switching apps or a phone call
+                    if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') {
                         const p = this.ctx.resume();
                         if (p && typeof p.catch === 'function') p.catch(() => {});
                     }
@@ -1453,6 +1496,23 @@
                         this.masterGain.gain.setTargetAtTime(mute ? 0 : 0.84, this.ctx.currentTime, 0.03);
                     }
                 } catch (e) {}
+            }
+
+            // Silence everything while the page is hidden (switched apps, locked phone)
+            suspendForHidden() {
+                try {
+                    if (this.ctx && this.ctx.state !== 'closed') {
+                        this.hiddenSuspended = true;
+                        const p = this.ctx.suspend();
+                        if (p && typeof p.catch === 'function') p.catch(() => {});
+                    }
+                } catch (e) {}
+            }
+
+            resumeAfterHidden() {
+                if (!this.hiddenSuspended) return;
+                this.hiddenSuspended = false;
+                this.init();
             }
 
             midiToFreq(midi) {
@@ -2572,6 +2632,7 @@
 
         // Game State
         let gameState = 'MENU'; // MENU | INTRO | PLAYING | ROUND_CLEAR | GAME_OVER
+        let gamePaused = false;  // frozen mid-run after the player switched apps; tap to continue
 
         // Corgi close-ups: Ghostbarker faces the camera to say hi before a run (INTRO)
         // and celebrates after each round clear. Both are short and tap-to-skip.
@@ -5657,8 +5718,64 @@
             window.addEventListener('pointerup', handlePointerEnd);
             window.addEventListener('pointercancel', handlePointerEnd);
 
+            // Leaving the page (switching apps, locking the phone, changing tabs):
+            // silence music + sound, and freeze a run in progress behind a "tap to keep playing" card.
+            const pauseOverlayEl = document.getElementById('pause-overlay');
+            const pauseForHidden = () => {
+                audio.suspendForHidden();
+                if (gameState === 'PLAYING' && !gamePaused) {
+                    gamePaused = true;
+                    isFiringHeld = false;
+                    activePointerId = null;
+                    gestureConsumed = false;
+                    holdTriggered = false;
+                    if (holdFireTimeout) {
+                        clearTimeout(holdFireTimeout);
+                        holdFireTimeout = null;
+                    }
+                    audio.setBeamHum(false);
+                    pauseOverlayEl.classList.remove('hidden');
+                }
+            };
+            const resumeAfterHidden = () => {
+                if (document.hidden) return;
+                // Mid-run, the music waits for the tap on the pause card.
+                if (!gamePaused) audio.resumeAfterHidden();
+            };
+            const resumeFromPause = () => {
+                if (!gamePaused) return;
+                gamePaused = false;
+                pauseOverlayEl.classList.add('hidden');
+                audio.hiddenSuspended = false;
+                audio.init(); // inside a tap, so iOS lets the sound back on
+            };
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) pauseForHidden();
+                else resumeAfterHidden();
+            });
+            window.addEventListener('pagehide', pauseForHidden);
+            window.addEventListener('pageshow', resumeAfterHidden);
+            ['pointerdown', 'pointerup', 'touchstart', 'mousedown'].forEach(evt => {
+                pauseOverlayEl.addEventListener(evt, (e) => e.stopPropagation());
+            });
+            pauseOverlayEl.addEventListener('click', (e) => {
+                e.stopPropagation();
+                resumeFromPause();
+            });
+            // If iOS kept the sound off after coming back, the next tap turns it back on.
+            ['touchend', 'pointerdown', 'keydown'].forEach(evt => {
+                window.addEventListener(evt, () => {
+                    if (!gamePaused && audio.ctx && audio.ctx.state !== 'running' && !document.hidden) audio.init();
+                }, true);
+            });
+
             // Desktop Keyboard Controls
             window.addEventListener('keydown', (e) => {
+                if (gamePaused) {
+                    if (!e.repeat) resumeFromPause();
+                    e.preventDefault();
+                    return;
+                }
                 if (poseMode !== 'none' && !e.repeat && trySkipPose()) { e.preventDefault(); return; }
                 if (gameState !== 'PLAYING') return;
                 if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
@@ -6084,7 +6201,7 @@
                 if (!sceneReady || !renderer || !scene || !camera) return;
 
                 const frameMs = lastTime ? now - lastTime : 16.7;
-                const dt = Math.min(0.05, frameMs / 1000);
+                const dt = gamePaused ? 0 : Math.min(0.05, frameMs / 1000);
                 lastTime = now;
                 adaptRenderQuality(frameMs, dt);
                 const tSec = now * 0.001;
