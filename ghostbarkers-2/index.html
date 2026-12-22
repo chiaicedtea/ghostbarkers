@@ -21,42 +21,55 @@
 
 <div id="hud">
   <div id="hearts" aria-label="Hearts"></div>
-  <div id="scorebox"><div id="score">0</div><div id="mult"><b id="multx">x1</b><i><u id="multbar"></u></i></div></div>
+  <div id="scorebox"><div id="score">0</div><div id="mult"><b id="multx">&times;1</b><i><u id="multbar"></u></i></div></div>
   <button id="pausebtn" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="2"/><rect x="14" y="4" width="5" height="16" rx="2"/></svg></button>
   <div id="track"><u></u><s style="left:25.8%"></s><s style="left:58.8%"></s><em id="trackcat"></em></div>
-  <div id="bosshp"><span>Meowmallow</span><i><u></u></i></div>
+  <div id="bosshp"><span data-i="cat"></span><i><u></u></i></div>
+  <div id="side"><div id="bones"><b>0</b><span data-i="bone"></span></div><div id="lap"></div><div id="rival"></div></div>
   <div id="perks"></div>
-  <div id="zoom"><i><u></u></i><span>Zoomies</span></div>
+  <div id="zoom"><i><u></u></i><span data-i="paw"></span></div>
 </div>
-<div id="banner"><h2></h2><p></p></div>
-<div id="hint"><div class="paw"></div><p></p></div>
+<div id="banner"></div>
+<div id="mdone"></div>
+<div id="hint"><span class="arr l" data-i="back"></span><div class="mid"><span class="arr t" data-i="up"></span><div class="paw"></div></div><span class="arr r" data-i="fwd"></span></div>
 
 <div id="menu" class="screen">
   <h1><span>Ghost</span><span>barkers</span><em>2</em></h1>
   <div class="grow"></div>
-  <div id="closet"><button id="prev" aria-label="Previous outfit">&#8249;</button><div><b id="oname"></b><small id="ostat"></small><i id="obar"><u></u></i></div><button id="next" aria-label="Next outfit">&#8250;</button></div>
-  <button id="play" class="big">Play</button>
-  <div class="row"><a class="soft ig" target="_blank" rel="noopener">Follow La La</a><button class="soft mute">Sound on</button></div>
-  <small class="by">A La La Corgi Studios game</small>
+  <div id="closet"><button id="prev" data-i="back" aria-label="Previous outfit"></button><img id="oimg" alt=""><div><span id="ostat"></span><i id="obar"><u></u></i></div><button id="next" data-i="fwd" aria-label="Next outfit"></button></div>
+  <button id="play" class="big" data-i="play" aria-label="Play"></button>
+  <div id="mis" class="chips"></div>
+  <div class="row"><button class="soft net world" data-i="globe" aria-label="World scoreboard"></button><button class="soft mute"></button><a class="soft shop" data-i="tee" aria-label="Shop merch" target="_blank" rel="noopener"></a><a class="soft ig" data-i="cam" aria-label="Follow La La Corgi Studios on Instagram" target="_blank" rel="noopener"></a></div>
+  <small class="by">La La Corgi Studios</small>
 </div>
 
-<div id="paused" class="screen dim"><h2>Paused</h2><button id="resume" class="big">Keep playing</button><div class="row"><button class="soft mute">Sound on</button><button class="soft" id="quit">Main menu</button></div></div>
+<div id="paused" class="screen dim"><button id="resume" class="big" data-i="play" aria-label="Keep playing"></button><div class="row"><button class="soft mute"></button><button class="soft" id="redo" data-i="retry" aria-label="Start over"></button><button class="soft" id="quit" data-i="home" aria-label="Main menu"></button></div></div>
+
+<div id="second" class="screen dim">
+  <div id="rhave"></div>
+  <button id="revive" aria-label="Second chance"><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45"/><circle id="rring" cx="50" cy="50" r="45"/></svg><span data-i="heart"></span><b id="rcost"></b></button>
+  <button class="soft" id="rno" data-i="x" aria-label="No thanks"></button>
+</div>
 
 <div id="end" class="screen">
   <div class="card">
     <div id="stars"><b></b><b></b><b></b></div>
-    <h2 id="etitle"></h2>
-    <div id="escore">0</div><p id="ebest"></p>
-    <dl><div><dt>Ghosts</dt><dd id="eg"></dd></div><div><dt>Top combo</dt><dd id="ec"></dd></div><div><dt>Bones</dt><dd id="eb"></dd></div></dl>
-    <div id="unlock"><span id="uname"></span><i><u></u></i></div>
-    <div id="code"><span id="ctext"></span><button id="copy"></button></div>
-    <button id="again" class="big">Run again</button>
-    <div class="row"><a class="soft shop" target="_blank" rel="noopener">Shop merch</a><button class="soft" id="share">Share</button></div>
-    <div class="row thin"><a class="ig" target="_blank" rel="noopener">Follow La La</a><button id="home">Main menu</button></div>
+    <div id="escore">0</div>
+    <div class="line"><div id="ebest"></div><button id="rank" aria-label="World scoreboard"></button></div>
+    <dl><div><dt data-i="ghost"></dt><dd id="eg"></dd></div><div><dt data-i="flame"></dt><dd id="ec"></dd></div><div><dt data-i="bone"></dt><dd id="eb"></dd></div></dl>
+    <div id="emis" class="chips"></div>
+    <div id="unlock"><img id="uimg" alt=""><div><span id="uname"></span><i><u></u></i></div></div>
+    <button id="again" class="big" aria-label="Play again"></button>
+    <div id="code"><a class="shop" id="ctext" aria-label="Merch discount" target="_blank" rel="noopener"></a><button id="copy" aria-label="Copy discount code"></button></div>
+    <div class="row"><button class="soft" id="share" data-i="share" aria-label="Share"></button><a class="soft shop" data-i="tee" aria-label="Shop merch" target="_blank" rel="noopener"></a><a class="soft ig" data-i="cam" aria-label="Follow La La Corgi Studios on Instagram" target="_blank" rel="noopener"></a><button class="soft" id="home" data-i="home" aria-label="Main menu"></button></div>
   </div>
 </div>
+
+<div id="world" class="screen dim">
+  <div class="sheet"><div id="tabs"><button data-tab="week" data-i="week" aria-label="This week"></button><button data-tab="all" data-i="trophy" aria-label="All time"></button><span class="live" aria-label="Live"></span><button id="wclose" data-i="x" aria-label="Close"></button></div><ol id="list"></ol><div id="mebar"><div id="mine"></div><button id="reroll" data-i="dice" aria-label="New emoji name"></button></div></div>
+</div>
 <div id="toast"></div>
-<div id="load"><div class="paw"></div><p>Fluffing the corgi</p></div>
+<div id="load"><div class="paw"></div></div>
 <script type="module" src="js/game.js"></script>
 </body>
 </html>

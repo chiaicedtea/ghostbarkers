@@ -28,21 +28,23 @@ export const TOY = toyMaterial();
 export const TOY_NOFOG = toyMaterial({ fog: false });
 
 const furUniforms = { uShells: { value: 14 }, uWind: { value: new T.Vector3() } };
-export function furMaterial(density = 74) {
-  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, envMapIntensity: 0.9 });
+export function furMaterial(density = 92) {
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, envMapIntensity: 0.9 }); m.alphaToCoverage = true;
   m.onBeforeCompile = sh => {
     patchBend(sh); sh.uniforms.uShells = furUniforms.uShells; sh.uniforms.uWind = furUniforms.uWind;
-    sh.vertexShader = 'attribute float aEx; uniform float uShells; uniform vec3 uWind; varying float vS; varying vec3 vO; varying float vL;\n' + sh.vertexShader
+    sh.vertexShader = 'attribute float aEx; uniform float uShells; uniform vec3 uWind; varying float vS; varying vec3 vO,vT; varying float vL;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', `vS=float(gl_InstanceID)/uShells; vO=position; vL=aEx;
-        vec3 comb=vec3(0.,-.35,-.75)+uWind; comb-=normal*dot(comb,normal);
-        vec3 transformed=position+(normal*vS+comb*vS*vS*.75)*aEx;`);
-    sh.fragmentShader = 'varying float vS; varying vec3 vO; varying float vL;\n' + NOISE + sh.fragmentShader
+        vec3 comb=vec3(0.,-.55,-.95)+uWind; comb-=normal*dot(comb,normal); vT=normalize(normalMatrix*(normal*.7+comb*(.4+vS)));
+        vec3 transformed=position+(normal*(vS-.18*vS*vS)+comb*vS*vS*.85)*aEx;`);
+    sh.fragmentShader = 'varying float vS; varying vec3 vO,vT; varying float vL;\n' + NOISE + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        { vec3 q=vO*${density.toFixed(1)}; vec3 c=floor(q); vec3 j=h33(c)*.44+.28; float hs=h31(c+7.3);
-          float r=length(q-c-j); float clump=vn(vO*9.);
-          if(vS>0.001){ if(vL<.006) discard; float t=(.62+.38*hs)*(.75+.5*clump); if(vS>t || r>.62*(1.-vS/t*.72)) discard; }
-          float k=vL<.006?1.:mix(.60,1.12,pow(vS,.75)); diffuseColor.rgb*=k*(.9+.22*hs); }`)
-      .replace('#include <opaque_fragment>', `{ float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.); outgoingLight+=diffuseColor.rgb*rim*vec3(.55,.75,1.1)*.8*(.4+vS); }
+        float hs=0.; { vec3 wob=vec3(vn(vO*11.),vn(vO*11.+7.),vn(vO*11.+19.))-.5;   // strands lean together into soft tufts
+          vec3 q=(vO+wob*vS*.055)*${density.toFixed(1)}; vec3 c=floor(q); vec3 j=h33(c)*.4+.3; hs=h31(c+7.3);
+          float r=length(q-c-j), tuft=vn(vO*7.5+3.), a=1.;
+          if(vS>0.001){ if(vL<.006) discard; float t=(.55+.45*hs)*(.72+.5*tuft); float w=.60*(1.-pow(vS/t,1.4)*.85); a=vS>t?0.:smoothstep(w,w-.20,r); if(a<.22) discard; }
+          float k=vL<.006?1.:mix(.50,1.13,pow(vS,.62)); diffuseColor.rgb*=k*(.86+.28*hs)*(.90+.20*tuft); diffuseColor.a=a; }`)
+      .replace('#include <opaque_fragment>', `{ vec3 V=normalize(vViewPosition), H=normalize(V+normalize((viewMatrix*vec4(-.35,.8,.45,0.)).xyz)); float th=dot(normalize(vT),H); float sheen=pow(sqrt(max(1.-th*th,0.)),26.)*smoothstep(.1,.7,vS)*step(.006,vL);
+          float rim=pow(1.-saturate(dot(normal,V)),3.); outgoingLight+=diffuseColor.rgb*(rim*vec3(.55,.75,1.1)*.8*(.4+vS)+sheen*vec3(1.,.95,.85)*(.35+.5*hs)); }
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'fur' + density;
@@ -51,7 +53,7 @@ export function furMaterial(density = 74) {
 const furs = [];
 export function furForMirror(on) { furs.forEach(f => { f.count = on ? 2 : furUniforms.uShells.value; }); }
 export function setShells(n) { furUniforms.uShells.value = n; furs.forEach(f => { f.count = n; }); }
-function furMesh(geo, mat, max = 16) {
+function furMesh(geo, mat, max = 22) {
   const m = new T.InstancedMesh(geo, mat, max), I = new T.Matrix4(); for (let i = 0; i < max; i++) m.setMatrixAt(i, I);
   m.count = furUniforms.uShells.value; m.frustumCulled = false; m.castShadow = true; furs.push(m);
   let keep = 0; m.onBeforeShadow = () => { keep = m.count; m.count = 1; }; m.onAfterShadow = () => { m.count = keep; }; return m;
@@ -79,26 +81,25 @@ function corgiHeadGeo() {
 function corgiEarGeo() {
   const f = (x, y, z) => S.cap(x, y, z * 1.75, 0, 0, 0, 0, 0.50, 0, 0.21, 0.055) * 0.6;
   return sculpt(f, [-0.26, -0.22, -0.18], [0.26, 0.6, 0.18], 0.036, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, DEEP, smooth(0.25, 0.5, y) * 0.8);
-    const inner = smooth(0.02, -0.02, Math.abs(x) - (0.125 - y * 0.2)) * smooth(0.02, 0.05, z) * smooth(-0.1, 0, y); mixc(o, PINK, inner); o[3] = 0.045 * (1 - inner * 0.9); });
+    const inner = smooth(0.02, -0.02, Math.abs(x) - (0.125 - y * 0.2)) * smooth(0.02, 0.05, z) * smooth(-0.1, 0, y); mixc(o, PINK, inner); o[3] = 0.045 * (1 - inner * 0.7); });
 }
 function corgiBodyGeo() {
   const f = (x, y, z) => { const ax = Math.abs(x);
-    let d = S.cap(x, y, z, 0, 0.66, -0.42, 0, 0.70, 0.34, 0.37, 0.36);
-    d = S.un(d, S.sph(x, y - 0.66, z + 0.52, 0.43), 0.12);
-    d = S.un(d, S.sph(ax - 0.21, y - 0.53, z + 0.62, 0.29), 0.09);
+    let d = S.cap(x, y, z, 0, 0.68, -0.36, 0, 0.70, 0.34, 0.355, 0.36);
+    d = S.un(d, S.ell(ax - 0.17, y - 0.68, z + 0.50, 0.29, 0.34, 0.36), 0.07);          // round cheeks
+    d = S.un(d, S.ell(ax - 0.20, y - 0.46, z + 0.46, 0.20, 0.24, 0.27), 0.09);          // fluffy "pantaloons"
     d = S.un(d, S.sph(x, y - 0.70, z - 0.44, 0.37), 0.14);
     d = S.un(d, S.cap(x, y, z, 0, 0.8, 0.45, 0, 1.0, 0.58, 0.29, 0.27), 0.12);
     return d; };
-  return sculpt(f, [-0.7, 0.1, -1.1], [0.7, 1.35, 1.05], 0.06, (x, y, z, o) => { const ax = Math.abs(x);
+  return sculpt(f, [-0.7, 0.1, -1.1], [0.7, 1.35, 1.05], 0.055, (x, y, z, o) => { const ax = Math.abs(x);
     mixc(o, TAN, 1); mixc(o, DEEP, smooth(0.85, 1.05, y) * 0.5);
-    mixc(o, CREAM, smooth(0.50, 0.40, y));                                             // belly
-    mixc(o, CREAM, smooth(0.45, 0.6, z + (0.9 - y) * 0.15) * smooth(1.02, 0.9, y));    // chest fluff
-    const hy = (y - 0.60) / 0.36, hx = ax / 0.37;                                        // the famous heart
-    const heart = hx * hx + Math.pow(hy * 1.05 - 0.62 * Math.sqrt(hx), 2);
-    mixc(o, CREAM, smooth(1.06, 0.92, heart) * smooth(-0.60, -0.70, z));
-    o[3] = 0.085 + 0.03 * smooth(-0.5, -0.8, z); });
+    mixc(o, CREAM, smooth(0.48, 0.38, y) * smooth(0.36, 0.28, ax));
+    mixc(o, CREAM, smooth(0.45, 0.6, z + (0.9 - y) * 0.15) * smooth(1.02, 0.9, y));
+    const X = ax / 0.335, Y = (y - 0.60) / 0.33, q = X * X + Y * Y - 1, heart = q * q * q - X * X * Y * Y * Y;   // heart curve
+    const back = smooth(-0.44, -0.56, z); mixc(o, DEEP, back * 0.35 * smooth(0.5, 0.0, heart)); mixc(o, CREAM, smooth(0.03, -0.03, heart) * back);
+    o[3] = 0.080 + 0.018 * back + 0.03 * smooth(0.45, 0.7, z) - 0.03 * smooth(0.05, 0, ax) * back; });
 }
-function tailGeo() { return sculpt((x, y, z) => S.un(S.sph(x, y, z, 0.13), S.sph(x, y - 0.12, z + 0.05, 0.11), 0.08), [-0.25, -0.22, -0.25], [0.25, 0.32, 0.25], 0.032, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, CREAM, smooth(0.08, 0.16, y)); o[3] = 0.11; }); }
+function tailGeo() { return sculpt((x, y, z) => S.un(S.sph(x, y, z, 0.105), S.sph(x, y - 0.11, z + 0.02, 0.10), 0.08), [-0.22, -0.2, -0.22], [0.22, 0.3, 0.22], 0.032, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, CREAM, smooth(0.13, 0.19, y)); o[3] = 0.10; }); }
 function legGeo(front) {
   return sculpt((x, y, z) => { let d = S.cap(x, y, z, 0, 0, 0, 0, -0.32, 0, front ? 0.14 : 0.17, 0.115); d = S.un(d, S.ell(x, y + 0.40, z - 0.05, 0.145, 0.105, 0.185), 0.06); [-0.075, 0, 0.075].forEach(t => { d = S.un(d, S.sph(x - t, y + 0.42, z - 0.19, 0.06), 0.03); }); return d; },
     [-0.24, -0.58, -0.24], [0.24, 0.22, 0.34], 0.042, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, CREAM, smooth(-0.17, -0.25, y)); o[3] = 0.05 * smooth(-0.36, -0.2, y); });
@@ -126,9 +127,9 @@ const BANDANAS = { classic: [0xf0303c, 0xfff2c4], cabbie: [0x20222b, 0xffc21f], 
 
 export function buildCorgi() {
   const root = new T.Group(), body = new T.Group(); root.add(body);
-  const fur = furMaterial(72), P = { root, body, legs: [] };
+  const fur = furMaterial(92), P = { root, body, legs: [] };
   body.add(furMesh(corgiBodyGeo(), fur));
-  P.tail = new T.Group(); P.tail.position.set(0, 0.98, -0.86); P.tail.rotation.x = -0.5; P.tail.add(furMesh(tailGeo(), fur)); body.add(P.tail);
+  P.tail = new T.Group(); P.tail.position.set(0, 0.99, -0.72); P.tail.rotation.x = -0.12; P.tail.add(furMesh(tailGeo(), fur)); body.add(P.tail);
   const lf = legGeo(true), lb = legGeo(false);
   [[-0.21, 0.52, 0.42, 0, lf], [0.21, 0.52, 0.42, 0.5, lf], [-0.23, 0.5, -0.52, Math.PI, lb], [0.23, 0.5, -0.52, Math.PI + 0.5, lb]].forEach(([x, y, z, ph, g]) => { const l = new T.Group(); l.position.set(x, y, z); l.add(furMesh(g, fur)); l.userData.ph = ph; body.add(l); P.legs.push(l); });
   // Head
@@ -144,18 +145,30 @@ export function buildCorgi() {
   face.add(G.ball(16, 12), 0x5c1220, { at: [0, -0.25, 0.545], sc: [0.07, 0.06, 0.05], rough: 0.4 });
   head.add(new T.Mesh(face.build(), TOY));
   P.tongue = new T.Mesh(new Parts().add(G.ball(16, 12), 0xff6f8f, { at: [0, -0.05, 0.03], sc: [0.055, 0.085, 0.028], rough: 0.3 }).build(), TOY); P.tongue.position.set(0, -0.245, 0.56); P.tongue.rotation.x = 0.25; head.add(P.tongue);
-  // Ghost-busting backpack
-  const pk = new Parts();
-  pk.add(G.box(0.5, 0.3, 0.6, 0.11, 4), 0xf6ead2, { at: [0, 0, 0], rough: 0.4 }).add(G.box(0.53, 0.1, 0.63, 0.05, 3), 0x2b3350, { at: [0, -0.09, 0], rough: 0.5 });
-  pk.add(G.box(0.3, 0.12, 0.34, 0.05, 3), 0xff7a2f, { at: [0, 0.17, 0.05], rough: 0.35 });
-  [-0.15, 0.15].forEach(x => pk.add(G.cap(0.062, 0.3), 0x5effdc, { at: [x, 0.17, -0.02], rot: [Math.PI / 2, 0, 0], glow: 2.6, rough: 0.2 }).add(G.cyl(0.075, 0.075, 0.05), 0x3b4466, { at: [x, 0.17, -0.2], rot: [Math.PI / 2, 0, 0], metal: 0.8, rough: 0.25 }).add(G.cyl(0.075, 0.075, 0.05), 0x3b4466, { at: [x, 0.17, 0.16], rot: [Math.PI / 2, 0, 0], metal: 0.8, rough: 0.25 }));
-  pk.add(G.cyl(0.15, 0.17, 0.07, 28), 0x3b4466, { at: [0, 0.0, -0.32], rot: [Math.PI / 2, 0, 0], metal: 0.7, rough: 0.3 });   // paw badge on the back
-  pk.add(G.ball(), 0xff9a3d, { at: [0, -0.03, -0.355], sc: [0.066, 0.055, 0.03], glow: 2 }); [[-0.075, 0.03], [-0.027, 0.075], [0.027, 0.075], [0.075, 0.03]].forEach(([x, y]) => pk.add(G.ball(10, 8), 0xff9a3d, { at: [x, y, -0.355], sc: [0.024, 0.03, 0.02], glow: 2 }));
-  [-0.4, 0.4].forEach(x => pk.add(G.box(0.05, 0.5, 0.12, 0.02), 0x2b3350, { at: [x, -0.25, 0.08], rot: [0, 0, x > 0 ? 0.12 : -0.12], rough: 0.6 }));
-  pk.add(G.cyl(0.012, 0.012, 0.4, 6), 0x9aa3c0, { at: [-0.2, 0.32, -0.2], metal: 0.8, rough: 0.3 }).add(G.ball(10, 8), 0xff4f6e, { at: [-0.2, 0.53, -0.2], sc: 0.04, glow: 3 });
-  pk.add(G.cap(0.06, 0.42), 0x3b4466, { at: [0.36, 0.1, 0.32], rot: [Math.PI / 2, 0, 0], metal: 0.75, rough: 0.25 }).add(G.cyl(0.1, 0.075, 0.14, 18), 0xff7a2f, { at: [0.36, 0.1, 0.6], rot: [Math.PI / 2, 0, 0], rough: 0.3 }).add(G.tor(0.09, 0.022), 0x5effdc, { at: [0.36, 0.1, 0.67], glow: 3.5 });
-  P.pack = new T.Mesh(pk.build(), TOY); P.pack.position.set(0, 1.17, -0.08); P.pack.castShadow = true; body.add(P.pack);
-  P.muzzle = new T.Object3D(); P.muzzle.position.set(0.36, 0.1, 0.72); P.pack.add(P.muzzle);
+  // Proton pack: big, dark and glowing. The face with the spinning lights points back at the player.
+  const pk = new Parts(), ST = 0x39415c, DK = 0x1c2136, SV = 0xb9c3da, M7 = { metal: 0.75, rough: 0.32 }, M9 = { metal: 0.9, rough: 0.2 }, back = [-Math.PI / 2, 0, 0], O = (at, o = {}) => ({ at, ...o });
+  pk.add(G.box(0.86, 1.02, 0.16, 0.07, 3), DK, O([0, 0, 0.12], { rough: 0.55, metal: 0.4 })).add(G.box(0.78, 0.94, 0.26, 0.10, 4), ST, O([0, 0, -0.02], M7));
+  pk.add(G.cyl(0.335, 0.365, 0.15, 36), DK, O([0, -0.20, -0.19], { rot: back, metal: 0.8, rough: 0.35 })).add(G.tor(0.335, 0.035, 6.2832, 36, 10), SV, O([0, -0.20, -0.265], M9)).add(G.cyl(0.10, 0.12, 0.10, 24), SV, O([0, -0.20, -0.28], { rot: back, ...M9 })).add(G.ball(12, 8), 0x5effdc, O([0, -0.20, -0.335], { sc: [0.055, 0.055, 0.03], glow: 3 }));
+  pk.add(G.box(0.70, 0.34, 0.16, 0.06, 3), 0x2b3350, O([0, 0.30, -0.15], M7));                                       // upper housing
+  pk.add(G.box(0.36, 0.22, 0.05, 0.03), 0x0b0e1a, O([-0.14, 0.31, -0.225], { rough: 0.3 }));                         // meter window
+  for (let i = 0; i < 4; i++) pk.add(G.extr('hz', [[-0.05, -0.04], [0.02, -0.04], [0.05, 0.04], [-0.02, 0.04]], 0.02, 0), i % 2 ? 0x15161f : 0xffc21f, O([-0.105 + i * 0.07, 0.505, -0.155], { sc: [1.15, 1, 1], glow: i % 2 ? 0 : 0.25 }));
+  pk.add(G.cyl(0.075, 0.075, 0.2, 18), SV, O([0.24, 0.42, -0.24], { rot: back, ...M9 })).add(G.tor(0.075, 0.018), 0xff4a2a, O([0.24, 0.42, -0.345], { glow: 2.2 })).add(G.cyl(0.055, 0.055, 0.15, 16), 0xff7a2f, O([0.24, 0.24, -0.25], { rot: back, rough: 0.3 }));
+  [-0.40, 0.40].forEach(x => pk.add(G.cap(0.075, 0.52), 0xff7a2f, O([x, -0.03, -0.05], { rough: 0.3 })).add(G.tor(0.08, 0.02), SV, O([x, 0.18, -0.05], { rot: [Math.PI / 2, 0, 0], ...M9 })).add(G.tor(0.08, 0.02), SV, O([x, -0.24, -0.05], { rot: [Math.PI / 2, 0, 0], ...M9 })));
+  pk.add(G.cyl(0.014, 0.014, 0.42, 6), SV, O([-0.33, 0.68, 0.05], M9)).add(G.ball(12, 8), 0xff3a4e, O([-0.33, 0.90, 0.05], { sc: 0.05, glow: 4 }));
+  P.pack = new T.Group(); P.pack.position.set(0, 1.27, -0.17); P.pack.rotation.x = 0.62; body.add(P.pack); const pkm = new T.Mesh(pk.build(), TOY); pkm.castShadow = true; P.pack.add(pkm);
+  const lamp = c => new T.MeshBasicMaterial({ color: c });
+  P.cyc = [0, 1, 2, 3].map(i => { const m = new T.Mesh(G.ball(16, 10), lamp(0xff2a10)), a = i * Math.PI / 2 + Math.PI / 4; m.position.set(Math.cos(a) * 0.215, -0.20 + Math.sin(a) * 0.215, -0.275); m.scale.set(0.062, 0.062, 0.035); P.pack.add(m); return m; });
+  P.cells = Array.from({ length: 8 }, (_, i) => { const m = new T.Mesh(G.box(0.03, 0.15, 0.02, 0.008, 1), lamp(0x1a3a4a)); m.position.set(0.005 - i * 0.041, 0.31, -0.255); P.pack.add(m); return m; });
+  // Hose and the big blaster wand
+  const wand = new Parts(); wand.add(new T.TubeGeometry(new T.CatmullRomCurve3([[0.36, 1.02, -0.42], [0.72, 0.96, -0.40], [0.88, 0.94, -0.05], [0.80, 1.12, 0.16]].map(v => new T.Vector3(...v))), 20, 0.045, 10), 0x15182a, { rough: 0.5 });
+  const wz = (geo, c, z, o = {}) => wand.add(geo, c, { at: [0.80, 1.16, z], rot: [Math.PI / 2, 0, 0], ...o });
+  wand.add(G.box(0.17, 0.19, 0.42, 0.05, 3), ST, { at: [0.80, 1.16, 0.30], ...M7 }).add(G.box(0.10, 0.06, 0.24, 0.02), 0xff7a2f, { at: [0.80, 1.275, 0.28], rough: 0.3 }).add(G.box(0.07, 0.17, 0.08, 0.02), DK, { at: [0.80, 1.03, 0.24] });
+  wz(G.cyl(0.055, 0.065, 0.5, 18), SV, 0.72, M9); [0.58, 0.70, 0.82].forEach(z => wz(G.cyl(0.085, 0.085, 0.045, 20), DK, z, M7)); wz(G.cyl(0.115, 0.075, 0.13, 20), 0xff7a2f, 0.99, { rough: 0.3 }); wand.add(G.tor(0.10, 0.026), 0x5effdc, { at: [0.80, 1.16, 1.06], glow: 4 }); wand.add(G.ball(12, 8), 0x5effdc, { at: [0.80, 1.31, 0.42], sc: 0.03, glow: 4 });
+  [-0.30, 0.30].forEach(x => wand.add(G.cap(0.045, 0.62), DK, { at: [x, 0.98, 0.18], rot: [0.95, 0, x > 0 ? 0.28 : -0.28], rough: 0.6 }));
+  const wm = new T.Mesh(wand.build(), TOY); wm.castShadow = true; body.add(wm);
+  P.muzzle = new T.Object3D(); P.muzzle.position.set(0.80, 1.16, 0.98); body.add(P.muzzle);
+  P.power = 0; P.firing = false; const cOn = new T.Color(0x39d8ff).multiplyScalar(3), cFull = new T.Color(0x6bffb8).multiplyScalar(4), cOff = new T.Color(0x14303f), rOn = new T.Color(0xff3a14).multiplyScalar(5), rOff = new T.Color(0x5a0c06);
+  P.lights = t => { const sp = P.firing ? 15 : 5, k = Math.floor(t * sp) % 4; P.cyc.forEach((m, i) => { m.material.color.copy(P.power >= 1 ? cFull : rOff).lerp(rOn, P.power >= 1 ? 0 : i === (3 - k) ? 1 : i === (3 - k + 1) % 4 ? 0.35 : 0); }); const n = P.power * 8; P.cells.forEach((m, i) => m.material.color.copy(i < n - 0.01 ? (P.power >= 1 && Math.sin(t * 14) < 0 ? cOn : P.power >= 1 ? cFull : cOn) : cOff)); };
   P.band = new T.Mesh(new T.BufferGeometry(), TOY); P.band.position.set(0, 0.96, 0.57); body.add(P.band);
   P.hat = new T.Mesh(new T.BufferGeometry(), TOY); P.hat.position.set(0, 0.47, -0.02); P.hat.rotation.x = -0.08; head.add(P.hat); P.hat.castShadow = true;
   const cache = {};
@@ -179,6 +192,7 @@ export function buildCorgi() {
     const wag = pose === 'sad' ? 0 : Math.sin(t * (run ? 21 : 15)); P.tail.rotation.z = wag * 0.6; if (pose !== 'sad') body.rotation.y += wag * (run ? 0.03 : 0.022);
     const flop = run ? Math.sin(w + 2.2) * 0.17 : Math.sin(t * 1.7) * 0.03; P.ears.forEach((e, i) => { e.rotation.x = -0.08 - (run ? 0.12 : 0) + flop - air * 0.3 + (pose === 'sad' ? -0.7 : 0); e.rotation.z = (i ? -1 : 1) * (0.24 + (pose === 'sad' ? 0.5 : 0)); });
     P.tongue.rotation.x = 0.25 + (run ? Math.sin(w + 1) * 0.35 : Math.sin(t * 9) * 0.1); P.tongue.scale.y = run || pose === 'happy' ? 1.25 : 0.8;
+    P.lights(t);
     P.wind.set(-lean * 1.2, run ? Math.sin(t * 19) * 0.25 : 0, run ? -0.7 : 0.1);
   };
   return P;
@@ -310,6 +324,7 @@ export const props = {
   cone: () => mk('cone', () => new Parts().add(G.box(0.86, 0.09, 0.86, 0.04), 0x23252e, { at: [0, 0.045, 0], rough: 0.7 }).add(G.cyl(0.08, 0.33, 0.95, 24), 0xff5a14, { at: [0, 0.55, 0], rough: 0.35, glow: 0.18 }).add(G.cyl(0.215, 0.27, 0.17, 24), 0xffffff, { at: [0, 0.43, 0], glow: 0.55 }).add(G.cyl(0.135, 0.185, 0.14, 24), 0xffffff, { at: [0, 0.70, 0], glow: 0.55 }).add(G.ball(10, 8), 0xff5a14, { at: [0, 1.02, 0], sc: 0.085 }).build()),
   fence: () => mk('fence', () => { const p = new Parts(); [0.42, 0.86].forEach((y, r) => { p.add(G.box(2.05, 0.27, 0.09, 0.03), 0xf4f6fb, { at: [0, y, 0], rough: 0.45, glow: 0.12 }); for (let i = 0; i < 5; i++) p.add(G.extr('stripe', [[-0.14, -0.125], [0.04, -0.125], [0.14, 0.125], [-0.04, 0.125]], 0.1, 0), r ? 0x1f63ff : 0xff3a24, { at: [-0.8 + i * 0.4, y, 0], glow: 0.35 }); });
     [-0.82, 0.82].forEach(x => p.add(G.box(0.09, 1.04, 0.09, 0.02), 0x5b6480, { at: [x, 0.52, -0.09], metal: 0.6, rough: 0.35 }).add(G.box(0.1, 0.07, 0.7, 0.02), 0x5b6480, { at: [x, 0.04, 0], metal: 0.6, rough: 0.35 }).add(G.ball(14, 10), 0xffb01f, { at: [x, 1.13, 0], sc: 0.11, glow: 4 })); return p.build(); }),
+  pad: () => mk('pad', () => { const p = new Parts().add(G.cyl(0.98, 1.05, 0.09, 36), 0x2a3150, { at: [0, 0.045, 0], metal: 0.8, rough: 0.35 }).add(G.tor(0.86, 0.07, 6.2832, 36, 10), 0x5effdc, { at: [0, 0.10, 0], rot: [Math.PI / 2, 0, 0], glow: 3.5 }); [0, 1].forEach(i => p.add(G.extr('chev', [[-0.5, -0.12], [0, 0.34], [0.5, -0.12], [0.5, -0.36], [0, 0.10], [-0.5, -0.36]], 0.05, 0), 0xffe27a, { at: [0, 0.12, 0.18 - i * 0.42], rot: [-Math.PI / 2, 0, 0], sc: 0.8, glow: 3 })); return p.build(); }),
   bone: () => mk('bone', () => { const g = sculpt((x, y, z) => { let d = S.cap(x, y, z, -0.24, 0, 0, 0.24, 0, 0, 0.085); d = S.un(d, S.sph(Math.abs(x) - 0.27, Math.abs(y) - 0.10, z, 0.125), 0.05); return d; }, [-0.5, -0.32, -0.2], [0.5, 0.32, 0.2], 0.045); return new Parts().add(g, 0xffcf5e, { metal: 0.55, rough: 0.22, glow: 0.42 }).build(); }),
   heart: () => mk('heart', () => new Parts().add(sculpt((x, y, z) => S.un(S.cap(Math.abs(x), y, z, 0, -0.32, 0, 0.21, 0.12, 0, 0.09, 0.235), 9, 0.02), [-0.6, -0.55, -0.35], [0.6, 0.5, 0.35], 0.055), 0xff3560, { rough: 0.15, glow: 0.9 }).build()),
   mallow: () => mk('mallow', () => new Parts().add(G.box(1.25, 1.05, 1.25, 0.4, 5), 0xfffaf2, { rough: 0.65, glow: 0.1 }).add(G.ball(14, 10), 0x2a1238, { at: [-0.22, 0.12, 0.6], sc: [0.07, 0.11, 0.05] }).add(G.ball(14, 10), 0x2a1238, { at: [0.22, 0.12, 0.6], sc: [0.07, 0.11, 0.05] }).add(G.ball(10, 8), 0xff9ab8, { at: [-0.38, -0.05, 0.57], sc: [0.09, 0.05, 0.05] }).add(G.ball(10, 8), 0xff9ab8, { at: [0.38, -0.05, 0.57], sc: [0.09, 0.05, 0.05] }).build()),

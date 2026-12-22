@@ -6,6 +6,9 @@ export const GAME_URL = 'https://play.lalacorgi.com/ghostbarkers-2/'; // link us
 export const DISCOUNT_CODE = 'GHOSTPAW15';   // TODO: replace with a real store code
 export const DISCOUNT_LABEL = '15% OFF';     // TODO: match what the code gives
 
+// 'classic' = the tune from the first game, 'funk' = original street-funk track
+export const MUSIC = 'classic';
+
 // Saved in the player's browser
 export const SAVE_KEY = 'ghostbarkers2_save';
 
@@ -16,14 +19,24 @@ export const LANES = [-LANE_W, 0, LANE_W];
 // gap = meters between obstacle rows, tiers = which pattern difficulties can appear.
 export const DISTRICTS = [
   { name: 'MIDTOWN',      sub: 'Bust some ghosts, good pup!',   length: 500, speed: 23, gap: 13.5, tiers: [1],       ghostHp: 0.9 },
-  { name: 'TIMES SQUARE', sub: 'New: pink Splitters',           length: 640, speed: 29, gap: 12.8,   tiers: [1, 2],    ghostHp: 1.0 },
-  { name: 'CENTRAL PARK', sub: 'New: red Dashers. Watch the lane!', length: 800, speed: 36, gap: 12.2,  tiers: [2, 3], ghostHp: 1.2 },
+  { name: 'TIMES SQUARE', sub: 'New: pink Splitters',           length: 640, speed: 29, gap: 12.4,   tiers: [1, 2],    ghostHp: 1.0 },
+  { name: 'CENTRAL PARK', sub: 'New: red Dashers. Watch the lane!', length: 800, speed: 38, gap: 11.5,  tiers: [2, 3], ghostHp: 1.2 },
 ];
 export const PARK_START = DISTRICTS[0].length + DISTRICTS[1].length;
 export const BOSS_AT = PARK_START + DISTRICTS[2].length;
-export const BOSS_HP = 40;        // seconds of plain beam to melt Meowmallow
+export const BOSS_HP = 46;        // seconds of plain beam to melt Meowmallow
 export const BOSS_SPEED = 33;
 export const GATES_AT = [150, 330, 575, 860, 1210, 1560]; // where the "pick a treat" gates stand
+
+export const PADS_AT = [245, 455, 720, 980, 1330];     // steam geysers that launch the corgi into the sky
+export const LAP_SPEED = 0.10;    // each lap after beating the boss is this much faster
+export const REVIVE_COST = [100, 300, 800];  // bones for a second chance (first, second, third time in one run)
+
+// Missions: 3 are always active. goal grows every time one is finished.
+export const MISSIONS = {
+  ghost: { goal: 40, step: 25 }, bone: { goal: 150, step: 100 }, taxi: { goal: 5, step: 4 }, paw: { goal: 3, step: 2 }, up: { goal: 4, step: 3 }, flame: { goal: 20, step: 8, best: true }, cat: { goal: 1, step: 1 },
+};
+export const MISSION_BONES = 60;
 
 export const HEARTS = 3;
 export const BEAM_RANGE = 36;
@@ -36,10 +49,10 @@ export const ZOOM_PER_CLOSE = 6;
 // Outfits unlock by total bones collected across all runs
 export const OUTFITS = [
   { id: 'classic', name: 'Red Bandana',   bones: 0 },
-  { id: 'cabbie',  name: 'Cabbie Pup',    bones: 100 },
-  { id: 'party',   name: 'Party Animal',  bones: 450 },
-  { id: 'liberty', name: 'Lady Li-bark-ty', bones: 1000 },
-  { id: 'slice',   name: 'Pizza Hat',     bones: 1800 },
-  { id: 'angel',   name: 'Good Boy Halo', bones: 2900 },
-  { id: 'king',    name: 'King of NYC',   bones: 4500 },
+  { id: 'cabbie',  name: 'Cabbie Pup',    bones: 150 },
+  { id: 'party',   name: 'Party Animal',  bones: 600 },
+  { id: 'liberty', name: 'Lady Li-bark-ty', bones: 1400 },
+  { id: 'slice',   name: 'Pizza Hat',     bones: 2600 },
+  { id: 'angel',   name: 'Good Boy Halo', bones: 4200 },
+  { id: 'king',    name: 'King of NYC',   bones: 7000 },
 ];

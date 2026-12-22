@@ -1,4 +1,6 @@
 // Original music and sound effects, all made live with Web Audio (no files to load).
+import { playTune } from './tune.js';
+import { MUSIC } from './config.js';
 const f = m => 440 * Math.pow(2, (m - 69) / 12);
 export class Sound {
   constructor() { this.muted = false; this.level = 0; this.zoom = false; this.bpm = 116; this.playing = false; this.step = 0; }
@@ -24,6 +26,7 @@ export class Sound {
   stop() { this.playing = false; clearInterval(this.timer); }
   tick() { if (!this.c || this.c.state !== 'running') return; if (this.next < this.c.currentTime - 0.4) this.next = this.c.currentTime + 0.05; while (this.next < this.c.currentTime + 0.13) { const d = 60 / (this.bpm * (this.zoom ? 1.18 : 1)) / 4; this.play(this.step, this.next + (this.step % 2 ? d * 0.12 : 0), d); this.next += d; this.step = (this.step + 1) % 128; } }
   play(s, t, d) {
+    if (MUSIC === 'classic') return playTune(this, s, t - (s % 2 ? d * 0.12 : 0), d);
     const k = s % 16, bar = (s >> 4) % 8, L = this.level, up = this.zoom ? 3 : 0, m = this.mus, root = [38, 38, 43, 41, 38, 38, 46, 45][bar] + up, minor = [1, 1, 1, 0, 1, 1, 0, 0][bar];
     if (k % 4 === 0 || (L > 1 && k === 14 && bar % 2)) { this.tone('sine', 50, 26, 0.17, 0.8, t, m); } // kick
     if (L > 0 && (k === 4 || k === 12)) { this.noise(0.15, 0.36, 'bandpass', 1900, 0.8, t, m); this.tone('triangle', 58, 46, 0.09, 0.25, t, m); }
@@ -52,6 +55,9 @@ export class Sound {
   meow(low = 0) { const t = this.c?.currentTime || 0; this.tone('sawtooth', 57 - low, 68 - low, 0.22, 0.3, t, this.sfx, 8, 2200); this.tone('sawtooth', 68 - low, 54 - low, 0.5, 0.28, t + 0.17, this.sfx, 8, 1900); }
   sizzle() { this.noise(0.07, 0.10, 'bandpass', 3600 + Math.random() * 1800, 2); }
   boom() { this.tone('sine', 48, 16, 0.9, 0.8); this.noise(0.9, 0.5, 'lowpass', 2400, 1, 0, this.sfx, 90); }
+  launch() { this.noise(0.9, 0.35, 'bandpass', 400, 1.2, 0, this.sfx, 6000); this.tone('sine', 50, 86, 0.5, 0.3); [74, 78, 81, 86, 90].forEach((m, i) => this.tone('triangle', m, m, 0.3, 0.13, (this.c?.currentTime || 0) + 0.12 + i * 0.07)); }
+  stomp() { this.tone('sine', 40, 22, 0.14, 0.5); }
+  mission() { [78, 83, 90].forEach((m, i) => this.tone('square', m, m, 0.16, 0.1, (this.c?.currentTime || 0) + i * 0.09)); }
   win() { [62, 66, 69, 74, 78, 81, 86].forEach((m, i) => { const t = (this.c?.currentTime || 0) + i * 0.09; this.tone('sawtooth', m, m, 0.5, 0.13, t, this.sfx, 2, 4000); this.tone('triangle', m + 12, m + 12, 0.5, 0.12, t); }); }
   lose() { [69, 67, 65, 62].forEach((m, i) => this.tone('triangle', m, m - 0.6, 0.32, 0.24, (this.c?.currentTime || 0) + i * 0.17)); }
   click() { this.tone('sine', 79, 84, 0.06, 0.2); }
