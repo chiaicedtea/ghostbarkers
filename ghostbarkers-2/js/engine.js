@@ -123,9 +123,14 @@ export class Engine {
     this.dpr = Math.min(this.maxDpr, t === 2 ? 2 : t === 1 ? 1.4 : 1.1);
     this.onTier(t); this.resize();
   }
-  adapt(ms) { // drop quality once if the device can't keep up
-    if (ms > 200) return;
-    this.acc += ms; if (++this.frames < 70) return;
+  // Before the curtain lifts: time a few real frames and step down if this device clearly can't keep up
+  calibrate() {
+    const gl = this.renderer.getContext(), px = new Uint8Array(4), time = () => { const t = performance.now(); this.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
+    for (let n = 0; n < 3; n++) { time(); const ms = Math.min(time(), time(), time()); if (ms < 24) break; if (this.tier > 0) this.setTier(this.tier - 1); else { this.dpr = Math.max(0.8, this.dpr - 0.15); this.resize(); } }
+  }
+  adapt(ms) { // drop quality if the device can't keep up. Runs on the menu too, so a run starts at the right quality.
+    if (this.fixed || ms > 1000) return;
+    this.acc += ms; if (++this.frames < 45) return;
     const avg = this.acc / this.frames; this.frames = 0; this.acc = 0;
     if (this.locked) return;
     // If the last drop didn't help, the phone itself is capping the frame rate (battery saver): go back and leave it.

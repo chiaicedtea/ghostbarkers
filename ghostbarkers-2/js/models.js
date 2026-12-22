@@ -259,10 +259,11 @@ export function buildDog() {
   };
   P.wear('corgi'); P.wind = furUniforms.uWind.value;
   P.blink = 2;
-  // pose: 'run' | 'idle' | 'happy' | 'sad'
+  // pose: 'run' | 'idle' | 'happy' | 'lose' (shakes it off, then stands ready for another go)
+  P.loseT = 0; P.shake = 0;
   P.animate = (dt, t, { pose = 'run', speed = 1, air = 0, lean = 0, look = 0 }) => {
     P.blink -= dt; if (P.blink < -0.13) P.blink = 1.6 + Math.random() * 3; const shut = P.blink < 0 && pose !== 'happy';
-    P.happy.visible = pose === 'happy'; P.eyes.forEach(e => { e.visible = pose !== 'happy'; e.scale.y = shut || pose === 'sad' ? 0.18 : 1; });
+    P.happy.visible = pose === 'happy'; P.eyes.forEach(e => { e.visible = pose !== 'happy'; e.scale.y = shut ? 0.18 : 1; }); P.loseT = pose === 'lose' ? P.loseT + dt : 0;
     const w = t * (pose === 'run' ? 15 * speed : 2.2), run = pose === 'run';
     if (run && air <= 0) {
       const g = Math.sin(w); body.position.y = Math.abs(Math.sin(w * 0.5 + 0.4)) * 0.17 - 0.03; body.rotation.x = Math.sin(w + 0.8) * 0.085; body.scale.set(1 - g * 0.025, 1 + g * 0.025, 1 + g * 0.035);
@@ -270,12 +271,12 @@ export function buildDog() {
       head.rotation.set(-Math.sin(w + 0.8) * 0.10 + 0.05, look, Math.sin(w * 0.5) * 0.05);
     } else if (run) { body.position.y = 0; body.rotation.x = -0.32 * Math.cos(Math.min(1, air) * Math.PI); body.scale.set(0.96, 1.05, 1.03); P.legs.forEach((l, i) => { l.rotation.x = i < 2 ? -1.05 : 1.15; }); head.rotation.set(-0.12, look, 0); }
     else if (pose === 'happy') { const b = Math.abs(Math.sin(t * 7)); body.position.y = b * 0.34; body.rotation.x = -0.12 - b * 0.1; body.scale.set(1, 0.96 + b * 0.08, 1); P.legs.forEach((l, i) => { l.rotation.x = i < 2 ? -0.7 * b : 0.3 * b; }); head.rotation.set(-0.12, look, Math.sin(t * 7) * 0.16); }
-    else if (pose === 'sad') { body.position.y = -0.27; body.rotation.x = 0; body.scale.set(1.05, 0.95, 1); P.legs.forEach((l, i) => { l.rotation.x = i < 2 ? -1.45 : 1.45; }); head.rotation.set(0.25 + Math.sin(t * 2) * 0.03, look, 0.1); }
+    else if (pose === 'lose') { const q = P.loseT, sh = Math.sin(q * 30) * smooth(0.15, 0.3, q) * smooth(1.05, 0.65, q), rdy = smooth(1.0, 1.5, q), b = Math.sin(w); body.position.y = -0.05 * smooth(0, 0.12, q) * (1 - rdy); body.rotation.x = 0.06 * (1 - rdy); body.scale.set(1 + b * 0.008, 1 + b * 0.014, 1); P.legs.forEach(l => { l.rotation.x = 0; }); head.rotation.set(0.10 * (1 - rdy) - 0.03, look + sh * 0.30, sh * 0.22 + rdy * (0.13 + Math.sin(t * 0.8) * 0.04)); P.shake = sh; }
     else { const b = Math.sin(w); body.position.y = 0; body.rotation.x = 0; body.scale.set(1 + b * 0.008, 1 + b * 0.014, 1); P.legs.forEach(l => { l.rotation.x = 0; }); head.rotation.set(Math.sin(t * 1.1) * 0.04, look, Math.sin(t * 0.8) * 0.11); }
     body.rotation.z = lean; body.rotation.y = -lean * 0.9;
-    const wag = pose === 'sad' ? 0 : Math.sin(t * (run ? 21 : 15)); P.tail.rotation.z = wag * 0.6; if (pose !== 'sad') body.rotation.y += wag * (run ? 0.03 : 0.022);
-    const flop = run ? Math.sin(w + 2.2) * 0.17 : Math.sin(t * 1.7) * 0.03; if (D.ear === 'flop') P.ears.forEach((e, i) => { const k = i ? 1 : -1; e.rotation.x = run ? -0.25 + flop : 0.03 * Math.sin(t * 1.7); e.rotation.z = k * (D.earZ + (run ? 0.30 + 0.28 * Math.sin(w * 1.0 + 1.2) : pose === 'happy' ? 0.5 + 0.4 * Math.sin(t * 14) : 0.02 * Math.sin(t * 2)) + air * 1.0); });
-    else P.ears.forEach((e, i) => { e.rotation.x = -0.08 - (run ? 0.12 : 0) + flop - air * 0.3 + (pose === 'sad' ? -0.7 : 0); e.rotation.z = (i ? -1 : 1) * (D.earZ + (pose === 'sad' ? 0.5 : 0)); });
+    const wag = Math.sin(t * (run ? 21 : 15)) * (pose === 'lose' ? 0.7 * smooth(1.0, 1.5, P.loseT) : 1); P.tail.rotation.z = wag * 0.6; body.rotation.y += wag * (run ? 0.03 : 0.022); const fl = pose === 'lose' ? P.shake : 0;
+    const flop = run ? Math.sin(w + 2.2) * 0.17 : Math.sin(t * 1.7) * 0.03; if (D.ear === 'flop') P.ears.forEach((e, i) => { const k = i ? 1 : -1; e.rotation.x = run ? -0.25 + flop : 0.03 * Math.sin(t * 1.7); e.rotation.z = k * (D.earZ + (run ? 0.30 + 0.28 * Math.sin(w * 1.0 + 1.2) : pose === 'happy' ? 0.5 + 0.4 * Math.sin(t * 14) : 0.02 * Math.sin(t * 2)) + air * 1.0) + fl * 0.6; });
+    else P.ears.forEach((e, i) => { e.rotation.x = -0.08 - (run ? 0.12 : 0) + flop - air * 0.3; e.rotation.z = (i ? -1 : 1) * D.earZ + fl * 0.35; });
     P.mouth.visible = pose === 'happy';
     P.lights(t);
     P.wind.set(-lean * 1.2, run ? Math.sin(t * 19) * 0.25 : 0, run ? -0.7 : 0.1);
@@ -353,65 +354,48 @@ function puffMat() {
     sh.vertexShader = 'attribute float aEx; varying float vE; varying vec3 vO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vE=aEx; vO=position;');
     sh.fragmentShader = 'uniform float uToast,uHit,uHaze; uniform vec3 uFogColor; varying float vE; varying vec3 vO;\n' + NOISE + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        { float n=vn(vO*2.6)*.65+vn(vO*7.)*.35; diffuseColor.rgb*=.74; float T0=uToast*.92+.16; float t=smoothstep(1.0-T0*1.15,1.35-T0*1.15,n+.22)*step(vE,2.); float st=smoothstep(-.10,.10,vE+(vn(vO*9.)-.5)*.55)*step(vE,2.); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.105,.03),st*.88);
-          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.72,.36,.13),t*.95); float b=vn(vO*4.2+7.)*.6+vn(vO*11.)*.4; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.018,.012),smoothstep(.98-uToast*.55,1.08-uToast*.55,b)*step(vE,2.)*.92); }`)
-      .replace('#include <opaque_fragment>', `{ float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.4); outgoingLight+=diffuseColor.rgb*(rim*vec3(.7,.8,1.3)*.65+vec3(.05,.035,.06)); outgoingLight+=vec3(1.5,.8,.4)*uHit*(.12+rim); outgoingLight=mix(outgoingLight,uFogColor*1.5,uHaze); }
+        { float n=vn(vO*2.6)*.65+vn(vO*7.)*.35; diffuseColor.rgb*=.80; float t=smoothstep(1.0-uToast*1.15,1.35-uToast*1.15,n+.22)*step(vE,.5);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.29,.08),t*.92); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.22,.09,.04),smoothstep(.55,1.,t)*smoothstep(.62,.95,n)*uToast); }`)
+      .replace('#include <opaque_fragment>', `{ float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.4); outgoingLight+=diffuseColor.rgb*(rim*vec3(.8,.85,1.3)*.9+vec3(.10,.07,.11)); outgoingLight+=vec3(1.5,.8,.4)*uHit*(.12+rim); outgoingLight=mix(outgoingLight,uFogColor*1.5,uHaze); }
         #include <opaque_fragment>`); };
   return m;
 }
-const ridge = (x, y, z, r) => Math.sin(x * 9 + Math.sin(y * 5) * 2) * Math.sin(y * 11 + z * 7) * r;   // puffy, slightly crumpled skin
-const triEar = (ax, y, z) => { // broad, pointed cat ear with a hollow front
-  const px = ax - 0.70, py = y - 0.44, u = px * 0.93 + py * -0.36, v = px * 0.36 + py * 0.93; const d = Math.max(Math.abs(u) * 0.90 + v * 0.46 - 0.33, -v - 0.25), t = Math.abs(z + 0.02 + v * 0.10) - (0.17 - v * 0.14); return Math.hypot(Math.max(d + 0.05, 0), Math.max(t + 0.05, 0)) - 0.05 + Math.min(Math.max(d, t) + 0.05, 0); };
-const meowHead = (x, y, z) => { const ax = Math.abs(x);
-  let d = S.ell(x, y, z, 1.10, 0.80, 0.80); d = S.un(d, S.ell(ax - 0.66, y + 0.26, z - 0.08, 0.52, 0.42, 0.52), 0.16);                      // wide cheeks
-  [[1.24, -0.12, 0.16], [1.28, -0.34, 0.17], [1.14, -0.54, 0.16]].forEach(([a, b, r]) => { d = S.un(d, S.cap(ax, y, z, 0.80, b * 0.8, 0.05, a, b - 0.06, -0.02, r, 0.035), 0.08); });  // cheek tufts
-  d = S.un(d, S.ell(ax - 0.20, y + 0.19, z - 0.72, 0.25, 0.19, 0.20), 0.05); d = S.un(d, S.ell(x, y + 0.56, z - 0.52, 0.26, 0.16, 0.20), 0.08);   // muzzle and chin
-  d = S.un(d, S.cap(ax, y, z, 0.16, 0.20, 0.80, 0.70, 0.50, 0.58, 0.115, 0.085), 0.05);                                                  // angry brow
-  let e = triEar(ax, y, z); if (x > 0) e = Math.max(e, 0.13 - Math.hypot(x - 1.02, y - 0.72));                                           // one torn ear
-  return S.un(d, e, 0.09); };
 export function buildMeow() {
-  const W = [1, 0.965, 0.90], PK = rgb(0xd9738a), TB = rgb(0xa35a24), CH = rgb(0x4a2412), root = new T.Group(), mat = puffMat(), P = { root, u: mat.userData.u };
-  const mesh = (f, lo, hi, h, paint) => { const m = new T.Mesh(sculpt(f, lo, hi, h, paint || ((x, y, z, o) => { mixc(o, W, 1); o[3] = -1; })), mat); m.frustumCulled = false; m.castShadow = true; return m; };
-  const stripe = (v, w) => Math.max(-1, 1 - Math.abs(v) / w), on = v => v * 2 - 1, F = (o, ...m) => { o[3] = Math.max(o[3], Math.min(...m)); };
+  const W = [1, 0.985, 0.955], PK = rgb(0xffa3c0), root = new T.Group(), mat = puffMat(), P = { root, u: mat.userData.u };
+  const mesh = (f, lo, hi, h, paint) => { const m = new T.Mesh(sculpt(f, lo, hi, h, paint || ((x, y, z, o) => mixc(o, W, 1))), mat); m.frustumCulled = false; m.castShadow = true; return m; };
   P.body = new T.Group(); root.add(P.body);
-  P.body.add(mesh((x, y, z) => { const sag = 1.02 + 0.10 * smooth(1.6, 0.2, y) - 0.10 * smooth(1.5, 2.2, y), r = Math.hypot(x, z * 1.10) / sag, a = r - 0.62, b = Math.abs(y - 1.10) - 0.52; let d = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - 0.46; d += ridge(x, y, z, 0.012);
-      [[-0.62, 0.10], [-0.1, 0.0], [0.42, 0.06], [0.80, 0.12]].forEach(([a2, l]) => { d = S.un(d, S.cap(x, y, z, a2, 0.5, 0.76 - Math.abs(a2) * 0.38, a2, 0.16 - l, 0.84 - Math.abs(a2) * 0.38, 0.15, 0.10), 0.10); }); return d; }, [-1.35, -0.2, -1.2], [1.35, 2.3, 1.2], 0.075,
-    (x, y, z, o) => { mixc(o, W, 1); const a = Math.atan2(x, z), side = smooth(0.75, 1.1, Math.abs(a)); o[3] = -1; [0.55, 0.98, 1.40].forEach(h => F(o, on(side), stripe(y - h - 0.10 * Math.sin(Math.abs(a) * 2.6) - 0.05, 0.13))); mixc(o, TB, 0.8 * smooth(1.86, 2.02, y)); mixc(o, CH, 0.5 * smooth(0.12, -0.08, y)); }));
-  P.legs = [-1, 1].map(s => { const g = new T.Group(); g.position.set(s * 0.56, 0.42, 0.1); g.add(mesh((x, y, z) => { let d = S.sph(x, y, z, 0.40); d = S.un(d, S.ell(x, y + 0.24, z - 0.28, 0.42, 0.26, 0.52), 0.07); [-0.24, 0, 0.24].forEach(t => { d = S.un(d, S.sph(x - t, y + 0.28, z - 0.74 + Math.abs(t) * 0.25, 0.155), 0.035); }); return d; }, [-0.6, -0.65, -0.6], [0.6, 0.6, 1.05], 0.07));
-    const c = new Parts(); [-0.24, 0, 0.24].forEach(t => c.add(G.cone(0.055, 0.20, 8), 0x2a2026, { at: [t, -0.33, 0.93 - Math.abs(t) * 0.25], rot: [Math.PI / 2 + 0.35, 0, 0], rough: 0.25 })); const m = new T.Mesh(c.build(), TOY_NOFOG); m.frustumCulled = false; g.add(m); P.body.add(g); return g; });
-  P.arms = [-1, 1].map(s => { const g = new T.Group(); g.position.set(s * 0.90, 1.66, 0.12); g.add(mesh((x, y, z) => { let d = S.cap(x, y, z, 0, 0, 0, s * 0.24, -0.66, 0.26, 0.34, 0.30); d = S.un(d, S.ell(x - s * 0.26, y + 0.84, z - 0.36, 0.42, 0.36, 0.38), 0.08); [-0.25, 0, 0.25].forEach(t => { d = S.un(d, S.sph(x - s * 0.26 - t, y + 1.10 - Math.abs(t) * 0.2, z - 0.48, 0.155), 0.035); }); return d + ridge(x, y, z, 0.008); }, [-0.85, -1.42, -0.5], [0.85, 0.45, 0.95], 0.07,
-      (x, y, z, o) => { mixc(o, W, 1); o[3] = -1; [-0.18, -0.46].forEach(h => F(o, stripe(y - h, 0.10))); }));
-    const b = new Parts().add(G.ball(14, 10), 0xd9627f, { at: [s * 0.26, -0.86, 0.735], sc: [0.17, 0.13, 0.05], rough: 0.4 }); [-1, 0, 1].forEach(k => b.add(G.ball(10, 8), 0xd9627f, { at: [s * 0.26 + k * 0.17, -0.655 - Math.abs(k) * 0.05, 0.70], sc: [0.07, 0.08, 0.04], rough: 0.4 }).add(G.cone(0.055, 0.30, 8), 0x2a2026, { at: [s * 0.26 + k * 0.25, -1.27 + Math.abs(k) * 0.05, 0.58], rot: [Math.PI - 0.35, 0, 0], rough: 0.2 })); const bm = new T.Mesh(b.build(), TOY_NOFOG); bm.frustumCulled = false; g.add(bm); P.body.add(g); return g; });
-  P.tail = new T.Group(); P.tail.position.set(0.35, 0.5, -0.80); P.tail.add(mesh((x, y, z) => { let d = 9; [[0, 0, 0, 0.26], [0.42, 0.16, -0.26, 0.25], [0.86, 0.50, -0.30, 0.24], [1.10, 0.98, -0.26, 0.23], [1.12, 1.46, -0.2, 0.22], [0.94, 1.86, -0.12, 0.22], [0.66, 2.08, -0.08, 0.20]].forEach(([a, b, c, r], i, q) => { if (i) { const p = q[i - 1]; d = S.un(d, S.cap(x, y, z, p[0], p[1], p[2], a, b, c, p[3], r), 0.05); } }); return d; }, [-0.4, -0.4, -0.75], [1.5, 2.4, 0.4], 0.075,
-      (x, y, z, o) => { mixc(o, W, 1); o[3] = -1; [0.35, 0.80, 1.22, 1.62].forEach(h => F(o, stripe(y - h + (x - 0.9) * 0.2, 0.13))); mixc(o, CH, smooth(1.95, 2.1, y) * 0.8); })); P.body.add(P.tail);
-  const h = P.head = new T.Group(); h.position.set(0, 2.62, 0.14); P.body.add(h);
-  h.add(mesh(meowHead, [-1.5, -0.95, -0.95], [1.5, 1.35, 1.15], 0.060, (x, y, z, o) => { const ax = Math.abs(x); mixc(o, W, 1);
-      const front = smooth(0.0, 0.3, z), v = (ax - 0.70) * 0.36 + (y - 0.44) * 0.93, u = (ax - 0.70) * 0.93 - (y - 0.44) * 0.36, ear = smooth(0.52, 0.66, y) * smooth(0.36, 0.5, ax);
-      mixc(o, TB, ear * 0.9); mixc(o, PK, smooth(0.03, -0.03, Math.abs(u) * 0.95 + v * 0.46 - 0.22) * smooth(0.02, 0.10, z) * smooth(0.50, 0.60, y)); mixc(o, CH, ear * smooth(0.30, 0.50, v));
-      o[3] = -1; F(o, on(smooth(0.34, 0.46, y)), on(smooth(0.98, 0.78, y)), on(front), Math.max(stripe(x, 0.09), stripe(ax - 0.27 - (y - 0.4) * 0.12, 0.08)), on(1 - ear));                  // tabby M on the forehead
-      F(o, on(smooth(0.66, 0.90, ax)), Math.max(stripe(y + 0.08 + (ax - 0.8) * 0.15, 0.085), stripe(y + 0.34 + (ax - 0.8) * 0.2, 0.085)), on(smooth(-0.5, -0.1, z)));
-      mixc(o, CH, 0.85 * smooth(0.31, 0.22, Math.hypot((ax - 0.45) * 0.95, y - 0.12)) * front);                                                                                    // sooty eye sockets
-      const by = 0.20 + (ax - 0.16) * 0.555; mixc(o, CH, 0.95 * smooth(0.11, 0.05, Math.abs(y - by - 0.05)) * smooth(0.12, 0.2, ax) * smooth(0.80, 0.70, ax) * smooth(0.45, 0.6, z)); }));
-  const onFace = (x, y) => { let z = 1.4; for (let i = 0; i < 50; i++) { const d = meowHead(x, y, z); if (d < 0.004) break; z -= d * 0.7; } return z; };
-  // Wide toothy grin, cut into the face
-  const gy = x => -0.35 + 0.34 * Math.pow(Math.abs(x), 1.7), grin = (x, y) => Math.max(y - gy(x), gy(x) - 0.30 * Math.sqrt(Math.max(0, 1 - (x / 0.74) ** 2)) - y, Math.abs(x) - 0.74);
-  h.add(mesh((x, y, z) => Math.max(Math.abs(meowHead(x, y, z)) - 0.022, grin(x, y) * 0.8, 0.2 - z), [-0.9, -0.85, 0.2], [0.9, 0.05, 1.15], 0.022, (x, y, z, o) => { mixc(o, rgb(0x2b0711), 1); mixc(o, rgb(0x8e1f33), smooth(0.26, 0.12, Math.hypot(x, (y + 0.68) * 1.3))); o[3] = 5; }));
-  const f = new Parts(), tooth = (x, len, r, up) => { const y = up ? gy(x) - 0.30 * Math.sqrt(Math.max(0, 1 - (x / 0.74) ** 2)) + len * 0.42 : gy(x) - len * 0.42; f.add(G.cone(r, len, 10), 0xfff3d6, { at: [x, y, onFace(x, y) + 0.015], rot: [up ? 0 : Math.PI, 0, 0], sc: [1, 1, 0.7], rough: 0.25, glow: 0.10 }); };
-  [-0.60, -0.47, -0.18, -0.06, 0.06, 0.18, 0.47, 0.60].forEach(x => tooth(x, 0.12, 0.055)); [-0.32, 0.32].forEach(x => tooth(x, 0.30, 0.082)); [-0.42, -0.24, -0.12, 0, 0.12, 0.24, 0.42].forEach(x => tooth(x, 0.10, 0.050, true));
-  P.eyes = [-1, 1].map(s => { const g = new T.Group(); g.position.set(s * 0.45, 0.11, onFace(s * 0.45, 0.11) - 0.075); g.rotation.set(-0.05, s * 0.42, s * 0.20); const e = new Parts().add(G.ball(28, 18), 0xffb400, { sc: [0.235, 0.185, 0.115], rough: 0.08, glow: 1.5 }).add(G.ball(20, 12), 0xfff06a, { at: [0, -0.03, 0.022], sc: [0.15, 0.115, 0.10], rough: 0.08, glow: 1.5 }).add(G.ball(16, 14), 0x0c0408, { at: [-s * 0.02, 0, 0.055], sc: [0.042, 0.172, 0.072], rough: 0.05 }).add(G.ball(10, 8), 0xffffff, { at: [0.07, 0.065, 0.108], sc: [0.032, 0.030, 0.014], glow: 1.5 }); const m = new T.Mesh(e.build(), TOY_NOFOG); m.frustumCulled = false; g.add(m); h.add(g); return g; });
-  f.add(G.extr('mnose', [[-0.125, 0.06], [0.125, 0.06], [0.03, -0.065], [-0.03, -0.065]], 0.06, 0.03), 0xc2506a, { at: [0, -0.045, onFace(0, -0.05) - 0.04], rot: [-0.15, 0, 0], rough: 0.25 });
-  [-1, 1].forEach(s => [-1, 0, 1].forEach(k => f.add(G.cap(0.013, 0.95, 6), 0x2a2026, { at: [s * 0.95, -0.17 + k * 0.10, 0.74], rot: [0, -s * 0.42, Math.PI / 2 + s * k * 0.17] })));
-  [[-0.76, 0.46, 0.5], [-0.66, 0.40, 0.58]].forEach(([x, y], i) => f.add(G.box(0.24, 0.028, 0.03, 0.01, 1), 0xb3485a, { at: [x + 0.12, -0.12 - i * 0.09, onFace(x + 0.12, -0.12 - i * 0.09)], rot: [0, -0.6, 0.5], rough: 0.5 }));   // claw scars
+  P.body.add(mesh((x, y, z) => { let d = S.ell(x, y - 0.62, z, 1.0, 0.58, 0.88); d = S.un(d, S.ell(x, y - 1.22, z, 1.06, 0.50, 0.92), 0.07); d = S.un(d, S.ell(x, y - 1.76, z, 0.90, 0.42, 0.78), 0.07); return d; }, [-1.3, -0.1, -1.1], [1.3, 2.35, 1.1], 0.085,
+    (x, y, z, o) => { mixc(o, W, 1); mixc(o, [1, 0.88, 0.9], 0.7 * smooth(0.6, 0.35, Math.hypot(x, (y - 1.05) * 0.8)) * smooth(0.3, 0.6, z)); }));
+  P.legs = [-1, 1].map(s => { const g = new T.Group(); g.position.set(s * 0.52, 0.42, 0.1); g.add(mesh((x, y, z) => { let d = S.sph(x, y, z, 0.40); d = S.un(d, S.ell(x, y + 0.26, z - 0.22, 0.40, 0.25, 0.46), 0.07); [-0.18, 0, 0.18].forEach(t => { d = S.un(d, S.sph(x - t, y + 0.28, z - 0.62, 0.13), 0.05); }); return d; }, [-0.6, -0.65, -0.6], [0.6, 0.6, 0.95], 0.075)); P.body.add(g); return g; });
+  P.arms = [-1, 1].map(s => { const g = new T.Group(); g.position.set(s * 0.86, 1.78, 0.05); g.add(mesh((x, y, z) => { let d = S.sph(x, y, z, 0.33); d = S.un(d, S.sph(x - s * 0.16, y + 0.36, z - 0.10, 0.31), 0.06); d = S.un(d, S.sph(x - s * 0.22, y + 0.74, z - 0.24, 0.37), 0.06); return d; }, [-0.75, -1.25, -0.5], [0.75, 0.45, 0.75], 0.075));
+    const b = new Parts().add(G.ball(14, 10), 0xff8fb4, { at: [s * 0.22, -0.80, 0.59], sc: [0.15, 0.12, 0.05] }); [-1, 0, 1].forEach(k => b.add(G.ball(10, 8), 0xff8fb4, { at: [s * 0.22 + k * 0.14, -0.62 - Math.abs(k) * 0.03, 0.585], sc: [0.06, 0.07, 0.04] })); const bm = new T.Mesh(b.build(), TOY_NOFOG); bm.frustumCulled = false; g.add(bm); P.body.add(g); return g; });
+  P.tail = new T.Group(); P.tail.position.set(0, 0.8, -0.75); P.tail.add(mesh((x, y, z) => { let d = 9; [[0, 0, 0, 0.26], [0.18, 0.28, -0.28, 0.25], [0.42, 0.66, -0.38, 0.24], [0.62, 1.08, -0.34, 0.23], [0.66, 1.48, -0.2, 0.22], [0.48, 1.8, -0.1, 0.21], [0.2, 1.88, -0.08, 0.18]].forEach(([a, b, c, r]) => { d = d === 9 ? S.sph(x - a, y - b, z - c, r) : S.un(d, S.sph(x - a, y - b, z - c, r), 0.07); }); return d; }, [-0.4, -0.4, -0.75], [1.05, 2.2, 0.4], 0.08)); P.body.add(P.tail);
+  const h = P.head = new T.Group(); h.position.set(0, 2.55, 0.08); P.body.add(h);
+  h.add(mesh((x, y, z) => { const ax = Math.abs(x); let d = S.ell(x, y, z, 0.88, 0.68, 0.74); d = S.un(d, S.sph(ax - 0.42, y + 0.20, z - 0.22, 0.44), 0.14); d = S.un(d, S.sph(ax - 0.15, y + 0.19, z - 0.66, 0.185), 0.05); d = S.un(d, S.cap(ax, y, z * 1.3, 0.48, 0.42, 0, 0.68, 0.92, 0, 0.27, 0.07), 0.07); return d; }, [-1.1, -0.85, -0.95], [1.1, 1.2, 1.05], 0.072,
+    (x, y, z, o) => { const ax = Math.abs(x); mixc(o, W, 1); const t = (y - 0.45) / 0.5; mixc(o, PK, smooth(0.02, -0.03, Math.abs(ax - (0.49 + 0.19 * t)) - 0.15 * (1 - t)) * smooth(0.08, 0.15, z) * smooth(0.4, 0.5, y)); mixc(o, PK, 0.6 * smooth(0.2, 0.05, Math.hypot(ax - 0.62, y + 0.14, z - 0.5))); }));
+  const f = new Parts();
+  P.eyes = [-1, 1].map(s => { const g = new T.Group(); g.position.set(s * 0.36, 0.10, 0.635); g.rotation.y = s * 0.35; const e = new Parts().add(G.ball(24, 16), 0xb6f23a, { sc: [0.20, 0.215, 0.09], rough: 0.08, glow: 0.75 }).add(G.ball(16, 12), 0x12081c, { at: [0, 0, 0.05], sc: [0.065, 0.185, 0.058], rough: 0.05 }).add(G.ball(10, 8), 0xffffff, { at: [0.06, 0.08, 0.095], sc: [0.045, 0.05, 0.02], glow: 1.2 }).add(G.ball(16, 12), 0xfffaf0, { at: [0, 0.13, 0.0], sc: [0.23, 0.12, 0.13], rot: [0, 0, s * 0.38], rough: 0.7 }); const m = new T.Mesh(e.build(), TOY_NOFOG); m.frustumCulled = false; g.add(m); h.add(g); return g; });
+  f.add(G.ball(14, 10), 0xff6f9c, { at: [0, -0.07, 0.86], sc: [0.085, 0.06, 0.05], rough: 0.25 });
+  [-1, 1].forEach(s => { f.add(G.tor(0.1, 0.02, Math.PI, 14, 6), 0x4a2030, { at: [s * 0.1, -0.24, 0.83], rot: [0.15, 0, Math.PI] }); [-1, 0, 1].forEach(k => f.add(G.cap(0.014, 0.62, 6), 0x5b4050, { at: [s * 0.98, -0.18 + k * 0.1, 0.52], rot: [0, s * 0.30, Math.PI / 2 + s * k * 0.18] })); });
+  // S'more hat: graham crackers and chocolate
+  f.add(G.box(0.86, 0.09, 0.72, 0.03), 0xc98a45, { at: [0.0, 0.66, 0], rot: [0, 0, -0.1], rough: 0.85 }).add(G.box(0.78, 0.09, 0.64, 0.03), 0x4a2413, { at: [0.01, 0.75, 0], rot: [0, 0, -0.1], rough: 0.25 }).add(G.box(0.76, 0.12, 0.62, 0.05), 0xfff6ea, { at: [0.02, 0.85, 0], rot: [0, 0, -0.1] }).add(G.box(0.86, 0.09, 0.72, 0.03), 0xd6994f, { at: [0.03, 0.95, 0], rot: [0, 0.12, -0.1], rough: 0.85 });
   const fm = new T.Mesh(f.build(), TOY_NOFOG); fm.frustumCulled = false; h.add(fm);
-  const c = new Parts().add(G.tor(0.80, 0.105, 6.2832, 40, 10), 0x1b181f, { at: [0, 1.98, 0.06], rot: [Math.PI / 2 - 0.05, 0, 0], sc: [1.06, 1.0, 1.1], rough: 0.45 }); for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; if (Math.cos(a) > 0.94) continue; c.add(G.cone(0.062, 0.18, 8), 0xc9cdd6, { at: [Math.sin(a) * 0.98, 1.98 - Math.cos(a) * 0.04, 0.06 + Math.cos(a) * 0.92], rot: [Math.PI / 2 * Math.cos(a), 0, -Math.PI / 2 * Math.sin(a)], metal: 0.9, rough: 0.25 }); }
-  c.add(G.ball(), 0xd9a02c, { at: [0, 1.80, 1.06], sc: 0.18, metal: 0.9, rough: 0.28, glow: 0.12 }).add(G.box(0.20, 0.035, 0.05, 0.01), 0x1a0f08, { at: [0, 1.77, 1.225] }).add(G.ball(8, 6), 0x1a0f08, { at: [0, 1.72, 1.225], sc: 0.035 }); const cm = new T.Mesh(c.build(), TOY_NOFOG); cm.frustumCulled = false; P.body.add(cm);
+  const c = new Parts().add(G.tor(0.72, 0.09), 0xff3b5c, { at: [0, 2.08, 0.04], rot: [Math.PI / 2, 0, 0], sc: [1, 0.88, 1], rough: 0.5 }).add(G.ball(), 0xffc93c, { at: [0, 1.96, 0.76], sc: 0.17, metal: 0.9, rough: 0.2, glow: 0.25 }).add(G.box(0.18, 0.03, 0.05, 0.01), 0x3a2410, { at: [0, 1.93, 0.92] }); const cm = new T.Mesh(c.build(), TOY_NOFOG); cm.frustumCulled = false; P.body.add(cm);
   P.haze = v => { P.u.uHaze.value = v; };
-  P.animate = (t, { mood = 'idle', slam = 0, dir = 0 }) => {
-    const st = t * (mood === 'fight' ? 4.2 : 1.3), b = Math.sin(st);
-    P.body.position.y = Math.abs(b) * (mood === 'fight' ? 0.10 : 0.03); P.body.scale.set(1 + 0.02 * Math.sin(st * 2), 1 - 0.022 * Math.sin(st * 2), 1); P.body.rotation.z = b * 0.05;
-    P.legs.forEach((l, i) => { l.rotation.x = mood === 'fight' ? Math.sin(st + i * Math.PI) * 0.35 : 0; }); P.tail.rotation.z = Math.sin(t * 2) * 0.22; h.rotation.set(Math.sin(t * 1.4) * 0.05, dir * 0.4, Math.sin(t * 1.1) * 0.06);
-    P.arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.set(-0.2 - slam * 2.5 + Math.sin(st + i * 3.1) * 0.25, 0, s * (0.12 + slam * 0.25)); });
-    const bl = (t % 3.7) < 0.12 ? 0.15 : 1; P.eyes.forEach(e => { e.scale.y = mood === 'ko' ? 0.15 : bl; });
+  // walk: 0 standing .. 1 full stride. ph: place in the stride (whole numbers are left footfalls). Feet stay planted while they carry weight.
+  P.stride = 0.36; P.duty = 0.62;
+  P.animate = (t, { mood = 'idle', slam = 0, dir = 0, walk = 0, ph = 0 }) => {
+    const TAU = Math.PI * 2, d = P.duty, k = walk, br = Math.sin(t * 1.5), ko = mood === 'ko', sway = Math.cos(TAU * (ph - d / 2)), yaw = Math.cos(TAU * ph) * 0.15 * k, pu = Math.cos(2 * TAU * (ph - d / 2) - 0.5);
+    const by = ko ? Math.abs(Math.sin(t * 9)) * 0.1 : (Math.cos(2 * TAU * (ph - d / 2)) * 0.045 - 0.03) * k + br * 0.008 * (1 - k), bx = -sway * 0.15 * k;
+    P.body.position.set(bx, by, 0); P.body.rotation.set(0.05 * k, yaw, sway * 0.075 * k + Math.sin(t * 0.8) * 0.012 * (1 - k)); P.body.scale.set(1 - pu * 0.014 * k - br * 0.006, 1 + pu * 0.02 * k + br * 0.010, 1 - pu * 0.012 * k);
+    P.legs.forEach((l, i) => { const s = i ? 1 : -1, p = (((ph + i * 0.5) % 1) + 1) % 1; let z, y = 0, r;
+      if (p < d) { const u = p / d; z = P.stride * (1 - 2 * u); r = 0.55 * smooth(0.72, 1, u) - 0.22 * smooth(0.12, 0, u); y = 0.10 * smooth(0.72, 1, u); }
+      else { const v = (p - d) / (1 - d), e = v * v * (3 - 2 * v); z = P.stride * (2 * e - 1); y = 0.10 * (1 - e) + Math.sin(Math.PI * v) * 0.24; r = 0.55 * (1 - v) * (1 - v) - 0.22 * v * v; }
+      l.position.set(s * 0.52 - bx * 0.8, 0.42 - by + y * k, 0.1 + z * k); l.rotation.set(r * k - 0.05 * k, -yaw, -P.body.rotation.z); });
+    P.arms.forEach((a, i) => { const s = i ? 1 : -1, sw = Math.cos(TAU * (ph + i * 0.5) - 0.45); a.rotation.set(-0.12 - slam * 2.5 + sw * 0.55 * k + br * 0.04 * (1 - k), 0, s * (0.12 + slam * 0.25 + 0.05 * k + 0.03 * Math.sin(t * 1.5 + 1))); });
+    P.tail.rotation.set(0, Math.sin(TAU * ph - 1.2) * 0.22 * k, Math.sin(t * 1.3) * 0.16 * (1 - k * 0.5) + Math.sin(TAU * ph - 0.9) * 0.20 * k);
+    h.position.y = 2.55 - pu * 0.02 * k; h.rotation.set(-0.03 * k + Math.sin(2 * TAU * ph - 0.6) * 0.03 * k + Math.sin(t * 1.1) * 0.03 * (1 - k), dir * 0.5 - yaw * 0.9, -sway * 0.055 * k + Math.sin(t * 0.9) * 0.05 * (1 - k));
+    const bl = (t % 3.7) < 0.12 ? 0.15 : 1; P.eyes.forEach(e => { e.scale.y = ko ? 0.15 : bl; });
   };
   return P;
 }

@@ -4,15 +4,16 @@ import { MUSIC } from './config.js';
 const f = m => 440 * Math.pow(2, (m - 69) / 12);
 export class Sound {
   constructor() { this.muted = false; this.level = 0; this.zoom = false; this.bpm = 116; this.playing = false; this.step = 0; }
-  init() {
+  init(wake = true) {
     try {
       if (!this.c) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.c = new A(); this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : 0.8; const cp = c.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; this.out.connect(cp); cp.connect(c.destination);
         this.mus = c.createGain(); this.mus.gain.value = 0.42; this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 18000; this.mus.connect(this.lp); this.lp.connect(this.out); this.sfx = c.createGain(); this.sfx.gain.value = 0.75; this.sfx.connect(this.out);
         const d = c.createDelay(0.6); d.delayTime.value = 0.26; const fb = c.createGain(); fb.gain.value = 0.3; this.dly = c.createGain(); this.dly.gain.value = 0.25; this.dly.connect(d); d.connect(fb); fb.connect(d); d.connect(this.mus);
         const n = this.nb = c.createBuffer(1, c.sampleRate, c.sampleRate), a = n.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
-      if (this.c.state !== 'running' && this.c.state !== 'closed') this.c.resume().catch(() => {});
+      if (wake && this.c.state !== 'running' && this.c.state !== 'closed') this.c.resume().then(() => { const q = this.after; this.after = null; q && q(); }).catch(() => {});
     } catch (e) {}
   }
+  soon(f) { this.c && this.c.state !== 'running' ? (this.after = f) : f(); }   // play once the sound engine is awake
   mute(m) { this.muted = m; if (this.c) this.out.gain.setTargetAtTime(m ? 0 : 0.8, this.c.currentTime, 0.03); }
   hide() { if (this.c && this.c.state === 'running') this.c.suspend().catch(() => {}); }
   muffle(on) { if (this.c) this.lp.frequency.setTargetAtTime(on ? 480 : 18000, this.c.currentTime, 0.12); }
