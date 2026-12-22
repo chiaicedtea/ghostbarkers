@@ -48,7 +48,7 @@ export const ZOOM_PER_CLOSE = 6;
 
 // Outfits unlock by total bones collected across all runs
 export const OUTFITS = [
-  { id: 'classic', name: 'Red Bandana',   bones: 0 },
+  { id: 'classic', name: 'Ghostbarkers Uniform',   bones: 0 },
   { id: 'cabbie',  name: 'Cabbie Pup',    bones: 150 },
   { id: 'party',   name: 'Party Animal',  bones: 600 },
   { id: 'liberty', name: 'Lady Li-bark-ty', bones: 1400 },

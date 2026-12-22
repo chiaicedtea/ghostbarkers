@@ -46,6 +46,7 @@ A from-scratch sequel in its own folder. The original game in `ghostbarkers/` is
 - **The run (about 85 seconds):** Midtown, Times Square, Central Park, then the boss, with no menus in between. 3 lanes, 3 hearts. Beating the boss opens the next lap: faster, tougher, score kept.
 - **Controls:** swipe to change lane, swipe up to jump, tap for Zoomies. The blaster fires by itself when a ghost is lined up. Taxis must be dodged and block shots; everything low can be jumped.
 - **Hooks:** combo multiplier (up to x8), late-dodge bonus, treat gates (pick 1 of 3 upgrades), giant-corgi Zoomies, sky-jump pads with bone trails, golden ghost, second chances paid with bones, 3 missions always active, outfits, and the next player on the scoreboard shown as a chase marker.
+- **Ghostbarker's uniform:** khaki jumpsuit like the owner's Instagram post (collar, front zip, zip pockets, rolled cuffs, name tag, black pack straps), worn with every outfit. The fluffy rear stays uncovered. The sleeve badge is an original corgi-eared ghost.
 - **Boss:** Meowmallow, a giant marshmallow cat with a s'more hat. Keep it a cat. It toasts as it takes damage.
 - **Stars:** lose in Midtown = 1, lose later = 2, beat Meowmallow = 3 and the merch code.
 - **Settings:** `js/config.js` (links, discount code, `MUSIC`, speeds, difficulty, pads, missions, outfits). Obstacle layouts: `js/patterns.js`.

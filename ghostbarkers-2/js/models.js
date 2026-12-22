@@ -83,27 +83,79 @@ function corgiEarGeo() {
   return sculpt(f, [-0.26, -0.22, -0.18], [0.26, 0.6, 0.18], 0.036, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, DEEP, smooth(0.25, 0.5, y) * 0.8);
     const inner = smooth(0.02, -0.02, Math.abs(x) - (0.125 - y * 0.2)) * smooth(0.02, 0.05, z) * smooth(-0.1, 0, y); mixc(o, PINK, inner); o[3] = 0.045 * (1 - inner * 0.7); });
 }
-function corgiBodyGeo() {
-  const f = (x, y, z) => { const ax = Math.abs(x);
+const bodyShape = (x, y, z) => { const ax = Math.abs(x);
     let d = S.cap(x, y, z, 0, 0.68, -0.36, 0, 0.70, 0.34, 0.355, 0.36);
     d = S.un(d, S.ell(ax - 0.17, y - 0.68, z + 0.50, 0.29, 0.34, 0.36), 0.07);          // round cheeks
     d = S.un(d, S.ell(ax - 0.20, y - 0.46, z + 0.46, 0.20, 0.24, 0.27), 0.09);          // fluffy "pantaloons"
     d = S.un(d, S.sph(x, y - 0.70, z - 0.44, 0.37), 0.14);
     d = S.un(d, S.cap(x, y, z, 0, 0.8, 0.45, 0, 1.0, 0.58, 0.29, 0.27), 0.12);
     return d; };
-  return sculpt(f, [-0.7, 0.1, -1.1], [0.7, 1.35, 1.05], 0.055, (x, y, z, o) => { const ax = Math.abs(x);
+const hemAt = (y, z) => z + 0.47 + (y - 0.35) * 0.36;   // the jumpsuit covers everything in front of this slanted line
+function corgiBodyGeo() {
+  return sculpt(bodyShape, [-0.7, 0.1, -1.1], [0.7, 1.35, 1.05], 0.055, (x, y, z, o) => { const ax = Math.abs(x);
     mixc(o, TAN, 1); mixc(o, DEEP, smooth(0.85, 1.05, y) * 0.5);
     mixc(o, CREAM, smooth(0.48, 0.38, y) * smooth(0.36, 0.28, ax));
     mixc(o, CREAM, smooth(0.45, 0.6, z + (0.9 - y) * 0.15) * smooth(1.02, 0.9, y));
     const X = ax / 0.335, Y = (y - 0.60) / 0.33, q = X * X + Y * Y - 1, heart = q * q * q - X * X * Y * Y * Y;   // heart curve
     const back = smooth(-0.44, -0.56, z); mixc(o, DEEP, back * 0.35 * smooth(0.5, 0.0, heart)); mixc(o, CREAM, smooth(0.03, -0.03, heart) * back);
-    o[3] = 0.080 + 0.018 * back + 0.03 * smooth(0.45, 0.7, z) - 0.03 * smooth(0.05, 0, ax) * back; });
+    o[3] = 0.080 + 0.018 * back + 0.03 * smooth(0.45, 0.7, z) - 0.03 * smooth(0.05, 0, ax) * back; o[3] *= smooth(0.03, -0.03, hemAt(y, z)); });
 }
 function tailGeo() { return sculpt((x, y, z) => S.un(S.sph(x, y, z, 0.105), S.sph(x, y - 0.11, z + 0.02, 0.10), 0.08), [-0.22, -0.2, -0.22], [0.22, 0.3, 0.22], 0.032, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, CREAM, smooth(0.13, 0.19, y)); o[3] = 0.10; }); }
 function legGeo(front) {
   return sculpt((x, y, z) => { let d = S.cap(x, y, z, 0, 0, 0, 0, -0.32, 0, front ? 0.14 : 0.17, 0.115); d = S.un(d, S.ell(x, y + 0.40, z - 0.05, 0.145, 0.105, 0.185), 0.06); [-0.075, 0, 0.075].forEach(t => { d = S.un(d, S.sph(x - t, y + 0.42, z - 0.19, 0.06), 0.03); }); return d; },
-    [-0.24, -0.58, -0.24], [0.24, 0.22, 0.34], 0.042, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, CREAM, smooth(-0.17, -0.25, y)); o[3] = 0.05 * smooth(-0.36, -0.2, y); });
+    [-0.24, -0.58, -0.24], [0.24, 0.22, 0.34], 0.042, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, CREAM, smooth(-0.17, -0.25, y)); o[3] = 0.05 * smooth(-0.36, -0.2, y) * smooth(-0.2, -0.26, y); });
 }
+
+// ---------- Uniform: khaki jumpsuit with a rolled hem and sleeves, zips, black pack straps ----------
+const suitShape = (x, y, z) => { const h = hemAt(y, z), d = Math.max(bodyShape(x, y, z) - 0.050 - 0.008 * Math.sin(z * 26 + y * 9) * smooth(0.5, 0.35, Math.abs(z - 0.1)), -h);
+  return S.un(d, Math.hypot(Math.max(0, Math.abs(h - 0.050) - 0.040), bodyShape(x, y, z) - 0.050) - 0.050, 0.015); };
+const suitGeo = () => sculpt(suitShape, [-0.75, 0.1, -0.85], [0.75, 1.4, 1.1], 0.042, (x, y, z, o) => { o[0] = o[1] = o[2] = 1; o[3] = 0; });
+const sleeveGeo = () => sculpt((x, y, z) => { const r = Math.hypot(x, z); let d = Math.max(S.cap(x, y, z, 0, 0.07, 0, 0, -0.26, 0, 0.205, 0.168) + 0.006 * Math.sin(y * 48 + x * 8), -0.235 - y);
+  return S.un(d, Math.hypot(Math.max(0, Math.abs(y + 0.215) - 0.030), r - 0.168) - 0.036, 0.012); }, [-0.3, -0.36, -0.3], [0.3, 0.34, 0.3], 0.036, (x, y, z, o) => { o[0] = o[1] = o[2] = 1; o[3] = 0; });
+// Seams, zips, straps and stitching are painted per pixel so they stay crisp up close
+function clothMaterial(sleeve) {
+  const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, envMapIntensity: 0.8 });
+  m.onBeforeCompile = sh => {
+    patchBend(sh); sh.vertexShader = 'varying vec3 vO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vO=position;');
+    sh.fragmentShader = 'varying vec3 vO; uniform mat3 normalMatrix; float ink=0., shine=0.;\n' + NOISE + `
+      float seg(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.)); }
+      float seg2(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return -((p.x-a.x)*d.y-(p.y-a.y)*d.x)/length(d); }
+      float dash(float d,float along){ return smoothstep(.0065,.003,abs(d))*step(.35,fract(along*26.)); }
+      ` + sh.fragmentShader
+      .replace('#include <color_fragment>', `{ vec3 p=vO; float ax=abs(p.x); vec3 c=mix(vec3(.56,.375,.175),vec3(.70,.49,.25),vn(p*5.)); c*=.94+.08*vn(p*95.)+.04*sin((p.x+p.y+p.z)*420.);
+        float dark=0., st=0.;` + (sleeve === 'collar' ? `
+        float w=max(seg2(vec2(ax,p.y),vec2(.44,1.02),vec2(.40,.76)),max(seg2(vec2(ax,p.y),vec2(.40,.76),vec2(.215,.565)),seg2(vec2(ax,p.y),vec2(.215,.565),vec2(.03,1.02)))); c*=1.12; st=dash(w+.030,p.y); dark=smoothstep(-.012,.012,w)*.35;` : sleeve ? `
+        dark=max(dark,smoothstep(.008,.0,abs(p.y+.155))*.55); st=max(dash(p.y+.185,atan(p.x,p.z)*.17),dash(p.y+.248,atan(p.x,p.z)*.17));
+        if(ax>.1){ float z=seg(p.zy,vec2(.0,.02),vec2(.0,-.12)); vec2 q=abs(p.zy-vec2(0.,-.05))-vec2(.075,.095); float b=max(q.x,q.y); dark=max(dark,smoothstep(.007,.0,abs(b))*.6); if(z<.013){ shine=1.; c=mix(vec3(.10,.09,.08),vec3(.85,.72,.42),step(.5,fract(p.y*62.))); } }` : `
+        float h=p.z+.47+(p.y-.35)*.36; dark=max(dark,smoothstep(.010,.0,abs(h-.118))*.6); st=max(dash(h-.095,ax+p.y),dash(h-.005,ax+p.y));
+        dark=max(dark,smoothstep(.008,.0,abs(p.y-.60-.10*p.z))*.45*step(.2,ax));
+        if(p.z>.35){ float e=ax-.042; dark=max(dark,smoothstep(.009,.0,abs(e))*.6); st=max(st,dash(ax-.060,p.y)); if(ax<.017){ shine=1.; c=mix(vec3(.12,.10,.09),vec3(.9,.76,.45),step(.5,fract(p.y*48.+step(0.,p.x)*.5))); } }
+        if(p.z>.30&&p.x<-.10){ float z=seg(vec2(ax,p.y),vec2(.315,.56),vec2(.23,.42)); dark=max(dark,smoothstep(.034,.026,z)*smoothstep(.018,.026,z)*.6); if(z<.013){ shine=1.; c=mix(vec3(.10,.09,.08),vec3(.85,.72,.42),step(.5,fract(p.y*62.))); } }
+        float s1=abs(p.z-.10+(p.y-.7)*.22)-.040, s2=abs(p.z+.20+(p.y-.7)*.30)-.040; float s=min(s1,s2); ink=smoothstep(.004,-.004,s); dark=max(dark,smoothstep(.022,.0,s)*.55*(1.-ink));`) + `
+        c*=1.-dark; c=mix(c,vec3(.86,.72,.48),st*.75); if(ink>0.){ vec3 k=vec3(.016,.017,.024)*(1.+.8*step(.5,fract((p.y+ax)*70.))); c=mix(c,k,ink); }
+        diffuseColor.rgb=c; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec3 q=vO*vec3(7.,11.,8.)+vn(vO*4.)*2.; float a=vn(q); vec3 g=vec3(vn(q+vec3(.35,0.,0.))-a,vn(q+vec3(0.,.35,0.))-a,vn(q+vec3(0.,0.,.35))-a); normal=normalize(normal-normalMatrix*g*.75*(1.-ink)); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.86,.5,ink),.3,shine);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=shine*.8;')
+      .replace('#include <opaque_fragment>', `outgoingLight+=diffuseColor.rgb*pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.)*vec3(.6,.75,1.)*.7;
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'cloth' + sleeve; return m;
+}
+// Walk from p along d until the suit is touched, so badges sit exactly on the cloth
+function stick(p, d) { const q = [...p]; for (let i = 0; i < 60; i++) { const s = suitShape(...q); if (s < 0.001) break; q.forEach((_, k) => { q[k] += d[k] * s * 0.8; }); } const e = 0.02, f = suitShape;
+  const n = new T.Vector3(f(q[0] + e, q[1], q[2]) - f(q[0] - e, q[1], q[2]), f(q[0], q[1] + e, q[2]) - f(q[0], q[1] - e, q[2]), f(q[0], q[1], q[2] + e) - f(q[0], q[1], q[2] - e)).normalize(); return { at: new T.Vector3(...q), n }; }
+// Original badge: a little ghost with corgi ears
+function patchGeo() {
+  const g = []; for (let i = 0; i <= 14; i++) { const a = Math.PI * i / 14; g.push([Math.cos(a) * 0.056, 0.012 + Math.sin(a) * 0.056]); } g.push([-0.056, -0.062], [-0.028, -0.044], [0, -0.062], [0.028, -0.044], [0.056, -0.062]);
+  const p = new Parts().add(G.cyl(0.125, 0.128, 0.018, 36), 0xe0202e, { rot: [Math.PI / 2, 0, 0], rough: 0.7 }).add(G.cyl(0.100, 0.100, 0.022, 32), 0x1b1f3a, { rot: [Math.PI / 2, 0, 0], rough: 0.7 }).add(G.extr('bdg', g, 0.012, 0.002), 0xfff4e2, { at: [0, -0.004, 0.011], rough: 0.7, glow: 0.12 });
+  [-1, 1].forEach(s => p.add(G.extr('bear', [[-0.022, 0], [0.022, 0], [0.004, 0.056]], 0.012, 0.002), 0xf39a3e, { at: [s * 0.034, 0.045, 0.011], rot: [0, 0, -s * 0.3], sc: [s, 1, 1].map(Math.abs), rough: 0.7 }).add(G.ball(8, 6), 0x15111f, { at: [s * 0.02, 0.012, 0.022], sc: [0.010, 0.014, 0.008] }));
+  return p.add(G.ball(8, 6), 0x15111f, { at: [0, -0.012, 0.022], sc: [0.010, 0.007, 0.008] }).build();
+}
+// Folded collar wings that hug the chest; the same outline is stitched in the cloth shader
+const WING = [[0.03, 1.02], [0.44, 1.02], [0.40, 0.76], [0.215, 0.565]];
+const wingDist = (x, y) => { let d = -9; WING.forEach(([ax, ay], i) => { const [bx, by] = WING[(i + 1) % 4], l = Math.hypot(bx - ax, by - ay); d = Math.max(d, ((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / -l); }); return d; };
+const collarGeo = () => sculpt((x, y, z) => { const a = Math.abs(suitShape(x, y, z) - 0.042) - 0.018, b = wingDist(Math.abs(x), y) + 0.012; return Math.max(Math.hypot(Math.max(a, 0), Math.max(b, 0)) - 0.014 + Math.min(Math.max(a, b), 0), 0.3 - z); }, [-0.52, 0.48, 0.28], [0.5, 1.1, 1.05], 0.022, (x, y, z, o) => { o[0] = o[1] = o[2] = 1; o[3] = 0; });
 const star = (n, r1, r2) => Array.from({ length: n * 2 }, (_, i) => { const a = i / (n * 2) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? r2 : r1; return [Math.cos(a) * r, Math.sin(a) * r]; });
 
 function bandanaGeo(color, trim) {
@@ -129,9 +181,15 @@ export function buildCorgi() {
   const root = new T.Group(), body = new T.Group(); root.add(body);
   const fur = furMaterial(92), P = { root, body, legs: [] };
   body.add(furMesh(corgiBodyGeo(), fur));
+  const add = (geo, mat, to = body) => { const m = new T.Mesh(geo, mat); m.castShadow = true; m.frustumCulled = false; to.add(m); return m; }; add(suitGeo(), clothMaterial());
   P.tail = new T.Group(); P.tail.position.set(0, 0.99, -0.72); P.tail.rotation.x = -0.12; P.tail.add(furMesh(tailGeo(), fur)); body.add(P.tail);
   const lf = legGeo(true), lb = legGeo(false);
   [[-0.21, 0.52, 0.42, 0, lf], [0.21, 0.52, 0.42, 0.5, lf], [-0.23, 0.5, -0.52, Math.PI, lb], [0.23, 0.5, -0.52, Math.PI + 0.5, lb]].forEach(([x, y, z, ph, g]) => { const l = new T.Group(); l.position.set(x, y, z); l.add(furMesh(g, fur)); l.userData.ph = ph; body.add(l); P.legs.push(l); });
+  const slv = sleeveGeo(), sm = clothMaterial(true); P.legs.forEach((l, i) => { const m = add(slv, sm, l); if (i > 1) { m.scale.set(1.12, 1.0, 1.12); m.position.y = -0.03; } });
+  const badge = patchGeo(), face3 = (m, h, out) => { m.position.copy(h.at).addScaledVector(h.n, out); m.lookAt(h.at.clone().addScaledVector(h.n, 2)); };
+  [-1, 1].forEach(s => face3(add(badge, TOY), stick([s * 0.9, 0.80, 0.42], [-s, 0, 0]), 0.004));
+  face3(add(new Parts().add(G.box(0.19, 0.085, 0.018, 0.010, 1), 0x14172a, { rough: 0.5 }).add(G.box(0.13, 0.018, 0.020, 0.004, 1), 0xf1e6cf, { at: [0, 0.006, 0.001] }).build(), TOY), stick([0.205, 0.485, 1.4], [0, 0, -1]), 0.004);
+  add(collarGeo(), clothMaterial('collar'));
   // Head
   const head = P.head = new T.Group(); head.position.set(0, 1.27, 0.66); head.scale.setScalar(1.08); body.add(head); head.add(furMesh(corgiHeadGeo(), fur));
   P.ears = [-1, 1].map(s => { const e = new T.Group(); e.position.set(s * 0.30, 0.33, -0.04); e.rotation.set(-0.08, s * 0.25, -s * 0.24); e.scale.setScalar(1.12); e.add(furMesh(corgiEarGeo(), fur)); head.add(e); return e; });
@@ -172,7 +230,7 @@ export function buildCorgi() {
   P.band = new T.Mesh(new T.BufferGeometry(), TOY); P.band.position.set(0, 0.96, 0.57); body.add(P.band);
   P.hat = new T.Mesh(new T.BufferGeometry(), TOY); P.hat.position.set(0, 0.47, -0.02); P.hat.rotation.x = -0.08; head.add(P.hat); P.hat.castShadow = true;
   const cache = {};
-  P.wear = id => { const c = cache[id] ||= { h: HATS[id](), b: bandanaGeo(...BANDANAS[id]) }; P.hat.visible = !!c.h; if (c.h) P.hat.geometry = c.h; P.band.geometry = c.b; };
+  P.wear = id => { const c = cache[id] ||= { h: HATS[id](), b: bandanaGeo(...BANDANAS[id]) }; P.hat.visible = !!c.h; if (c.h) P.hat.geometry = c.h; P.band.geometry = c.b; P.band.visible = id !== 'classic'; };
   P.wear('classic'); P.wind = furUniforms.uWind.value;
   P.blink = 2;
   // pose: 'run' | 'idle' | 'happy' | 'sad'
