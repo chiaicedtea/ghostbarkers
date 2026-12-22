@@ -39,7 +39,7 @@ export class Sound {
     if ((L > 2 || this.zoom) && k % 2 === 0) { const a = [0, minor ? 3 : 4, 7, 12, 7, 12, minor ? 15 : 16, 12][k / 2]; const g = this.tone('triangle', root + 36 + a, root + 36 + a, d * 1.2, 0.09, t, m); g && g.connect(this.dly); }
   }
   // ---- Effects ----
-  bark(p = 0) { [0, 0.13].forEach((o, i) => { const t = (this.c?.currentTime || 0) + o + 0.001; this.tone('sawtooth', 62 + p + i * 2, 72 + p, 0.06, 0.3, t, this.sfx, 5, 2600); this.tone('sawtooth', 72 + p, 57 + p, 0.10, 0.24, t + 0.04, this.sfx, 5, 2100); this.noise(0.07, 0.12, 'bandpass', 1500, 2, t); }); }
+  bark(p = 0) { p += this.voice || 0; [0, 0.13].forEach((o, i) => { const t = (this.c?.currentTime || 0) + o + 0.001; this.tone('sawtooth', 62 + p + i * 2, 72 + p, 0.06, 0.3, t, this.sfx, 5, 2600); this.tone('sawtooth', 72 + p, 57 + p, 0.10, 0.24, t + 0.04, this.sfx, 5, 2100); this.noise(0.07, 0.12, 'bandpass', 1500, 2, t); }); }
   bust(combo) { const sc = [0, 3, 5, 7, 10], n = Math.min(combo, 24), m = 69 + sc[n % 5] + 12 * Math.floor(n / 5) * 0.5; const t = this.c?.currentTime || 0; this.tone('triangle', m, m, 0.16, 0.28, t); this.tone('triangle', m + 7, m + 7, 0.18, 0.2, t + 0.05); this.tone('sine', 52, 30, 0.14, 0.4, t); this.noise(0.12, 0.2, 'bandpass', 2600, 1, t, this.sfx, 600); }
   bone(n) { const m = 81 + [0, 2, 4, 7, 9, 12, 14, 16][Math.min(n, 7)]; this.tone('sine', m, m, 0.10, 0.17); this.tone('sine', m + 12, m + 12, 0.07, 0.07); }
   jump() { this.tone('sine', 57, 74, 0.17, 0.22); this.noise(0.12, 0.08, 'bandpass', 900, 1, 0, this.sfx, 2600); }

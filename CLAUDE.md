@@ -45,20 +45,21 @@ A from-scratch sequel in its own folder. The original game in `ghostbarkers/` is
 - **Brief from the owner (2026-12-22):** an absolute hook, for an international audience. Use icons and numbers, not English words. Keep the first game's tune. Keep the proton pack big and obvious. A live worldwide scoreboard is wanted here (this replaces the "no leaderboards" rule above for version 2 only).
 - **The run (about 85 seconds):** Midtown, Times Square, Central Park, then the boss, with no menus in between. 3 lanes, 3 hearts. Beating the boss opens the next lap: faster, tougher, score kept.
 - **Controls:** swipe to change lane, swipe up to jump, tap for Zoomies. The blaster fires by itself when a ghost is lined up. Taxis must be dodged and block shots; everything low can be jumped.
-- **Hooks:** combo multiplier (up to x8), late-dodge bonus, treat gates (pick 1 of 3 upgrades), giant-corgi Zoomies, sky-jump pads with bone trails, golden ghost, second chances paid with bones, 3 missions always active, outfits, and the next player on the scoreboard shown as a chase marker.
-- **Ghostbarker's look** follows the owner's cartoon artwork (creative liberty allowed on pack and jumpsuit): khaki jumpsuit with wide collar and chest fluff, front zip, slanted pockets, rolled cuffs, buckled straps, and bare hind legs and rear; dark proton pack with antenna, gauges and ribbed hoses; sleeve badge of a white **cat ghost** in a red no-entry ring. Worn with every outfit.
+- **Hooks:** combo multiplier (up to x8), late-dodge bonus, treat gates (pick 1 of 3 upgrades), giant-corgi Zoomies, sky-jump pads with bone trails, golden ghost, second chances paid with bones, 3 missions always active, and the next player on the scoreboard shown as a chase marker.
+- **Characters:** Ghostbarker the corgi (default), Pom Pom the Pomeranian, Frenchie the French bulldog and Doxie the dachshund with brass goggles. All free from the start; the owner does not want anything to unlock. They play exactly the same, so scores stay fair. Names and bark pitch are in `DOGS` in `js/config.js`, looks are in `DOGS`, `HEADS` and `TAILS` in `js/models.js`, menu portraits are `img/<id>.jpg` (re-render them if a dog's look changes).
+- **Uniform** follows the owner's cartoon artwork (creative liberty allowed on pack and jumpsuit): khaki jumpsuit with wide collar and chest fluff, front zip, slanted pockets, rolled cuffs, buckled straps; dark proton pack with antenna, gauges and ribbed hoses; badge of a white **cat ghost** in a red no-entry ring. The corgi's fluffy rear stays bare, the others wear full trousers.
 - **Boss:** Meowmallow, a giant marshmallow cat with a s'more hat. Keep it a cat. It toasts as it takes damage.
 - **Stars:** lose in Midtown = 1, lose later = 2, beat Meowmallow = 3 and the merch code.
-- **Settings:** `js/config.js` (links, discount code, `MUSIC`, speeds, difficulty, pads, missions, outfits). Obstacle layouts: `js/patterns.js`.
+- **Settings:** `js/config.js` (links, discount code, `MUSIC`, speeds, difficulty, pads, missions, dogs). Obstacle layouts: `js/patterns.js`.
 - Files: `engine.js` rendering, `mesher.js` sculpting, `models.js` characters and props, `city.js` New York, `fx.js` effects, `audio.js` sounds and the alternative funk track, `tune.js` the first game's tune, `icons.js` every icon, `board.js` scoreboard screen, `game.js` rules and screens.
-- **On-screen text:** only the title, studio name, numbers, the discount code and New York shop signs. Anything new needs an icon plus an `aria-label`.
+- **On-screen text:** only the title, studio name, dog names, numbers, the discount code and New York shop signs. Anything new needs an icon plus an `aria-label`.
 - Saved in the browser under `ghostbarkers2_save`. Delete that key to see the first-run lesson again.
 
 ### Worldwide scoreboard (`functions/api/scores.js`)
 - A Cloudflare Pages Function with a D1 database bound as `DB`. Tables create themselves. Without the binding the game hides the scoreboard and plays normally.
-- Players are a country flag, an outfit portrait and three emoji. Nobody types a name. No IP addresses or personal details are stored.
+- Players are a country flag, a dog portrait and three emoji. Nobody types a name. No IP addresses or personal details are stored.
 - Two boards: this week (restarts Monday 00:00 UTC) and all time. Top 50 shown.
 - Scores need a signed ticket from the start of the run and must be possible for the time played. This stops casual cheating, not a determined cheater. To remove a score, open the database's Console in Cloudflare and run `DELETE FROM scores WHERE score > 1000000;` with a suitable number.
 - Only `play.lalacorgi.com` writes to the real boards. Every other address uses boards named `test-...`.
-- If the scoring changes a lot, revisit `MAX_PER_SECOND`. If emoji or outfits are added, update `NAMES` and `OUTFITS` there too.
+- If the scoring changes a lot, revisit `MAX_PER_SECOND`. If emoji or dogs are added, update `NAMES` and `DOGS` there too.
 - Run locally: `npx wrangler pages dev . --d1 DB`.

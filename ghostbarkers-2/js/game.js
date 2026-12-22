@@ -2,7 +2,7 @@
 import * as T from '../vendor/three.min.js';
 import * as K from './config.js';
 import { Engine, U } from './engine.js';
-import { buildCorgi, buildMeow, makeGhost, makeProp, props, GHOSTS, TOY, setShells, furForMirror } from './models.js';
+import { buildDog, buildMeow, makeGhost, makeProp, props, GHOSTS, TOY, setShells, furForMirror } from './models.js';
 import { buildCity } from './city.js';
 import { Particles, Beam, Decals, makeGate } from './fx.js';
 import { Sound } from './audio.js';
@@ -16,15 +16,15 @@ const PERKS = { power: '#ff7a2f', twin: '#1fc7a8', chain: '#4a7dff', magnet: '#e
 const PICON = { double: 'star', zoomer: 'paw' }, PNUM = { double: '\u00d72', heart: '+1' }; // a few upgrades also show a number
 
 // ---------- Save ----------
-const save = { best: 0, bones: 0, outfit: 'classic', seen: false, muted: false, won: false, missions: [], mlv: {} };
+const save = { best: 0, bones: 0, dog: 'corgi', seen: false, muted: false, won: false, missions: [], mlv: {} };
 try { Object.assign(save, JSON.parse(localStorage.getItem(K.SAVE_KEY) || '{}')); } catch (e) {}
 const store = () => { try { localStorage.setItem(K.SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
-const owned = o => save.bones >= o.bones;
-if (!K.OUTFITS.some(o => o.id === save.outfit && owned(o))) save.outfit = 'classic';
+delete save.outfit;
+if (!K.DOGS.some(d => d.id === save.dog)) save.dog = 'corgi';
 
 // ---------- World ----------
 const snd = new Sound(); snd.muted = save.muted;
-let E, city, corgi, meow, fxp, beams, arcs, dec, boneMesh, heroHolder;
+let E, city, dog, meow, fxp, beams, arcs, dec, boneMesh, heroHolder;
 const G = { mode: 'menu', paused: false, t: 0, dist: 0 };
 window.GB = G;
 
@@ -223,20 +223,20 @@ function fire(dt) {
   [0, -1, 1].forEach((o, i) => { const bm = beams[i]; if (o && !all) return bm.hide(); const lx = o ? K.LANES[G.lane] + o * K.LANE_W : G.x; if (Math.abs(lx) > K.LANE_W * 1.3) return bm.hide(); let best = null; for (const e of ents) if (!e.dead && (e.kind === 'ghost' || (e.type === 'cab' && !z)) && e.z < -1.2 && e.z > -K.BEAM_RANGE && Math.abs(e.x - lx) < 1.12 && (!best || e.z > best.z)) best = e; if (best && best.kind !== 'ghost') { const c = best; best = null; if (!G.sim) { /* taxi blocks the shot */ } if (B && c) { return bm.hide(); } }
     const boss = !best && B && (Math.abs(B.x - lx) < 1.75 || z); if (!best && !boss) return bm.hide(); any = true; const d = dt * dmg * (o ? 0.6 : 1);
     if (boss) { bossHit(d); tgt.set(B.x + clamp(lx - B.x, -1, 1), 3.6, -24.6); } else { best.hp -= d; best.hit = Math.min(1, (best.hit || 0) + dt * 14); tgt.set(best.x, best.y + 0.6, best.z + 0.4); }
-    if (!G.sim) { corgi.muzzle.getWorldPosition(muz); if (o) muz.x += o * 0.3; bm.u.uW.value = (0.9 + 0.2 * (G.perks.power || 0)) * (z ? 1.35 : 1) * (o ? 0.75 : 1); bm.u.uC1.value.set(z ? 0xffd257 : 0x46ffd8); bm.set(muz, tgt, 1); if (Math.random() < 0.8) fxp.emit(tgt.x + rand(-0.3, 0.3), tgt.y + rand(-0.3, 0.3), tgt.z, rand(-5, 5), rand(0, 6), rand(1, 7), rand(0.2, 0.45), 0.3, Math.random() < 0.5 ? 0x7dffe0 : 0xffb060, 0, 3, 9); if (!o) { U.uFlash.value.set(0.35, 1, 0.85, 1.6); city.road.flashX.value = G.x; city.blast.position.set(tgt.x, 1.6, Math.max(tgt.z + 1.4, -20)); city.blast.intensity = 26; } }
+    if (!G.sim) { dog.muzzle.getWorldPosition(muz); if (o) muz.x += o * 0.3; bm.u.uW.value = (0.9 + 0.2 * (G.perks.power || 0)) * (z ? 1.35 : 1) * (o ? 0.75 : 1); bm.u.uC1.value.set(z ? 0xffd257 : 0x46ffd8); bm.set(muz, tgt, 1); if (Math.random() < 0.8) fxp.emit(tgt.x + rand(-0.3, 0.3), tgt.y + rand(-0.3, 0.3), tgt.z, rand(-5, 5), rand(0, 6), rand(1, 7), rand(0.2, 0.45), 0.3, Math.random() < 0.5 ? 0x7dffe0 : 0xffb060, 0, 3, 9); if (!o) { U.uFlash.value.set(0.35, 1, 0.85, 1.6); city.road.flashX.value = G.x; city.blast.position.set(tgt.x, 1.6, Math.max(tgt.z + 1.4, -20)); city.blast.intensity = 26; } }
     if (best && best.hp <= 0) bust(best); });
   if (!any) { U.uFlash.value.w *= Math.exp(-dt * 16); if (city) city.blast.intensity *= Math.exp(-dt * 16); } snd.beam(any);
 }
 
-// ---------- Camera, corgi and glow ----------
+// ---------- Camera, dog and glow ----------
 const cam = { p: new T.Vector3(0, 1.5, 4), l: new T.Vector3(0, 1.2, 0), f: 40 }, cp = new T.Vector3(), cl = new T.Vector3(), M = new T.Matrix4(), Q = new T.Quaternion(), Eu = new T.Euler(), one = new T.Vector3(1, 1, 1); let moodF = 0;
 function visuals(raw, dt, ds) {
   U.uScroll.value = G.dist; const P = E.portrait, playing = G.mode === 'play', menu = G.mode === 'menu', ended = G.mode === 'end', show = menu || G.mode === 'won' || (ended && G.wasWin);
-  // corgi
+  // dog
   const face = playing ? Math.PI : G.mode === 'dying' || (ended && !G.wasWin) ? Math.PI * 0.12 : 0; heroHolder.rotation.y = damp(heroHolder.rotation.y, face, playing ? 9 : 6, raw);
   heroHolder.position.set(menu || ended ? 0 : G.x, G.y, 0); if (ended) heroHolder.position.x = G.x; const blinkOff = playing && G.inv > 0 && G.inv < 10 && G.zoomT <= 0 && Math.sin(G.t * 38) > 0.35; heroHolder.visible = !blinkOff;
-  heroHolder.scale.setScalar(damp(heroHolder.scale.x, playing && G.zoomT > 0 ? 1.95 : 1, 9, raw)); corgi.power = G.zoomT > 0 ? 1 : menu ? 0.5 + 0.5 * Math.sin(G.t) : G.zoom / 100; corgi.firing = beams[0].m.visible || G.zoomT > 0;
-  corgi.animate(dt, G.t, { pose: playing ? 'run' : G.mode === 'dying' || (ended && !G.wasWin) ? 'sad' : G.mode === 'won' || (ended && G.wasWin) || G.cheer > 0 ? 'happy' : 'idle', speed: clamp(G.speed / 26, 0.75, 1.7), air: G.jump, lean: playing ? clamp(G.vx * 0.022, -0.35, 0.35) : 0, look: menu ? Math.sin(G.t * 0.6) * 0.2 : 0 }); G.cheer = Math.max(0, (G.cheer || 0) - raw);
+  heroHolder.scale.setScalar(damp(heroHolder.scale.x, playing && G.zoomT > 0 ? 1.95 : 1, 9, raw)); dog.power = G.zoomT > 0 ? 1 : menu ? 0.5 + 0.5 * Math.sin(G.t) : G.zoom / 100; dog.firing = beams[0].m.visible || G.zoomT > 0;
+  dog.animate(dt, G.t, { pose: playing ? 'run' : G.mode === 'dying' || (ended && !G.wasWin) ? 'sad' : G.mode === 'won' || (ended && G.wasWin) || G.cheer > 0 ? 'happy' : 'idle', speed: clamp(G.speed / 26, 0.75, 1.7), air: G.jump, lean: playing ? clamp(G.vx * 0.022, -0.35, 0.35) : 0, look: menu ? Math.sin(G.t * 0.6) * 0.2 : 0 }); G.cheer = Math.max(0, (G.cheer || 0) - raw);
   if (playing && G.y < 0.05 && Math.random() < 0.35) fxp.emit(G.x + rand(-0.35, 0.35), 0.12, 0.6, rand(-1, 1), rand(0.6, 2.2), rand(2, 5), rand(0.12, 0.28), 0.35, 0xbfd0ff, 0, 0.6, 9);
   // camera
   let f, k = 6; if (menu) { cp.set(Math.sin(G.t * 0.25) * 0.5 + 0.55, 1.45, P ? 7.4 : 6.6); cl.set(P ? 0 : 1.15, P ? 0.72 : 1.25, 0); f = P ? 40 : 30; k = 5; } else if (show || G.mode === 'dying' || ended) { cp.set(G.x * 0.7 + (P ? 0 : ended ? 0.6 : 0), P && ended ? 1.9 : 1.5, P ? (ended ? 8.6 : 6.6) : 6.4); cl.set(G.x + (!P && ended ? 1.5 : 0), P && ended ? -1.25 : 1.15, 0); f = P ? 50 : 36; k = 4.5; }
@@ -276,34 +276,29 @@ function nextLap() {
   resetRun(); Object.assign(G, keep, { mode: 'play', speed: 14, wasWin: false, nextRow: 60 }); setMode('play'); snd.zoom = false; snd.level = 1; snd.start(); snd.bark(4); for (const k in shown) delete shown[k]; E.fx.flash.setRGB(2, 1.8, 1.5); moodF = 0; banner(['retry', '#5effdc'], G.lap + 1);
 }
 function finish(win) {
-  if (G.over) return; G.over = true; G.jump = G.y = 0; body.classList.remove('rev'); if (win) G.clearedAll = true; G.mode = 'end'; G.wasWin = win; snd.beam(false); const score = Math.round(G.score), stars = win || G.clearedAll ? 3 : G.dist < K.DISTRICTS[0].length ? 1 : 2, old = save.best, before = save.bones; G.result = { win, score, stars, district: G.boss ? 3 : G.district, dist: G.dist };
+  if (G.over) return; G.over = true; G.jump = G.y = 0; body.classList.remove('rev'); if (win) G.clearedAll = true; G.mode = 'end'; G.wasWin = win; snd.beam(false); const score = Math.round(G.score), stars = win || G.clearedAll ? 3 : G.dist < K.DISTRICTS[0].length ? 1 : 2, old = save.best; G.result = { win, score, stars, district: G.boss ? 3 : G.district, dist: G.dist };
   if (G.sim) return; save.best = Math.max(old, score); save.bones += G.bones - G.banked; G.banked = G.bones; if (win) save.won = true; store(); setMode('end'); body.classList.add('locked'); setTimeout(() => body.classList.remove('locked'), 650);
   board.submit(score); chips('#emis'); save.missions = save.missions.filter(m => !m.done); fillMissions(); store(); body.classList.toggle('lapnext', win); $('#again').innerHTML = win ? svg('next') + `<b>${G.lap + 2}</b>` : svg('retry');
   $$('#stars b').forEach((b, i) => { b.className = ''; if (i < stars) setTimeout(() => { b.className = 'on'; snd.bone(i * 2); }, 260 + i * 220); });
   const eb = $('#ebest'), nb = score > old; eb.className = nb ? 'nb' : ''; eb.innerHTML = nb ? svg('crown') : `${svg('crown')}<i><u style="transform:scaleX(${clamp(score / old, 0, 1)})"></u></i>${old.toLocaleString()}`;
   const t0 = performance.now(), sc = $('#escore'); (function roll() { const k = Math.min(1, (performance.now() - t0) / 800); sc.textContent = Math.round(score * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1 && G.mode === 'end') requestAnimationFrame(roll); })();
   $('#eg').textContent = G.busts; $('#ec').textContent = G.maxCombo; $('#eb').textContent = '+' + G.bones;
-  const nu = K.OUTFITS.filter(o => o.bones > before && o.bones <= save.bones).pop(), nx = K.OUTFITS.find(o => o.bones > save.bones), un = $('#unlock'); un.classList.toggle('new', !!nu); const bar = $('#unlock u'), prev = nx ? K.OUTFITS[K.OUTFITS.indexOf(nx) - 1].bones : 0, show = nu || nx || K.OUTFITS[K.OUTFITS.length - 1];
-  $('#uimg').src = thumbs[show.id] || ''; const fill = a => { bar.style.transform = `scaleX(${nx && !nu ? clamp((a - prev) / (nx.bones - prev), 0, 1) : 1})`; }; $('#uname').innerHTML = nu || !nx ? svg('check') : `${svg('bone')}${save.bones.toLocaleString()} / ${nx.bones.toLocaleString()}`;
-  if (nu) { save.outfit = nu.id; store(); corgi.wear(nu.id); setTimeout(() => snd.gate(), 900); } fill(before); requestAnimationFrame(() => requestAnimationFrame(() => fill(save.bones)));
   const won3 = stars === 3; body.classList.toggle('won', won3); $('#ctext').innerHTML = won3 ? `${svg('tee')}<b>${K.DISCOUNT_LABEL.replace(/[^0-9%]/g, '')}</b>` : `${svg('cat')}<span>&#10142;</span>${svg('tee')}<b>${K.DISCOUNT_LABEL.replace(/[^0-9%]/g, '')}</b>${svg('lock')}`; $('#copy').innerHTML = K.DISCOUNT_CODE + svg('copy');
 }
-function toMenu() { snd.stop(); resetRun(); G.mode = 'menu'; G.paused = false; G.x = 0; setMode('menu'); chips('#mis'); wardrobe(); hint(''); }
+function toMenu() { snd.stop(); resetRun(); G.mode = 'menu'; G.paused = false; G.x = 0; setMode('menu'); chips('#mis'); hint(''); }
 function pause(on) { if (on && G.mode !== 'play' && G.mode !== 'won') return; if (on === G.paused) return; G.paused = on; body.classList.toggle('paused', on); snd.muffle(on); if (on) snd.beam(false); else snd.init(); }
-let wi = K.OUTFITS.findIndex(o => o.id === save.outfit);
-function wardrobe(d = 0) { if (d) { wi = (wi + d + K.OUTFITS.length) % K.OUTFITS.length; snd.init(); snd.click(); } else wi = K.OUTFITS.findIndex(o => o.id === save.outfit); const o = K.OUTFITS[wi], ok = owned(o); corgi.wear(o.id); if (ok && d) { save.outfit = o.id; store(); G.cheer = 0.9; } $('#oimg').src = thumbs[o.id] || ''; $('#closet').classList.toggle('no', !ok); $('#ostat').innerHTML = ok ? svg('bone') + save.bones.toLocaleString() : `${svg('lock')}${svg('bone')}${save.bones.toLocaleString()} / ${o.bones.toLocaleString()}`; $('#closet').setAttribute('aria-label', o.name); $('#obar u').style.transform = `scaleX(${ok ? 1 : clamp(save.bones / Math.max(1, o.bones), 0, 1)})`; }
-// Little portraits of every outfit, photographed once at the start
-const thumbs = {};
-function portraits() {
-  const S = 168, keep = E.dpr, vis = E.scene.children.filter(o => o.visible && !o.isLight && o !== heroHolder), c = E.camera, tier = E.tier; vis.forEach(o => { o.visible = false; }); const f = U.uFogColor.value.clone(); U.uFogColor.value.set(0x6a4fd0); E.tier = 1; E.dpr = 1; E.resize(S, S); const vig = E.fx.vig; E.fx.vig = 0; heroHolder.position.set(0, 0, 0); heroHolder.rotation.y = 0.35; heroHolder.scale.setScalar(1); corgi.animate(0.001, 0, { pose: 'idle' });
-  c.position.set(0, 1.75, 5.4); c.up.set(0, 1, 0); c.lookAt(0.1, 1.68, 0.5); c.fov = 25; c.updateProjectionMatrix(); const cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'); K.OUTFITS.forEach(o => { corgi.wear(o.id); E.render(); x.drawImage(E.renderer.domElement, 0, 0, S, S); thumbs[o.id] = cv.toDataURL('image/jpeg', 0.88); });
-  vis.forEach(o => { o.visible = true; }); U.uFogColor.value.copy(f); E.fx.vig = vig; E.tier = tier; E.dpr = keep; heroHolder.rotation.y = 0; E.resize();
+// Pick a dog: every row of portraits (menu and results) stays in step
+function pickDog(id, tapped) {
+  const d = K.DOGS.find(q => q.id === id); save.dog = id; store(); dog.wear(id); snd.voice = Math.round(12 * Math.log2(d.voice)); if (tapped) { snd.init(); snd.bark(); G.cheer = 0.9; dec.ring(G.x, 0.07, 0, 0x5effdc, 6, 0.5); }
+  $$('.dogs button').forEach(b => { const on = b.dataset.dog === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); $$('.dogname').forEach(e => { e.textContent = d.name; });
 }
+const nextDog = n => pickDog(K.DOGS[(K.DOGS.findIndex(d => d.id === save.dog) + n + K.DOGS.length) % K.DOGS.length].id, true);
+const dogRows = () => $$('.dogs').forEach(r => { r.innerHTML = K.DOGS.map(d => `<button data-dog="${d.id}" aria-label="${d.name}"><img alt="" src="img/${d.id}.jpg"></button>`).join(''); r.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { b.blur(); pickDog(b.dataset.dog, true); } }); });
 
 // Share: a picture of your run for Stories, plus the link
 async function shareCard() {
   const R = G.result, stars = R.stars, W = 1080, H = 1350, keep = { dpr: E.dpr, run: G.run }, text = `\u{1F43E}\u{1F47B} ${R.score.toLocaleString()} ${'\u2B50'.repeat(R.stars)} Ghostbarkers 2 @${K.IG_HANDLE}`;
-  let blob = null; try { E.dpr = 1; E.resize(W, H); const c = E.camera; c.position.set(G.x + 0.5, 1.5, 6.4); c.up.set(0, 1, 0); c.lookAt(G.x, 1.25, 0); c.fov = 36; heroHolder.scale.setScalar(1); c.updateProjectionMatrix(); const s = E.fx.sat; E.fx.sat = 1.12; heroHolder.visible = true; heroHolder.position.y = 0; heroHolder.rotation.y = 0; corgi.animate(0.016, 0.2, { pose: 'happy' }); E.render(); E.fx.sat = s;
+  let blob = null; try { E.dpr = 1; E.resize(W, H); const c = E.camera; c.position.set(G.x + 0.5, 1.5, 6.4); c.up.set(0, 1, 0); c.lookAt(G.x, 1.25, 0); c.fov = 36; heroHolder.scale.setScalar(1); c.updateProjectionMatrix(); const s = E.fx.sat; E.fx.sat = 1.12; heroHolder.visible = true; heroHolder.position.y = 0; heroHolder.rotation.y = 0; dog.animate(0.016, 0.2, { pose: 'happy' }); E.render(); E.fx.sat = s;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); x.drawImage(E.renderer.domElement, 0, 0, W, H); let g = x.createLinearGradient(0, 0, 0, 420); g.addColorStop(0, '#14103ae0'); g.addColorStop(1, '#14103a00'); x.fillStyle = g; x.fillRect(0, 0, W, 420); g = x.createLinearGradient(0, 900, 0, H); g.addColorStop(0, '#14103a00'); g.addColorStop(1, '#14103af0'); x.fillStyle = g; x.fillRect(0, 900, W, 450);
     x.textAlign = 'center'; const put = (s2, y, z, col, sh) => { x.font = `400 ${z}px "Lilita One"`; x.fillStyle = '#1b1440'; x.fillText(s2, W / 2, y + z * 0.1); if (sh) { x.fillStyle = sh; x.fillText(s2, W / 2, y + z * 0.05); } x.fillStyle = col; x.fillText(s2, W / 2, y); }; put('Ghostbarkers 2', 160, 128, '#fff4e0', '#ff8a2b'); put(R.score.toLocaleString(), 1170, 170, '#ffd257', '#b06a00'); x.font = '800 40px Nunito'; x.fillStyle = '#fff4e0'; x.fillText('@' + K.IG_HANDLE, W / 2, 1275); 
     const p = path('star'); for (let i = 0; i < 3; i++) { x.save(); x.translate(W / 2 + (i - 1) * 120 - 48, 925 - (i === 1 ? 16 : 0)); x.scale(4, 4); x.fillStyle = i < stars ? '#ffc93c' : '#ffffff40'; x.fill(p); x.restore(); } blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); } catch (e) {} finally { E.dpr = keep.dpr; E.resize(); }
@@ -318,8 +313,8 @@ function controls() {
   const st = $('#stage'); let id = null, sx, sy, used; st.addEventListener('pointerdown', e => { snd.init(); id = e.pointerId; sx = e.clientX; sy = e.clientY; used = false; if (G.mode === 'menu') { snd.bark(); G.cheer = 0.8; } e.preventDefault(); });
   addEventListener('pointermove', e => { if (e.pointerId !== id) return; const dx = e.clientX - sx, dy = e.clientY - sy, a = Math.abs(dx), b = Math.abs(dy); if (Math.max(a, b) < (used ? 80 : 26)) return; if (a > b) { move(dx > 0 ? 1 : -1); } else if (!used) { dy < 0 ? jump() : duck(); } used = true; sx = e.clientX; sy = e.clientY; if (b > a) id = null; });
   addEventListener('pointerup', e => { if (e.pointerId === id && !used) tap(); if (e.pointerId === id) id = null; }); addEventListener('pointercancel', () => { id = null; });
-  addEventListener('keydown', e => { if (e.repeat) return; const k = e.code; if (board.open) { if (k === 'Escape') board.show(false); return; } if (k === 'Escape' || k === 'KeyP') return pause(!G.paused); if (G.mode === 'play' && !G.paused) { if (k === 'ArrowLeft' || k === 'KeyA') move(-1); else if (k === 'ArrowRight' || k === 'KeyD') move(1); else if (k === 'ArrowUp' || k === 'KeyW') jump(); else if (k === 'ArrowDown' || k === 'KeyS') duck(); else if (k === 'Space' || k === 'Enter') tap(); else return; e.preventDefault(); } else if ((k === 'Space' || k === 'Enter') && !(document.activeElement && /BUTTON|A/.test(document.activeElement.tagName))) { e.preventDefault(); if (G.paused) pause(false); else if (G.mode === 'menu' || (G.mode === 'end' && !body.classList.contains('locked'))) $(G.mode === 'menu' ? '#play' : '#again').click(); else if (G.mode === 'revive') revive(); } else if (G.mode === 'menu' && k === 'ArrowLeft') wardrobe(-1); else if (G.mode === 'menu' && k === 'ArrowRight') wardrobe(1); });
-  const on = (q, f) => $(q).addEventListener('click', e => { e.currentTarget.blur(); f(e); }); on('#play', startRun); on('#again', () => (G.result && G.result.win ? nextLap() : startRun())); on('#revive', revive); on('#rno', () => finish(false)); on('#redo', startRun); on('#home', toMenu); on('.world', () => board.show(true)); on('#rank', () => board.show(true)); on('#wclose', () => board.show(false)); on('#quit', toMenu); on('#resume', () => pause(false)); on('#pausebtn', () => pause(true)); on('#prev', () => wardrobe(-1)); on('#next', () => wardrobe(1)); on('#share', shareCard); on('#copy', () => copy(K.DISCOUNT_CODE, 'copy', K.DISCOUNT_CODE));
+  addEventListener('keydown', e => { if (e.repeat) return; const k = e.code; if (board.open) { if (k === 'Escape') board.show(false); return; } if (k === 'Escape' || k === 'KeyP') return pause(!G.paused); if (G.mode === 'play' && !G.paused) { if (k === 'ArrowLeft' || k === 'KeyA') move(-1); else if (k === 'ArrowRight' || k === 'KeyD') move(1); else if (k === 'ArrowUp' || k === 'KeyW') jump(); else if (k === 'ArrowDown' || k === 'KeyS') duck(); else if (k === 'Space' || k === 'Enter') tap(); else return; e.preventDefault(); } else if ((k === 'Space' || k === 'Enter') && !(document.activeElement && /BUTTON|A/.test(document.activeElement.tagName))) { e.preventDefault(); if (G.paused) pause(false); else if (G.mode === 'menu' || (G.mode === 'end' && !body.classList.contains('locked'))) $(G.mode === 'menu' ? '#play' : '#again').click(); else if (G.mode === 'revive') revive(); } else if (G.mode === 'menu' && k === 'ArrowLeft') nextDog(-1); else if (G.mode === 'menu' && k === 'ArrowRight') nextDog(1); });
+  const on = (q, f) => $(q).addEventListener('click', e => { e.currentTarget.blur(); f(e); }); on('#play', startRun); on('#again', () => (G.result && G.result.win ? nextLap() : startRun())); on('#revive', revive); on('#rno', () => finish(false)); on('#redo', startRun); on('#home', toMenu); on('.world', () => board.show(true)); on('#rank', () => board.show(true)); on('#wclose', () => board.show(false)); on('#quit', toMenu); on('#resume', () => pause(false)); on('#pausebtn', () => pause(true)); on('#share', shareCard); on('#copy', () => copy(K.DISCOUNT_CODE, 'copy', K.DISCOUNT_CODE));
   const lab = () => $$('.mute').forEach(b => { b.innerHTML = svg(save.muted ? 'off' : 'on'); b.setAttribute('aria-label', save.muted ? 'Sound off' : 'Sound on'); }); $$('.mute').forEach(b => b.addEventListener('click', () => { snd.init(); save.muted = !save.muted; snd.mute(save.muted); store(); lab(); b.blur(); })); lab();
   $$('.ig').forEach(a => { a.href = K.IG_URL; }); $$('.shop').forEach(a => { a.href = K.SHOP_URL + '?utm_source=ghostbarkers_game&utm_medium=game&utm_campaign=ghostbarkers2'; });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); snd.hide(); } else if (!G.paused) snd.init(); }); addEventListener('pagehide', () => { pause(true); snd.hide(); }); addEventListener('contextmenu', e => e.preventDefault());
@@ -327,11 +322,11 @@ function controls() {
 
 async function boot() {
   await Promise.all([document.fonts.load('400 40px "Lilita One"'), document.fonts.load('800 20px Nunito')]).catch(() => {}); await new Promise(r => setTimeout(r, 30));
-  E = G.E = new Engine($('#stage')); E.buildEnv(); city = G.city = buildCity(E.scene, E); corgi = G.corgi = buildCorgi(); heroHolder = new T.Group(); heroHolder.add(corgi.root); E.scene.add(heroHolder); meow = G.meow = buildMeow(); E.scene.add(meow.root);
+  E = G.E = new Engine($('#stage')); E.buildEnv(); city = G.city = buildCity(E.scene, E); dog = G.dog = buildDog(); heroHolder = new T.Group(); heroHolder.add(dog.root); E.scene.add(heroHolder); meow = G.meow = buildMeow(); E.scene.add(meow.root);
   fxp = new Particles(E.scene); dec = new Decals(E.scene); beams = [0, 1, 2].map(() => new Beam(E.scene)); arcs = [0, 1, 2, 3].map(() => { const b = new Beam(E.scene, 0.9); b.u.uThin.value = 1; b.u.uC1.value.set(0x8ab8ff); b.u.uC2.value.set(0xffffff); return { b, life: 0 }; });
   boneMesh = new T.InstancedMesh(props.bone(), TOY, 120); boneMesh.count = 0; boneMesh.frustumCulled = false; boneMesh.castShadow = true; E.scene.add(boneMesh); E.noMirror.push(...dec.lanes, ...dec.rings.map(r => r.m));
   E.onMirror = furForMirror; E.onTier = t => setShells(t === 2 ? 20 : t === 1 ? 14 : 8); if (matchMedia('(pointer: coarse)').matches) E.setTier(1); else E.onTier(2); G.engine = E;
-  $$('[data-i]').forEach(e => { e.innerHTML = svg(e.dataset.i) + e.innerHTML; }); fillMissions(); store(); chips('#mis'); resetRun(); portraits(); board = G.board = new Board(save, store, thumbs); board.wake(); corgi.wear(save.outfit); wardrobe(); controls(); Object.assign(G, { update, startRun, move, doJump: jump, tap, finish, toMenu, save, snd, takePerk, startBoss, launch, nextLap, revive, mission, pop, banner, shareCard, addGhost, placeRow, K });
+  $$('[data-i]').forEach(e => { e.innerHTML = svg(e.dataset.i) + e.innerHTML; }); fillMissions(); store(); chips('#mis'); resetRun(); board = G.board = new Board(save, store); board.wake(); dogRows(); pickDog(save.dog); controls(); Object.assign(G, { dog, pickDog, update, startRun, move, doJump: jump, tap, finish, toMenu, save, snd, takePerk, startBoss, launch, nextLap, revive, mission, pop, banner, shareCard, addGhost, placeRow, K });
   // Build every shader up front so nothing stutters mid-run
   const warm = [...Object.keys(GHOSTS).map(k => makeGhost(k)), ...['cab', 'cone', 'fence', 'mallow', 'heart', 'pad'].map(makeProp), makeGate('#fff', () => {})]; warm.forEach((m, i) => { m.position.set((i % 5) - 2, 1, -8); E.scene.add(m); }); update(0.016); beams[0].set(v3.set(0, 1, 0), v3b.set(0, 1, -5)); arcs[0].b.set(v3, v3b); dec.ring(0, 0, 0, 0xffffff); dec.lane(0, 0, 0, -4, 0.1); boneMesh.count = 1; E.render(); warm.forEach(m => { E.scene.remove(m); m.userData.pool && m.userData.pool.push(m); }); dec.lane(0, 0, 0, 1, 0); dec.rings.forEach(r => { r.t = 1; }); arcs[0].b.hide();
   $('#load').classList.add('off'); setTimeout(() => $('#load').remove(), 600); G.ready = true;

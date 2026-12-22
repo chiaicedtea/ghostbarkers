@@ -4,13 +4,13 @@
 //
 // GET  /api/scores?board=week|all&id=<player>            top 50, plus this player's place
 // POST /api/scores {id}                                  start a run, returns a signed ticket
-// POST /api/scores {id, ticket, score, name, outfit}     hand in a score
-// POST /api/scores {id, name, outfit}                    change the emoji name
+// POST /api/scores {id, ticket, score, name, dog}     hand in a score
+// POST /api/scores {id, name, dog}                    change the emoji name
 //
-// Stored per player: a hash of a random browser id, country, three emoji, outfit, best score. No IP addresses.
+// Stored per player: a hash of a random browser id, country, three emoji, dog, best score. No IP addresses.
 
 const NAMES = 40;               // size of the emoji list in ghostbarkers-2/js/board.js
-const OUTFITS = ['classic', 'cabbie', 'party', 'liberty', 'slice', 'angel', 'king'];
+const DOGS = ['corgi', 'pom', 'frenchie', 'dachs'];
 const MAX_PER_SECOND = 6000, HEAD_START = 6000, MAX_SCORE = 20000000, TICKET_LIFE = 6 * 3600e3;
 const TOP = 50, RANK_CAP = 1000, CACHE_MS = 6000;
 
@@ -32,7 +32,7 @@ const boards = (host, now = new Date()) => {
 
 async function setup(DB) {
   await DB.batch([
-    DB.prepare('CREATE TABLE IF NOT EXISTS scores (board TEXT NOT NULL, player TEXT NOT NULL, score INTEGER NOT NULL, country TEXT NOT NULL, name TEXT NOT NULL, outfit TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (board, player))'),
+    DB.prepare('CREATE TABLE IF NOT EXISTS scores (board TEXT NOT NULL, player TEXT NOT NULL, score INTEGER NOT NULL, country TEXT NOT NULL, name TEXT NOT NULL, dog TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (board, player))'),
     DB.prepare('CREATE INDEX IF NOT EXISTS by_score ON scores (board, score DESC)'),
     DB.prepare('CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)'),
     DB.prepare("INSERT OR IGNORE INTO settings (k, v) VALUES ('secret', ?)").bind(hex(crypto.getRandomValues(new Uint8Array(32)))),
@@ -55,7 +55,7 @@ async function place(DB, board, player) {
 
 async function top(DB, board) {
   const c = cache.get(board); if (c && Date.now() - c.t < CACHE_MS) return c.rows;
-  const { results } = await DB.prepare('SELECT player, score, country, name, outfit FROM scores WHERE board = ? ORDER BY score DESC, at LIMIT ?').bind(board, TOP).all();
+  const { results } = await DB.prepare('SELECT player, score, country, name, dog FROM scores WHERE board = ? ORDER BY score DESC, at LIMIT ?').bind(board, TOP).all();
   if (cache.size > 8) cache.clear(); cache.set(board, { t: Date.now(), rows: results }); return results;
 }
 
@@ -68,22 +68,22 @@ export async function onRequest({ request, env }) {
     if (request.method === 'GET') {
       const board = url.searchParams.get('board') === 'all' ? B.all : B.week, id = url.searchParams.get('id'), player = okId(id) ? await playerKey(id) : '';
       const [rows, me] = await Promise.all([top(DB, board), player ? place(DB, board, player) : null]);
-      return json({ top: rows.map(r => ({ s: r.score, c: r.country, n: r.name.split(',').map(Number), o: r.outfit, me: r.player === player || undefined })), me });
+      return json({ top: rows.map(r => ({ s: r.score, c: r.country, n: r.name.split(',').map(Number), d: r.dog, me: r.player === player || undefined })), me });
     }
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
     const q = await request.json().catch(() => null); if (!q || !okId(q.id)) return json({ error: 'bad' }, 400);
     const player = await playerKey(q.id), now = Date.now();
     if (q.name === undefined) { const t = `${now}.${hex(crypto.getRandomValues(new Uint8Array(6)))}`; return json({ ticket: `${t}.${await sign(t + '.' + player)}` }); }
-    if (!okName(q.name) || !OUTFITS.includes(q.outfit)) return json({ error: 'bad' }, 400);
+    if (!okName(q.name) || !DOGS.includes(q.dog)) return json({ error: 'bad' }, 400);
     const name = q.name.join(',');
-    if (q.score === undefined) { await DB.prepare('UPDATE scores SET name = ?, outfit = ? WHERE player = ? AND board IN (?, ?)').bind(name, q.outfit, player, B.all, B.week).run(); cache.clear(); return json({ ok: true }); }
+    if (q.score === undefined) { await DB.prepare('UPDATE scores SET name = ?, dog = ? WHERE player = ? AND board IN (?, ?)').bind(name, q.dog, player, B.all, B.week).run(); cache.clear(); return json({ ok: true }); }
 
     const [t, n, mac] = String(q.ticket).split('.'), age = now - Number(t);
     if (!mac || mac !== await sign(`${t}.${n}.${player}`) || !(age > 0 && age < TICKET_LIFE)) return json({ error: 'ticket' }, 403);
     if (!Number.isInteger(q.score) || q.score < 1 || q.score > MAX_SCORE || q.score > HEAD_START + age / 1000 * MAX_PER_SECOND) return json({ error: 'score' }, 422);
     const cc = (request.cf && request.cf.country) || request.headers.get('cf-ipcountry') || '', country = /^[A-Z]{2}$/.test(cc) && cc !== 'XX' ? cc : '';
-    const put = DB.prepare('INSERT INTO scores (board, player, score, country, name, outfit, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (board, player) DO UPDATE SET score = ?3, country = ?4, name = ?5, outfit = ?6, at = ?7 WHERE ?3 > score');
-    await DB.batch([B.all, B.week].map(b => put.bind(b, player, q.score, country, name, q.outfit, now))); cache.clear();
+    const put = DB.prepare('INSERT INTO scores (board, player, score, country, name, dog, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (board, player) DO UPDATE SET score = ?3, country = ?4, name = ?5, dog = ?6, at = ?7 WHERE ?3 > score');
+    await DB.batch([B.all, B.week].map(b => put.bind(b, player, q.score, country, name, q.dog, now))); cache.clear();
     const [week, all] = await Promise.all([place(DB, B.week, player), place(DB, B.all, player)]); return json({ week, all });
   } catch (e) { console.error(e); return json({ error: 'busy' }, 503); }
 }

@@ -30,7 +30,7 @@ export const GATES_AT = [150, 330, 575, 860, 1210, 1560]; // where the "pick a t
 
 export const PADS_AT = [245, 455, 720, 980, 1330];     // steam geysers that launch the corgi into the sky
 export const LAP_SPEED = 0.10;    // each lap after beating the boss is this much faster
-export const REVIVE_COST = [100, 300, 800];  // bones for a second chance (first, second, third time in one run)
+export const REVIVE_COST = [50, 150, 400];  // bones for a second chance (first, second, third time in one run)
 
 // Missions: 3 are always active. goal grows every time one is finished.
 export const MISSIONS = {
@@ -46,13 +46,10 @@ export const ZOOM_PER_BUST = 5.5;   // meter is full at 100
 export const ZOOM_PER_BONE = 0.5;
 export const ZOOM_PER_CLOSE = 6;
 
-// Outfits unlock by total bones collected across all runs
-export const OUTFITS = [
-  { id: 'classic', name: 'Ghostbarkers Uniform',   bones: 0 },
-  { id: 'cabbie',  name: 'Cabbie Pup',    bones: 150 },
-  { id: 'party',   name: 'Party Animal',  bones: 600 },
-  { id: 'liberty', name: 'Lady Li-bark-ty', bones: 1400 },
-  { id: 'slice',   name: 'Pizza Hat',     bones: 2600 },
-  { id: 'angel',   name: 'Good Boy Halo', bones: 4200 },
-  { id: 'king',    name: 'King of NYC',   bones: 7000 },
+// Playable dogs, all free from the start. Pictures are in img/<id>.jpg
+export const DOGS = [
+  { id: 'corgi',    name: 'Ghostbarker', voice: 1 },
+  { id: 'pom',      name: 'Pom Pom',     voice: 1.35 },
+  { id: 'frenchie', name: 'Frenchie',    voice: 0.78 },
+  { id: 'dachs',    name: 'Doxie',       voice: 0.92 },
 ];
