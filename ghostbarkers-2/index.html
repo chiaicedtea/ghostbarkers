@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Ghostbarkers 2</title>
+<meta name="description" content="Dash through haunted New York as Ghostbarker, the fluffiest ghost-busting corgi. A free 90-second game by La La Corgi Studios.">
+<meta name="theme-color" content="#14103a">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ghostbarkers 2">
+<meta property="og:description" content="Dash through haunted New York as Ghostbarker, the fluffiest ghost-busting corgi. Can you melt Meowmallow?">
+<meta property="og:url" content="https://play.lalacorgi.com/ghostbarkers-2/">
+<meta property="og:image" content="https://play.lalacorgi.com/assets/ghostbarkers-2-cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="menu">
+<div id="stage"></div>
+<div id="fx"></div>
+<div id="warnhit"></div>
+
+<div id="hud">
+  <div id="hearts" aria-label="Hearts"></div>
+  <div id="scorebox"><div id="score">0</div><div id="mult"><b id="multx">x1</b><i><u id="multbar"></u></i></div></div>
+  <button id="pausebtn" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="2"/><rect x="14" y="4" width="5" height="16" rx="2"/></svg></button>
+  <div id="track"><u></u><s style="left:25.8%"></s><s style="left:58.8%"></s><em id="trackcat"></em></div>
+  <div id="bosshp"><span>Meowmallow</span><i><u></u></i></div>
+  <div id="perks"></div>
+  <div id="zoom"><i><u></u></i><span>Zoomies</span></div>
+</div>
+<div id="banner"><h2></h2><p></p></div>
+<div id="hint"><div class="paw"></div><p></p></div>
+
+<div id="menu" class="screen">
+  <h1><span>Ghost</span><span>barkers</span><em>2</em></h1>
+  <div class="grow"></div>
+  <div id="closet"><button id="prev" aria-label="Previous outfit">&#8249;</button><div><b id="oname"></b><small id="ostat"></small><i id="obar"><u></u></i></div><button id="next" aria-label="Next outfit">&#8250;</button></div>
+  <button id="play" class="big">Play</button>
+  <div class="row"><a class="soft ig" target="_blank" rel="noopener">Follow La La</a><button class="soft mute">Sound on</button></div>
+  <small class="by">A La La Corgi Studios game</small>
+</div>
+
+<div id="paused" class="screen dim"><h2>Paused</h2><button id="resume" class="big">Keep playing</button><div class="row"><button class="soft mute">Sound on</button><button class="soft" id="quit">Main menu</button></div></div>
+
+<div id="end" class="screen">
+  <div class="card">
+    <div id="stars"><b></b><b></b><b></b></div>
+    <h2 id="etitle"></h2>
+    <div id="escore">0</div><p id="ebest"></p>
+    <dl><div><dt>Ghosts</dt><dd id="eg"></dd></div><div><dt>Top combo</dt><dd id="ec"></dd></div><div><dt>Bones</dt><dd id="eb"></dd></div></dl>
+    <div id="unlock"><span id="uname"></span><i><u></u></i></div>
+    <div id="code"><span id="ctext"></span><button id="copy"></button></div>
+    <button id="again" class="big">Run again</button>
+    <div class="row"><a class="soft shop" target="_blank" rel="noopener">Shop merch</a><button class="soft" id="share">Share</button></div>
+    <div class="row thin"><a class="ig" target="_blank" rel="noopener">Follow La La</a><button id="home">Main menu</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="load"><div class="paw"></div><p>Fluffing the corgi</p></div>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>

@@ -39,3 +39,15 @@ The project lives at `C:\LaLaCorgi\Games` on each computer and syncs through Git
 ## When editing
 - Make targeted edits; the owner wants everything else in the game kept as-is.
 - Test in a browser (desktop and phone width) before calling a change done.
+
+## Ghostbarkers 2 (`ghostbarkers-2/`)
+A from-scratch sequel in its own folder. The original game in `ghostbarkers/` is untouched. No build step: plain ES modules, with Three.js r188 and the fonts stored in the repo.
+- **The run (about 85 seconds):** Midtown, Times Square, Central Park, then the boss, with no menus in between. 3 lanes, 3 hearts.
+- **Controls:** swipe to change lane, swipe up to jump, tap for Zoomies. The blaster fires by itself when a ghost is lined up. Taxis must be dodged and block shots; everything low can be jumped.
+- **Hooks:** combo multiplier (up to x8), "Close one!" bonus for late taxi dodges, treat gates (pick 1 of 3 upgrades, kept for the run), Zoomies (fill the meter, tap, smash everything), golden ghost, bones that unlock outfits.
+- **Boss:** Meowmallow, a giant marshmallow cat with a s'more hat. Keep it a cat. It toasts as it takes damage.
+- **Stars:** lose in Midtown = 1, lose later = 2, beat Meowmallow = 3 and the merch code.
+- **Settings:** `js/config.js` (links, discount code, speeds, difficulty, outfits). Obstacle layouts: `js/patterns.js`.
+- Files: `engine.js` rendering, `mesher.js` sculpting, `models.js` characters and props, `city.js` New York, `fx.js` effects, `audio.js` original music and sounds, `game.js` rules and screens.
+- Saved in the browser under `ghostbarkers2_save`. Delete that key to see the first-run lesson again.
+- Music, boss and names are original on purpose. Don't copy film themes or characters into it.

@@ -1,0 +1,317 @@
+// Ghostbarker, the ghosts, Meowmallow, treats and street obstacles.
+import * as T from '../vendor/three.min.js';
+import { U, BEND_GLSL, patchBend } from './engine.js';
+import { sdf as S, sculpt, smooth, rgb, mixc, Parts, G } from './mesher.js';
+
+// ---------- Materials ----------
+export const NOISE = /* glsl */`
+float h31(vec3 p){ p=fract(p*vec3(.1031,.11369,.13787)); p+=dot(p,p.yzx+19.19); return fract((p.x+p.y)*p.z); }
+vec3 h33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
+float vn(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+ return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
+`;
+// One material for every prop: roughness / metalness / glow come from the mesh
+export function toyMaterial(opts = {}, range = null) {
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...opts });
+  m.onBeforeCompile = sh => {
+    patchBend(sh);
+    if (range) { sh.uniforms.uRange = { value: range }; sh.vertexShader = '#define USE_SCROLL\nuniform vec2 uRange;\n' + sh.vertexShader; }
+    sh.vertexShader = 'attribute vec3 aSurf; varying vec3 vSurf;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSurf=aSurf;');
+    sh.fragmentShader = 'varying vec3 vSurf;\n' + sh.fragmentShader
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vSurf.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vSurf.y;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vColor.rgb*vSurf.z;');
+  };
+  m.customProgramCacheKey = () => 'toy' + !!range;
+  return m;
+}
+export const TOY = toyMaterial();
+export const TOY_NOFOG = toyMaterial({ fog: false });
+
+const furUniforms = { uShells: { value: 14 }, uWind: { value: new T.Vector3() } };
+export function furMaterial(density = 74) {
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, envMapIntensity: 0.9 });
+  m.onBeforeCompile = sh => {
+    patchBend(sh); sh.uniforms.uShells = furUniforms.uShells; sh.uniforms.uWind = furUniforms.uWind;
+    sh.vertexShader = 'attribute float aEx; uniform float uShells; uniform vec3 uWind; varying float vS; varying vec3 vO; varying float vL;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', `vS=float(gl_InstanceID)/uShells; vO=position; vL=aEx;
+        vec3 comb=vec3(0.,-.35,-.75)+uWind; comb-=normal*dot(comb,normal);
+        vec3 transformed=position+(normal*vS+comb*vS*vS*.75)*aEx;`);
+    sh.fragmentShader = 'varying float vS; varying vec3 vO; varying float vL;\n' + NOISE + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { vec3 q=vO*${density.toFixed(1)}; vec3 c=floor(q); vec3 j=h33(c)*.44+.28; float hs=h31(c+7.3);
+          float r=length(q-c-j); float clump=vn(vO*9.);
+          if(vS>0.001){ if(vL<.006) discard; float t=(.62+.38*hs)*(.75+.5*clump); if(vS>t || r>.62*(1.-vS/t*.72)) discard; }
+          float k=vL<.006?1.:mix(.60,1.12,pow(vS,.75)); diffuseColor.rgb*=k*(.9+.22*hs); }`)
+      .replace('#include <opaque_fragment>', `{ float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.); outgoingLight+=diffuseColor.rgb*rim*vec3(.55,.75,1.1)*.8*(.4+vS); }
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'fur' + density;
+  return m;
+}
+const furs = [];
+export function furForMirror(on) { furs.forEach(f => { f.count = on ? 2 : furUniforms.uShells.value; }); }
+export function setShells(n) { furUniforms.uShells.value = n; furs.forEach(f => { f.count = n; }); }
+function furMesh(geo, mat, max = 16) {
+  const m = new T.InstancedMesh(geo, mat, max), I = new T.Matrix4(); for (let i = 0; i < max; i++) m.setMatrixAt(i, I);
+  m.count = furUniforms.uShells.value; m.frustumCulled = false; m.castShadow = true; furs.push(m);
+  let keep = 0; m.onBeforeShadow = () => { keep = m.count; m.count = 1; }; m.onAfterShadow = () => { m.count = keep; }; return m;
+}
+
+// ---------- Ghostbarker ----------
+const TAN = rgb(0xe8893a), DEEP = rgb(0xc9661f), CREAM = rgb(0xfff4e2), PINK = rgb(0xffa9b8), BLUSH = rgb(0xff8f8f);
+function corgiHeadGeo() {
+  const f = (x, y, z) => { const ax = Math.abs(x);
+    let d = S.ell(x, y, z, 0.53, 0.45, 0.45);
+    d = S.un(d, S.sph(ax - 0.27, y + 0.15, z - 0.12, 0.27), 0.14);
+    d = S.un(d, S.ell(x, y + 0.16, z - 0.40, 0.19, 0.135, 0.2), 0.10);
+    d = S.un(d, S.sph(ax - 0.075, y + 0.17, z - 0.52, 0.085), 0.05);
+    return d; };
+  return sculpt(f, [-0.7, -0.62, -0.6], [0.7, 0.6, 0.8], 0.046, (x, y, z, o) => { const ax = Math.abs(x);
+    mixc(o, TAN, 1); mixc(o, DEEP, smooth(0.1, 0.5, y) * 0.45);
+    const blaze = smooth(0.03, -0.03, ax - (0.05 + 0.09 * smooth(0.42, -0.05, y))) * smooth(-0.05, 0.12, z);
+    const muz = smooth(0.05, -0.04, Math.hypot(x * 0.85, y + 0.2, z - 0.42) - 0.27);
+    const chk = smooth(-0.13, -0.24, y - (ax > 0.2 ? 0.04 : 0)) * smooth(-0.3, 0.05, z);
+    mixc(o, CREAM, Math.max(blaze, muz, chk));
+    mixc(o, BLUSH, 0.75 * smooth(0.13, 0.03, Math.hypot(ax - 0.37, (y + 0.115) * 1.3, z - 0.33)));
+    const eye = smooth(0.10, 0.19, Math.hypot(ax - 0.215, y - 0.03, z - 0.40)), nose = smooth(0.06, 0.22, Math.hypot(x, y + 0.13, z - 0.58));
+    o[3] = 0.066 * eye * nose * (muz > 0.5 ? 0.45 : 1) * (0.6 + 0.4 * smooth(0.45, 0.1, z)) + (chk > 0.3 ? 0.035 * eye * nose : 0); });
+}
+function corgiEarGeo() {
+  const f = (x, y, z) => S.cap(x, y, z * 1.75, 0, 0, 0, 0, 0.50, 0, 0.21, 0.055) * 0.6;
+  return sculpt(f, [-0.26, -0.22, -0.18], [0.26, 0.6, 0.18], 0.036, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, DEEP, smooth(0.25, 0.5, y) * 0.8);
+    const inner = smooth(0.02, -0.02, Math.abs(x) - (0.125 - y * 0.2)) * smooth(0.02, 0.05, z) * smooth(-0.1, 0, y); mixc(o, PINK, inner); o[3] = 0.045 * (1 - inner * 0.9); });
+}
+function corgiBodyGeo() {
+  const f = (x, y, z) => { const ax = Math.abs(x);
+    let d = S.cap(x, y, z, 0, 0.66, -0.42, 0, 0.70, 0.34, 0.37, 0.36);
+    d = S.un(d, S.sph(x, y - 0.66, z + 0.52, 0.43), 0.12);
+    d = S.un(d, S.sph(ax - 0.21, y - 0.53, z + 0.62, 0.29), 0.09);
+    d = S.un(d, S.sph(x, y - 0.70, z - 0.44, 0.37), 0.14);
+    d = S.un(d, S.cap(x, y, z, 0, 0.8, 0.45, 0, 1.0, 0.58, 0.29, 0.27), 0.12);
+    return d; };
+  return sculpt(f, [-0.7, 0.1, -1.1], [0.7, 1.35, 1.05], 0.06, (x, y, z, o) => { const ax = Math.abs(x);
+    mixc(o, TAN, 1); mixc(o, DEEP, smooth(0.85, 1.05, y) * 0.5);
+    mixc(o, CREAM, smooth(0.50, 0.40, y));                                             // belly
+    mixc(o, CREAM, smooth(0.45, 0.6, z + (0.9 - y) * 0.15) * smooth(1.02, 0.9, y));    // chest fluff
+    const hy = (y - 0.60) / 0.36, hx = ax / 0.37;                                        // the famous heart
+    const heart = hx * hx + Math.pow(hy * 1.05 - 0.62 * Math.sqrt(hx), 2);
+    mixc(o, CREAM, smooth(1.06, 0.92, heart) * smooth(-0.60, -0.70, z));
+    o[3] = 0.085 + 0.03 * smooth(-0.5, -0.8, z); });
+}
+function tailGeo() { return sculpt((x, y, z) => S.un(S.sph(x, y, z, 0.13), S.sph(x, y - 0.12, z + 0.05, 0.11), 0.08), [-0.25, -0.22, -0.25], [0.25, 0.32, 0.25], 0.032, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, CREAM, smooth(0.08, 0.16, y)); o[3] = 0.11; }); }
+function legGeo(front) {
+  return sculpt((x, y, z) => { let d = S.cap(x, y, z, 0, 0, 0, 0, -0.32, 0, front ? 0.14 : 0.17, 0.115); d = S.un(d, S.ell(x, y + 0.40, z - 0.05, 0.145, 0.105, 0.185), 0.06); [-0.075, 0, 0.075].forEach(t => { d = S.un(d, S.sph(x - t, y + 0.42, z - 0.19, 0.06), 0.03); }); return d; },
+    [-0.24, -0.58, -0.24], [0.24, 0.22, 0.34], 0.042, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, CREAM, smooth(-0.17, -0.25, y)); o[3] = 0.05 * smooth(-0.36, -0.2, y); });
+}
+const star = (n, r1, r2) => Array.from({ length: n * 2 }, (_, i) => { const a = i / (n * 2) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? r2 : r1; return [Math.cos(a) * r, Math.sin(a) * r]; });
+
+function bandanaGeo(color, trim) {
+  const p = new Parts(); p.add(G.tor(0.335, 0.065), color, { rot: [Math.PI / 2 - 0.55, 0, 0], sc: [1, 1.05, 1.2], rough: 0.8 });
+  p.add(G.extr('band', [[-0.27, 0.06], [0.27, 0.06], [0, -0.32]], 0.03), color, { at: [0, -0.10, 0.37], rot: [-0.25, 0, 0], rough: 0.8 });
+  p.add(G.extr('bandstar', star(5, 0.075, 0.032), 0.03, 0.005), trim, { at: [0, -0.12, 0.405], rot: [-0.25, 0, 0], glow: 0.4 });
+  p.add(G.ball(10, 8), color, { at: [0, 0.2, -0.33], sc: 0.07 }).add(G.cone(0.07, 0.2, 8), color, { at: [0.1, 0.24, -0.38], rot: [0, 0, 1.9] }).add(G.cone(0.07, 0.2, 8), color, { at: [-0.1, 0.24, -0.38], rot: [0, 0, -1.9] });
+  return p.build();
+}
+const HATS = {
+  classic: () => null,
+  cabbie: () => new Parts().add(G.ball(), 0xffc21f, { at: [0, 0.05, 0], sc: [0.36, 0.17, 0.34], rough: 0.7 }).add(G.cyl(0.33, 0.34, 0.1, 28), 0x20222b, { at: [0, -0.02, 0], rough: 0.7 })
+    .add(G.ball(), 0x20222b, { at: [0, -0.05, 0.28], sc: [0.25, 0.025, 0.17], rot: [0.2, 0, 0], rough: 0.25 }).add(G.box(0.24, 0.1, 0.05), 0xfff0c0, { at: [0, 0.1, 0.32], rot: [-0.35, 0, 0], glow: 1.6 }).build(),
+  party: () => { const p = new Parts().add(G.cone(0.21, 0.52, 24), 0xff4f9a, { at: [0, 0.24, 0], rough: 0.4 }).add(G.ball(), 0xffe14a, { at: [0, 0.53, 0], sc: 0.09, glow: 0.8 }); [0, 1, 2, 3, 4, 5, 6].forEach(i => p.add(G.ball(10, 8), [0x4affd9, 0xffe14a, 0xffffff][i % 3], { at: [Math.cos(i * 2.4) * (0.19 - i * 0.022), 0.05 + i * 0.055, Math.sin(i * 2.4) * (0.19 - i * 0.022)], sc: 0.032, glow: 0.4 })); return p.add(G.tor(0.21, 0.035), 0xffffff, { rot: [Math.PI / 2, 0, 0] }).build(); },
+  liberty: () => { const p = new Parts().add(G.cyl(0.33, 0.35, 0.15, 28), 0x6fd6b4, { rough: 0.45, metal: 0.25 }); for (let i = -3; i <= 3; i++) p.add(G.cone(0.05, 0.42, 6), 0x8bf0cd, { at: [Math.sin(i * 0.4) * 0.42, 0.2 + Math.cos(i * 0.4) * 0.12, 0.05], rot: [0, 0, -i * 0.4], rough: 0.4, metal: 0.25 }); return p.build(); },
+  slice: () => { const p = new Parts().add(G.extr('pz', [[-0.36, 0.02], [0.36, 0.02], [0, 0.72]], 0.07), 0xffc447, { rot: [-0.5, 0, 0], rough: 0.4 }).add(G.cap(0.075, 0.62), 0xc97a2c, { at: [0, 0, 0], rot: [0, 0, Math.PI / 2] }); [[-0.13, 0.18], [0.14, 0.2], [0.0, 0.4]].forEach(([x, y]) => p.add(G.cyl(0.085, 0.085, 0.03, 16), 0xd8362a, { at: [x, y * 0.88 + 0.03, -y * 0.48 + 0.06], rot: [Math.PI / 2 - 0.5, 0, 0], rough: 0.35 })); return p.build(); },
+  angel: () => new Parts().add(G.tor(0.3, 0.04), 0xffe59a, { at: [0, 0.34, -0.05], rot: [Math.PI / 2 - 0.15, 0, 0], glow: 3 }).build(),
+  king: () => { const p = new Parts().add(G.cyl(0.3, 0.28, 0.17, 28), 0xffc93c, { metal: 0.9, rough: 0.2, glow: 0.12 }); for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; p.add(G.cone(0.085, 0.2, 8), 0xffc93c, { at: [Math.sin(a) * 0.26, 0.16, Math.cos(a) * 0.26], metal: 0.9, rough: 0.2, glow: 0.12 }).add(G.ball(10, 8), i % 2 ? 0xff3b6b : 0x46ffe0, { at: [Math.sin(a) * 0.275, 0.28, Math.cos(a) * 0.275], sc: 0.042, glow: 1.2 }); } return p.build(); },
+};
+const BANDANAS = { classic: [0xf0303c, 0xfff2c4], cabbie: [0x20222b, 0xffc21f], party: [0x23c9ff, 0xffe14a], liberty: [0x2f6fe0, 0xffffff], slice: [0x2fa84f, 0xffffff], angel: [0xffffff, 0xffd257], king: [0x7a2ce0, 0xffd257] };
+
+export function buildCorgi() {
+  const root = new T.Group(), body = new T.Group(); root.add(body);
+  const fur = furMaterial(72), P = { root, body, legs: [] };
+  body.add(furMesh(corgiBodyGeo(), fur));
+  P.tail = new T.Group(); P.tail.position.set(0, 0.98, -0.86); P.tail.rotation.x = -0.5; P.tail.add(furMesh(tailGeo(), fur)); body.add(P.tail);
+  const lf = legGeo(true), lb = legGeo(false);
+  [[-0.21, 0.52, 0.42, 0, lf], [0.21, 0.52, 0.42, 0.5, lf], [-0.23, 0.5, -0.52, Math.PI, lb], [0.23, 0.5, -0.52, Math.PI + 0.5, lb]].forEach(([x, y, z, ph, g]) => { const l = new T.Group(); l.position.set(x, y, z); l.add(furMesh(g, fur)); l.userData.ph = ph; body.add(l); P.legs.push(l); });
+  // Head
+  const head = P.head = new T.Group(); head.position.set(0, 1.27, 0.66); head.scale.setScalar(1.08); body.add(head); head.add(furMesh(corgiHeadGeo(), fur));
+  P.ears = [-1, 1].map(s => { const e = new T.Group(); e.position.set(s * 0.30, 0.33, -0.04); e.rotation.set(-0.08, s * 0.25, -s * 0.24); e.scale.setScalar(1.12); e.add(furMesh(corgiEarGeo(), fur)); head.add(e); return e; });
+  P.eyes = [-1, 1].map(s => { const e = new T.Group(); e.position.set(s * 0.215, 0.03, 0.375); e.rotation.y = s * 0.30;
+    const p = new Parts().add(G.ball(24, 18), 0x120a08, { sc: [0.108, 0.122, 0.075], rough: 0.06 }).add(G.ball(16, 12), 0x5a2c12, { at: [0, -0.035, 0.018], sc: [0.078, 0.07, 0.062], rough: 0.1 })
+      .add(G.ball(12, 10), 0xffffff, { at: [0.036, 0.046, 0.062], sc: [0.036, 0.04, 0.018], glow: 0.9 }).add(G.ball(10, 8), 0xffffff, { at: [-0.036, -0.04, 0.066], sc: 0.015, glow: 0.7 });
+    e.add(new T.Mesh(p.build(), TOY)); head.add(e); return e; });
+  P.happy = new T.Mesh(new Parts().add(G.tor(0.085, 0.02, Math.PI, 16, 8), 0x2a140c, { at: [-0.215, 0.0, 0.45], rot: [0, -0.3, 0] }).add(G.tor(0.085, 0.02, Math.PI, 16, 8), 0x2a140c, { at: [0.215, 0.0, 0.45], rot: [0, 0.3, 0] }).build(), TOY); P.happy.visible = false; head.add(P.happy);
+  const face = new Parts().add(G.ball(20, 14), 0x140c0e, { at: [0, -0.085, 0.605], sc: [0.078, 0.056, 0.05], rough: 0.12 }).add(G.ball(8, 6), 0xffffff, { at: [0.02, -0.06, 0.648], sc: [0.018, 0.01, 0.008], glow: 0.5 });
+  [-1, 1].forEach(s => face.add(G.tor(0.06, 0.012, Math.PI, 14, 6), 0x3a1a14, { at: [s * 0.058, -0.185, 0.602], rot: [0.2, 0, Math.PI] }));
+  face.add(G.ball(16, 12), 0x5c1220, { at: [0, -0.25, 0.545], sc: [0.07, 0.06, 0.05], rough: 0.4 });
+  head.add(new T.Mesh(face.build(), TOY));
+  P.tongue = new T.Mesh(new Parts().add(G.ball(16, 12), 0xff6f8f, { at: [0, -0.05, 0.03], sc: [0.055, 0.085, 0.028], rough: 0.3 }).build(), TOY); P.tongue.position.set(0, -0.245, 0.56); P.tongue.rotation.x = 0.25; head.add(P.tongue);
+  // Ghost-busting backpack
+  const pk = new Parts();
+  pk.add(G.box(0.5, 0.3, 0.6, 0.11, 4), 0xf6ead2, { at: [0, 0, 0], rough: 0.4 }).add(G.box(0.53, 0.1, 0.63, 0.05, 3), 0x2b3350, { at: [0, -0.09, 0], rough: 0.5 });
+  pk.add(G.box(0.3, 0.12, 0.34, 0.05, 3), 0xff7a2f, { at: [0, 0.17, 0.05], rough: 0.35 });
+  [-0.15, 0.15].forEach(x => pk.add(G.cap(0.062, 0.3), 0x5effdc, { at: [x, 0.17, -0.02], rot: [Math.PI / 2, 0, 0], glow: 2.6, rough: 0.2 }).add(G.cyl(0.075, 0.075, 0.05), 0x3b4466, { at: [x, 0.17, -0.2], rot: [Math.PI / 2, 0, 0], metal: 0.8, rough: 0.25 }).add(G.cyl(0.075, 0.075, 0.05), 0x3b4466, { at: [x, 0.17, 0.16], rot: [Math.PI / 2, 0, 0], metal: 0.8, rough: 0.25 }));
+  pk.add(G.cyl(0.15, 0.17, 0.07, 28), 0x3b4466, { at: [0, 0.0, -0.32], rot: [Math.PI / 2, 0, 0], metal: 0.7, rough: 0.3 });   // paw badge on the back
+  pk.add(G.ball(), 0xff9a3d, { at: [0, -0.03, -0.355], sc: [0.066, 0.055, 0.03], glow: 2 }); [[-0.075, 0.03], [-0.027, 0.075], [0.027, 0.075], [0.075, 0.03]].forEach(([x, y]) => pk.add(G.ball(10, 8), 0xff9a3d, { at: [x, y, -0.355], sc: [0.024, 0.03, 0.02], glow: 2 }));
+  [-0.4, 0.4].forEach(x => pk.add(G.box(0.05, 0.5, 0.12, 0.02), 0x2b3350, { at: [x, -0.25, 0.08], rot: [0, 0, x > 0 ? 0.12 : -0.12], rough: 0.6 }));
+  pk.add(G.cyl(0.012, 0.012, 0.4, 6), 0x9aa3c0, { at: [-0.2, 0.32, -0.2], metal: 0.8, rough: 0.3 }).add(G.ball(10, 8), 0xff4f6e, { at: [-0.2, 0.53, -0.2], sc: 0.04, glow: 3 });
+  pk.add(G.cap(0.06, 0.42), 0x3b4466, { at: [0.36, 0.1, 0.32], rot: [Math.PI / 2, 0, 0], metal: 0.75, rough: 0.25 }).add(G.cyl(0.1, 0.075, 0.14, 18), 0xff7a2f, { at: [0.36, 0.1, 0.6], rot: [Math.PI / 2, 0, 0], rough: 0.3 }).add(G.tor(0.09, 0.022), 0x5effdc, { at: [0.36, 0.1, 0.67], glow: 3.5 });
+  P.pack = new T.Mesh(pk.build(), TOY); P.pack.position.set(0, 1.17, -0.08); P.pack.castShadow = true; body.add(P.pack);
+  P.muzzle = new T.Object3D(); P.muzzle.position.set(0.36, 0.1, 0.72); P.pack.add(P.muzzle);
+  P.band = new T.Mesh(new T.BufferGeometry(), TOY); P.band.position.set(0, 0.96, 0.57); body.add(P.band);
+  P.hat = new T.Mesh(new T.BufferGeometry(), TOY); P.hat.position.set(0, 0.47, -0.02); P.hat.rotation.x = -0.08; head.add(P.hat); P.hat.castShadow = true;
+  const cache = {};
+  P.wear = id => { const c = cache[id] ||= { h: HATS[id](), b: bandanaGeo(...BANDANAS[id]) }; P.hat.visible = !!c.h; if (c.h) P.hat.geometry = c.h; P.band.geometry = c.b; };
+  P.wear('classic'); P.wind = furUniforms.uWind.value;
+  P.blink = 2;
+  // pose: 'run' | 'idle' | 'happy' | 'sad'
+  P.animate = (dt, t, { pose = 'run', speed = 1, air = 0, lean = 0, look = 0 }) => {
+    P.blink -= dt; if (P.blink < -0.13) P.blink = 1.6 + Math.random() * 3; const shut = P.blink < 0 && pose !== 'happy';
+    P.happy.visible = pose === 'happy'; P.eyes.forEach(e => { e.visible = pose !== 'happy'; e.scale.y = shut || pose === 'sad' ? 0.18 : 1; });
+    const w = t * (pose === 'run' ? 15 * speed : 2.2), run = pose === 'run';
+    if (run && air <= 0) {
+      const g = Math.sin(w); body.position.y = Math.abs(Math.sin(w * 0.5 + 0.4)) * 0.17 - 0.03; body.rotation.x = Math.sin(w + 0.8) * 0.085; body.scale.set(1 - g * 0.025, 1 + g * 0.025, 1 + g * 0.035);
+      P.legs.forEach((l, i) => { l.rotation.x = Math.sin(w + l.userData.ph) * 0.95 + (i < 2 ? -0.1 : 0.1); });
+      head.rotation.set(-Math.sin(w + 0.8) * 0.10 + 0.05, look, Math.sin(w * 0.5) * 0.05);
+    } else if (run) { body.position.y = 0; body.rotation.x = -0.32 * Math.cos(Math.min(1, air) * Math.PI); body.scale.set(0.96, 1.05, 1.03); P.legs.forEach((l, i) => { l.rotation.x = i < 2 ? -1.05 : 1.15; }); head.rotation.set(-0.12, look, 0); }
+    else if (pose === 'happy') { const b = Math.abs(Math.sin(t * 7)); body.position.y = b * 0.34; body.rotation.x = -0.12 - b * 0.1; body.scale.set(1, 0.96 + b * 0.08, 1); P.legs.forEach((l, i) => { l.rotation.x = i < 2 ? -0.7 * b : 0.3 * b; }); head.rotation.set(-0.12, look, Math.sin(t * 7) * 0.16); }
+    else if (pose === 'sad') { body.position.y = -0.27; body.rotation.x = 0; body.scale.set(1.05, 0.95, 1); P.legs.forEach((l, i) => { l.rotation.x = i < 2 ? -1.45 : 1.45; }); head.rotation.set(0.25 + Math.sin(t * 2) * 0.03, look, 0.1); }
+    else { const b = Math.sin(w); body.position.y = 0; body.rotation.x = 0; body.scale.set(1 + b * 0.008, 1 + b * 0.014, 1); P.legs.forEach(l => { l.rotation.x = 0; }); head.rotation.set(Math.sin(t * 1.1) * 0.04, look, Math.sin(t * 0.8) * 0.11); }
+    body.rotation.z = lean; body.rotation.y = -lean * 0.9;
+    const wag = pose === 'sad' ? 0 : Math.sin(t * (run ? 21 : 15)); P.tail.rotation.z = wag * 0.6; if (pose !== 'sad') body.rotation.y += wag * (run ? 0.03 : 0.022);
+    const flop = run ? Math.sin(w + 2.2) * 0.17 : Math.sin(t * 1.7) * 0.03; P.ears.forEach((e, i) => { e.rotation.x = -0.08 - (run ? 0.12 : 0) + flop - air * 0.3 + (pose === 'sad' ? -0.7 : 0); e.rotation.z = (i ? -1 : 1) * (0.24 + (pose === 'sad' ? 0.5 : 0)); });
+    P.tongue.rotation.x = 0.25 + (run ? Math.sin(w + 1) * 0.35 : Math.sin(t * 9) * 0.1); P.tongue.scale.y = run || pose === 'happy' ? 1.25 : 0.8;
+    P.wind.set(-lean * 1.2, run ? Math.sin(t * 19) * 0.25 : 0, run ? -0.7 : 0.1);
+  };
+  return P;
+}
+
+// ---------- Ghosts ----------
+// aEx: 0 = ghostly body, 1 = solid face detail (glows less), 2 = bright accent
+const ghostMat = () => new T.ShaderMaterial({
+  vertexColors: true, transparent: true, depthWrite: true, side: T.FrontSide,
+  uniforms: { ...U, uCol: { value: new T.Color() }, uRim: { value: new T.Color() }, uHit: { value: 0 }, uPh: { value: 0 }, uAlpha: { value: 1 } },
+  vertexShader: `attribute float aEx; varying vec3 vN,vV,vC,vP; varying float vE,vD; uniform float uTime,uPh; ${BEND_GLSL}
+    void main(){ vec3 p=position; vE=aEx; vC=color; vP=p; float k=smoothstep(.9,-.1,p.y)*step(aEx,.5);
+      p.x+=sin(uTime*6.+p.y*5.+uPh)*.10*k; p.z+=cos(uTime*5.+p.y*4.+uPh)*.10*k-k*k*.35;
+      vec4 w=modelMatrix*vec4(p,1.); w.xyz=bendWorld(w.xyz); vec4 mv=viewMatrix*w; vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
+  fragmentShader: `varying vec3 vN,vV,vC,vP; varying float vE,vD; uniform vec3 uCol,uRim,uFogColor; uniform float uHit,uTime,uPh,uAlpha; uniform vec2 uFogRange; ${NOISE}
+    void main(){ vec3 N=normalize(vN); float f=1.-max(dot(N,normalize(vV)),0.); vec3 c; float a=1.;
+      if(vE<.5){ float sw=vn(vP*3.+vec3(0,-uTime*1.4,uPh)); float up=smoothstep(-.4,1.5,vP.y);
+        c=uCol*(.38+.5*up)*(.75+.5*sw)+uRim*(pow(f,2.2)*2.6+pow(f,6.)*3.); c+=vec3(1.)*pow(max(dot(N,normalize(vec3(-.4,.8,.5))),0.),22.)*.9;
+        a=mix(.72,1.,f)*smoothstep(-.75,.25,vP.y+sw*.3); }
+      else if(vE<1.5){ c=vC*(.55+.45*max(N.y*.5+.6,0.)); } else c=vC*2.6;
+      c=mix(c,vec3(3.2),uHit*.75); c=mix(c,uFogColor,smoothstep(uFogRange.x*1.6,uFogRange.y*1.3,vD)*.85); gl_FragColor=vec4(c,a*uAlpha); }`,
+});
+function ghostGeo(kind) {
+  const base = (x, y, z) => { const a = Math.atan2(x, z), fl = 1 + 0.10 * Math.cos(a * 6) * smooth(0.5, -0.4, y);
+    const X = x / fl, Z = z / fl; let d = S.cap(X, y, Z, 0, 0.72, 0, 0, 0.0, 0, 0.60, 0.68);
+    d = Math.max(d, -(y + 0.42 + 0.10 * Math.cos(a * 6)));
+    d = S.un(d, S.cap(Math.abs(x), y, z, 0.55, 0.45, 0.25, 0.80, 0.62, 0.50, 0.15, 0.13), 0.12);
+    if (kind === 'splitter') d = S.un(d, S.sph(Math.abs(x) - 0.34, y - 1.18, z, 0.36), 0.12);
+    if (kind === 'dasher') d = S.un(d, S.cap(Math.abs(x), y, z, 0.3, 1.1, 0, 0.62, 1.72, -0.15, 0.17, 0.03), 0.08);
+    if (kind === 'weaver') { d = S.un(d, S.cap(x, y, z, 0, 1.2, 0, 0.22, 1.72, -0.2, 0.3, 0.06), 0.15); }
+    if (kind === 'boo') d = S.un(d, S.cap(x, y, z, 0, 1.25, 0, 0.1, 1.5, -0.12, 0.14, 0.05), 0.15);
+    return d; };
+  const g = sculpt(base, [-1.1, -0.62, -0.95], [1.1, 1.95, 0.95], 0.085, null), p = new Parts();
+  const tag = (geo, col, at, sc, e = 1, rot = [0, 0, 0]) => p.add(geo, col, { at, sc, rot, glow: e });
+  const eyeY = kind === 'splitter' ? 0.92 : 0.86;
+  [-1, 1].forEach(s => { tag(G.ball(16, 12), 0xffffff, [s * 0.235, eyeY, 0.50], [0.165, 0.215, 0.10]);
+    tag(G.ball(14, 10), 0x15102a, [s * 0.215, eyeY - 0.02, 0.575], [0.095, 0.13, 0.055]); tag(G.ball(8, 6), 0xffffff, [s * 0.215 + 0.03, eyeY + 0.04, 0.625], 0.032);
+    if (kind === 'dasher') tag(G.box(0.3, 0.09, 0.09, 0.04), 0x5a0f0a, [s * 0.24, eyeY + 0.20, 0.58], 1, 1, [0, 0, s * 0.42]);
+    else tag(G.ball(10, 8), 0xff8fb0, [s * 0.40, eyeY - 0.25, 0.49], [0.085, 0.05, 0.04]); });
+  if (kind === 'dasher') { tag(G.box(0.36, 0.12, 0.08, 0.05), 0x3a0808, [0, eyeY - 0.36, 0.60], 1); [-1, 0, 1].forEach(k => tag(G.cone(0.04, 0.09, 6), 0xffffff, [k * 0.1, eyeY - 0.34, 0.645], 1, 1, [Math.PI, 0, 0])); }
+  else tag(G.ball(14, 10), 0x2a1238, [0, eyeY - 0.34, 0.59], kind === 'weaver' ? [0.07, 0.09, 0.05] : [0.12, 0.10, 0.06]), tag(G.ball(10, 8), 0xff7fa0, [0, eyeY - 0.39, 0.615], [0.065, 0.045, 0.045]);
+  if (kind === 'gold') { tag(G.cyl(0.34, 0.3, 0.2, 20), 0xffd257, [0, 1.38, 0], 1, 2); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; tag(G.cone(0.08, 0.2, 6), 0xffd257, [Math.sin(a) * 0.3, 1.55, Math.cos(a) * 0.3], 1, 2); } }
+  const q = p.build(), n = g.attributes.position.count, m = q.attributes.position.count, out = new T.BufferGeometry();
+  const join = (a, b, s) => { const r = new Float32Array((n + m) * s); r.set(a, 0); r.set(b, n * s); return new T.BufferAttribute(r, s); };
+  const ex = new Float32Array(m); for (let i = 0; i < m; i++) ex[i] = q.attributes.aSurf.getZ(i);
+  out.setAttribute('position', join(g.attributes.position.array, q.attributes.position.array, 3)); out.setAttribute('normal', join(g.attributes.normal.array, q.attributes.normal.array, 3));
+  out.setAttribute('color', join(g.attributes.color.array, q.attributes.color.array, 3)); out.setAttribute('aEx', join(g.attributes.aEx.array, ex, 1));
+  const gi = g.index.array, qi = q.index.array, I = new Uint32Array(gi.length + qi.length); I.set(gi); for (let i = 0; i < qi.length; i++) I[gi.length + i] = qi[i] + n; out.setIndex(new T.BufferAttribute(I, 1));
+  return out;
+}
+export const GHOSTS = {
+  boo:      { col: 0x2fe8b4, rim: 0x8affd8, css: '#7dffd6', scale: 0.92 },
+  weaver:   { col: 0x4a7dff, rim: 0x9fd0ff, css: '#9fd0ff', scale: 0.95 },
+  splitter: { col: 0xff4fa3, rim: 0xffa6d2, css: '#ff9fd0', scale: 1.05 },
+  mini:     { col: 0xff6fb5, rim: 0xffc0e0, css: '#ffc0e0', scale: 0.55 },
+  dasher:   { col: 0xff4526, rim: 0xffa050, css: '#ff9a5c', scale: 1.0 },
+  gold:     { col: 0xffb51f, rim: 0xffef9a, css: '#ffe27a', scale: 0.95 },
+};
+const gGeo = {}, ghostPool = {};
+export function makeGhost(kind) {
+  const pool = ghostPool[kind] ||= []; if (pool.length) { const m = pool.pop(); m.visible = true; m.material.uniforms.uHit.value = 0; m.material.uniforms.uAlpha.value = 1; return m; }
+  const def = GHOSTS[kind], gk = kind === 'mini' ? 'boo' : kind; gGeo[gk] ||= ghostGeo(gk);
+  const mat = ghostMat(); mat.uniforms.uCol.value.set(def.col); mat.uniforms.uRim.value.set(def.rim); mat.uniforms.uPh.value = Math.random() * 6.28;
+  Object.keys(U).forEach(k => { mat.uniforms[k] = U[k]; });
+  const m = new T.Mesh(gGeo[gk], mat); m.scale.setScalar(def.scale); m.frustumCulled = false; m.userData.pool = pool; return m;
+}
+
+// ---------- Meowmallow, the giant marshmallow cat ----------
+function puffMat() {
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, envMapIntensity: 1.0 }), u = { uToast: { value: 0 }, uHit: { value: 0 }, uHaze: { value: 0 } };
+  m.fog = false; m.userData.u = u;
+  m.onBeforeCompile = sh => { patchBend(sh); Object.assign(sh.uniforms, u, { uFogColor: U.uFogColor });
+    sh.vertexShader = 'attribute float aEx; varying float vE; varying vec3 vO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vE=aEx; vO=position;');
+    sh.fragmentShader = 'uniform float uToast,uHit,uHaze; uniform vec3 uFogColor; varying float vE; varying vec3 vO;\n' + NOISE + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { float n=vn(vO*2.6)*.65+vn(vO*7.)*.35; diffuseColor.rgb*=.80; float t=smoothstep(1.0-uToast*1.15,1.35-uToast*1.15,n+.22)*step(vE,.5);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.29,.08),t*.92); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.22,.09,.04),smoothstep(.55,1.,t)*smoothstep(.62,.95,n)*uToast); }`)
+      .replace('#include <opaque_fragment>', `{ float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.4); outgoingLight+=diffuseColor.rgb*(rim*vec3(.8,.85,1.3)*.9+vec3(.10,.07,.11)); outgoingLight+=vec3(1.5,.8,.4)*uHit*(.12+rim); outgoingLight=mix(outgoingLight,uFogColor*1.5,uHaze); }
+        #include <opaque_fragment>`); };
+  return m;
+}
+export function buildMeow() {
+  const W = [1, 0.985, 0.955], PK = rgb(0xffa3c0), root = new T.Group(), mat = puffMat(), P = { root, u: mat.userData.u };
+  const mesh = (f, lo, hi, h, paint) => { const m = new T.Mesh(sculpt(f, lo, hi, h, paint || ((x, y, z, o) => mixc(o, W, 1))), mat); m.frustumCulled = false; m.castShadow = true; return m; };
+  P.body = new T.Group(); root.add(P.body);
+  P.body.add(mesh((x, y, z) => { let d = S.ell(x, y - 0.62, z, 1.0, 0.58, 0.88); d = S.un(d, S.ell(x, y - 1.22, z, 1.06, 0.50, 0.92), 0.07); d = S.un(d, S.ell(x, y - 1.76, z, 0.90, 0.42, 0.78), 0.07); return d; }, [-1.3, -0.1, -1.1], [1.3, 2.35, 1.1], 0.085,
+    (x, y, z, o) => { mixc(o, W, 1); mixc(o, [1, 0.88, 0.9], 0.7 * smooth(0.6, 0.35, Math.hypot(x, (y - 1.05) * 0.8)) * smooth(0.3, 0.6, z)); }));
+  P.legs = [-1, 1].map(s => { const g = new T.Group(); g.position.set(s * 0.52, 0.42, 0.1); g.add(mesh((x, y, z) => { let d = S.sph(x, y, z, 0.40); d = S.un(d, S.ell(x, y + 0.26, z - 0.22, 0.40, 0.25, 0.46), 0.07); [-0.18, 0, 0.18].forEach(t => { d = S.un(d, S.sph(x - t, y + 0.28, z - 0.62, 0.13), 0.05); }); return d; }, [-0.6, -0.65, -0.6], [0.6, 0.6, 0.95], 0.075)); P.body.add(g); return g; });
+  P.arms = [-1, 1].map(s => { const g = new T.Group(); g.position.set(s * 0.86, 1.78, 0.05); g.add(mesh((x, y, z) => { let d = S.sph(x, y, z, 0.33); d = S.un(d, S.sph(x - s * 0.16, y + 0.36, z - 0.10, 0.31), 0.06); d = S.un(d, S.sph(x - s * 0.22, y + 0.74, z - 0.24, 0.37), 0.06); return d; }, [-0.75, -1.25, -0.5], [0.75, 0.45, 0.75], 0.075));
+    const b = new Parts().add(G.ball(14, 10), 0xff8fb4, { at: [s * 0.22, -0.80, 0.59], sc: [0.15, 0.12, 0.05] }); [-1, 0, 1].forEach(k => b.add(G.ball(10, 8), 0xff8fb4, { at: [s * 0.22 + k * 0.14, -0.62 - Math.abs(k) * 0.03, 0.585], sc: [0.06, 0.07, 0.04] })); const bm = new T.Mesh(b.build(), TOY_NOFOG); bm.frustumCulled = false; g.add(bm); P.body.add(g); return g; });
+  P.tail = new T.Group(); P.tail.position.set(0, 0.8, -0.75); P.tail.add(mesh((x, y, z) => { let d = 9; [[0, 0, 0, 0.26], [0.18, 0.28, -0.28, 0.25], [0.42, 0.66, -0.38, 0.24], [0.62, 1.08, -0.34, 0.23], [0.66, 1.48, -0.2, 0.22], [0.48, 1.8, -0.1, 0.21], [0.2, 1.88, -0.08, 0.18]].forEach(([a, b, c, r]) => { d = d === 9 ? S.sph(x - a, y - b, z - c, r) : S.un(d, S.sph(x - a, y - b, z - c, r), 0.07); }); return d; }, [-0.4, -0.4, -0.75], [1.05, 2.2, 0.4], 0.08)); P.body.add(P.tail);
+  const h = P.head = new T.Group(); h.position.set(0, 2.55, 0.08); P.body.add(h);
+  h.add(mesh((x, y, z) => { const ax = Math.abs(x); let d = S.ell(x, y, z, 0.88, 0.68, 0.74); d = S.un(d, S.sph(ax - 0.42, y + 0.20, z - 0.22, 0.44), 0.14); d = S.un(d, S.sph(ax - 0.15, y + 0.19, z - 0.66, 0.185), 0.05); d = S.un(d, S.cap(ax, y, z * 1.3, 0.48, 0.42, 0, 0.68, 0.92, 0, 0.27, 0.07), 0.07); return d; }, [-1.1, -0.85, -0.95], [1.1, 1.2, 1.05], 0.072,
+    (x, y, z, o) => { const ax = Math.abs(x); mixc(o, W, 1); const t = (y - 0.45) / 0.5; mixc(o, PK, smooth(0.02, -0.03, Math.abs(ax - (0.49 + 0.19 * t)) - 0.15 * (1 - t)) * smooth(0.08, 0.15, z) * smooth(0.4, 0.5, y)); mixc(o, PK, 0.6 * smooth(0.2, 0.05, Math.hypot(ax - 0.62, y + 0.14, z - 0.5))); }));
+  const f = new Parts();
+  P.eyes = [-1, 1].map(s => { const g = new T.Group(); g.position.set(s * 0.36, 0.10, 0.635); g.rotation.y = s * 0.35; const e = new Parts().add(G.ball(24, 16), 0xb6f23a, { sc: [0.20, 0.215, 0.09], rough: 0.08, glow: 0.75 }).add(G.ball(16, 12), 0x12081c, { at: [0, 0, 0.05], sc: [0.065, 0.185, 0.058], rough: 0.05 }).add(G.ball(10, 8), 0xffffff, { at: [0.06, 0.08, 0.095], sc: [0.045, 0.05, 0.02], glow: 1.2 }).add(G.ball(16, 12), 0xfffaf0, { at: [0, 0.13, 0.0], sc: [0.23, 0.12, 0.13], rot: [0, 0, s * 0.38], rough: 0.7 }); const m = new T.Mesh(e.build(), TOY_NOFOG); m.frustumCulled = false; g.add(m); h.add(g); return g; });
+  f.add(G.ball(14, 10), 0xff6f9c, { at: [0, -0.07, 0.86], sc: [0.085, 0.06, 0.05], rough: 0.25 });
+  [-1, 1].forEach(s => { f.add(G.tor(0.1, 0.02, Math.PI, 14, 6), 0x4a2030, { at: [s * 0.1, -0.24, 0.83], rot: [0.15, 0, Math.PI] }); [-1, 0, 1].forEach(k => f.add(G.cap(0.014, 0.62, 6), 0x5b4050, { at: [s * 0.74, -0.18 + k * 0.1, 0.66], rot: [0, -s * 0.5, Math.PI / 2 + s * k * 0.18] })); });
+  // S'more hat: graham crackers and chocolate
+  f.add(G.box(0.86, 0.09, 0.72, 0.03), 0xc98a45, { at: [0.0, 0.66, 0], rot: [0, 0, -0.1], rough: 0.85 }).add(G.box(0.78, 0.09, 0.64, 0.03), 0x4a2413, { at: [0.01, 0.75, 0], rot: [0, 0, -0.1], rough: 0.25 }).add(G.box(0.76, 0.12, 0.62, 0.05), 0xfff6ea, { at: [0.02, 0.85, 0], rot: [0, 0, -0.1] }).add(G.box(0.86, 0.09, 0.72, 0.03), 0xd6994f, { at: [0.03, 0.95, 0], rot: [0, 0.12, -0.1], rough: 0.85 });
+  const fm = new T.Mesh(f.build(), TOY_NOFOG); fm.frustumCulled = false; h.add(fm);
+  const c = new Parts().add(G.tor(0.72, 0.09), 0xff3b5c, { at: [0, 2.08, 0.04], rot: [Math.PI / 2, 0, 0], sc: [1, 0.88, 1], rough: 0.5 }).add(G.ball(), 0xffc93c, { at: [0, 1.96, 0.76], sc: 0.17, metal: 0.9, rough: 0.2, glow: 0.25 }).add(G.box(0.18, 0.03, 0.05, 0.01), 0x3a2410, { at: [0, 1.93, 0.92] }); const cm = new T.Mesh(c.build(), TOY_NOFOG); cm.frustumCulled = false; P.body.add(cm);
+  P.haze = v => { P.u.uHaze.value = v; };
+  P.animate = (t, { mood = 'idle', slam = 0, dir = 0 }) => {
+    const st = t * (mood === 'fight' ? 4.2 : 1.3), b = Math.sin(st);
+    P.body.position.y = Math.abs(b) * (mood === 'fight' ? 0.10 : 0.03); P.body.scale.set(1 + 0.02 * Math.sin(st * 2), 1 - 0.022 * Math.sin(st * 2), 1); P.body.rotation.z = b * 0.05;
+    P.legs.forEach((l, i) => { l.rotation.x = mood === 'fight' ? Math.sin(st + i * Math.PI) * 0.35 : 0; }); P.tail.rotation.z = Math.sin(t * 2) * 0.22; h.rotation.set(Math.sin(t * 1.4) * 0.05, dir * 0.4, Math.sin(t * 1.1) * 0.06);
+    P.arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.set(-0.2 - slam * 2.5 + Math.sin(st + i * 3.1) * 0.25, 0, s * (0.12 + slam * 0.25)); });
+    const bl = (t % 3.7) < 0.12 ? 0.15 : 1; P.eyes.forEach(e => { e.scale.y = mood === 'ko' ? 0.15 : bl; });
+  };
+  return P;
+}
+
+
+// ---------- Street obstacles ----------
+const once = {}; const mk = (k, f) => once[k] ||= f();
+export const props = {
+  cab: () => mk('cab', () => { const p = new Parts(), Y = 0xffb70f, K = 0x14161f, seg = [1.0, 0.28];
+    p.add(G.box(1.86, 0.62, 4.1, 0.22, 4), Y, { at: [0, 0.66, 0], rough: 0.22 }).add(G.box(1.62, 0.62, 2.15, 0.26, 4), 0x182036, { at: [0, 1.20, -0.12], rough: 0.06, metal: 0.4 }).add(G.box(1.5, 0.13, 1.7, 0.06, 3), Y, { at: [0, 1.50, -0.12], rough: 0.22 });
+    [[-0.98, 0.78], [-0.98, -1.0], [0.98, 0.78], [0.98, -1.0]].forEach(([, z], i) => p.add(G.box(0.07, 0.56, 0.1, 0.02), Y, { at: [(i < 2 ? -1 : 1) * 0.78, 1.2, z * 1.0 - 0.0], rough: 0.25 }));
+    p.add(G.box(1.9, 0.16, 4.16, 0.07), K, { at: [0, 0.42, 0], rough: 0.5 });
+    for (let i = -5; i <= 5; i++) for (const s of [-1, 1]) p.add(G.box(0.02, 0.11, 0.17, 0.004, 1), (i & 1) ? K : 0xffffff, { at: [s * 0.935, 0.72, i * 0.17], rough: 0.4 });
+    [[-1, 1.28], [1, 1.28], [-1, -1.3], [1, -1.3]].forEach(([s, z]) => p.add(G.cyl(0.37, 0.37, 0.24, 24), 0x0c0d12, { at: [s * 0.84, 0.37, z], rot: [0, 0, Math.PI / 2], rough: 0.85 }).add(G.cyl(0.2, 0.2, 0.26, 16), 0xc9d0dd, { at: [s * 0.84, 0.37, z], rot: [0, 0, Math.PI / 2], metal: 0.9, rough: 0.2 }));
+    // front (faces the player): headlights and a silly grin
+    [-0.62, 0.62].forEach(x => p.add(G.cyl(0.19, 0.19, 0.08, 20), 0xfff3cf, { at: [x, 0.76, 2.04], rot: [Math.PI / 2, 0, 0], glow: 3.2 }).add(G.tor(0.2, 0.03), 0xdfe5f0, { at: [x, 0.76, 2.07], metal: 0.9, rough: 0.15 }).add(G.box(0.3, 0.12, 0.05, 0.02), 0xff2a2a, { at: [x, 0.76, -2.05], glow: 2 }));
+    p.add(G.box(0.72, 0.2, 0.06, 0.08), K, { at: [0, 0.70, 2.05], rough: 0.4 }); [-0.24, -0.08, 0.08, 0.24].forEach(x => p.add(G.box(0.12, 0.09, 0.05, 0.02), 0xf2f5fb, { at: [x, 0.73, 2.075], metal: 0.5, rough: 0.2 }));
+    p.add(G.box(1.8, 0.14, 0.16, 0.06), 0xcfd6e4, { at: [0, 0.44, 2.06], metal: 0.9, rough: 0.18 }).add(G.box(0.72, 0.26, 0.3, 0.07), 0xffd98a, { at: [0, 1.70, 0], glow: 0.9 }).add(G.box(0.4, 0.09, 0.31, 0.02), K, { at: [0, 1.70, 0] });
+    return p.build(); }),
+  cone: () => mk('cone', () => new Parts().add(G.box(0.86, 0.09, 0.86, 0.04), 0x23252e, { at: [0, 0.045, 0], rough: 0.7 }).add(G.cyl(0.08, 0.33, 0.95, 24), 0xff5a14, { at: [0, 0.55, 0], rough: 0.35, glow: 0.18 }).add(G.cyl(0.215, 0.27, 0.17, 24), 0xffffff, { at: [0, 0.43, 0], glow: 0.55 }).add(G.cyl(0.135, 0.185, 0.14, 24), 0xffffff, { at: [0, 0.70, 0], glow: 0.55 }).add(G.ball(10, 8), 0xff5a14, { at: [0, 1.02, 0], sc: 0.085 }).build()),
+  fence: () => mk('fence', () => { const p = new Parts(); [0.42, 0.86].forEach((y, r) => { p.add(G.box(2.05, 0.27, 0.09, 0.03), 0xf4f6fb, { at: [0, y, 0], rough: 0.45, glow: 0.12 }); for (let i = 0; i < 5; i++) p.add(G.extr('stripe', [[-0.14, -0.125], [0.04, -0.125], [0.14, 0.125], [-0.04, 0.125]], 0.1, 0), r ? 0x1f63ff : 0xff3a24, { at: [-0.8 + i * 0.4, y, 0], glow: 0.35 }); });
+    [-0.82, 0.82].forEach(x => p.add(G.box(0.09, 1.04, 0.09, 0.02), 0x5b6480, { at: [x, 0.52, -0.09], metal: 0.6, rough: 0.35 }).add(G.box(0.1, 0.07, 0.7, 0.02), 0x5b6480, { at: [x, 0.04, 0], metal: 0.6, rough: 0.35 }).add(G.ball(14, 10), 0xffb01f, { at: [x, 1.13, 0], sc: 0.11, glow: 4 })); return p.build(); }),
+  bone: () => mk('bone', () => { const g = sculpt((x, y, z) => { let d = S.cap(x, y, z, -0.24, 0, 0, 0.24, 0, 0, 0.085); d = S.un(d, S.sph(Math.abs(x) - 0.27, Math.abs(y) - 0.10, z, 0.125), 0.05); return d; }, [-0.5, -0.32, -0.2], [0.5, 0.32, 0.2], 0.045); return new Parts().add(g, 0xffcf5e, { metal: 0.55, rough: 0.22, glow: 0.42 }).build(); }),
+  heart: () => mk('heart', () => new Parts().add(sculpt((x, y, z) => S.un(S.cap(Math.abs(x), y, z, 0, -0.32, 0, 0.21, 0.12, 0, 0.09, 0.235), 9, 0.02), [-0.6, -0.55, -0.35], [0.6, 0.5, 0.35], 0.055), 0xff3560, { rough: 0.15, glow: 0.9 }).build()),
+  mallow: () => mk('mallow', () => new Parts().add(G.box(1.25, 1.05, 1.25, 0.4, 5), 0xfffaf2, { rough: 0.65, glow: 0.1 }).add(G.ball(14, 10), 0x2a1238, { at: [-0.22, 0.12, 0.6], sc: [0.07, 0.11, 0.05] }).add(G.ball(14, 10), 0x2a1238, { at: [0.22, 0.12, 0.6], sc: [0.07, 0.11, 0.05] }).add(G.ball(10, 8), 0xff9ab8, { at: [-0.38, -0.05, 0.57], sc: [0.09, 0.05, 0.05] }).add(G.ball(10, 8), 0xff9ab8, { at: [0.38, -0.05, 0.57], sc: [0.09, 0.05, 0.05] }).build()),
+};
+export function makeProp(name) { const m = new T.Mesh(props[name](), TOY); m.castShadow = true; m.frustumCulled = false; return m; }
