@@ -42,7 +42,7 @@ export function furMaterial(density = 92) {
           vec3 q=(vO+wob*vS*.055)*${density.toFixed(1)}; vec3 c=floor(q); vec3 j=h33(c)*.4+.3; hs=h31(c+7.3);
           float r=length(q-c-j), tuft=vn(vO*7.5+3.), a=1.;
           if(vS>0.001){ if(vL<.006) discard; float t=(.55+.45*hs)*(.72+.5*tuft); float w=.60*(1.-pow(vS/t,1.4)*.85); a=vS>t?0.:smoothstep(w,w-.20,r); if(a<.22) discard; }
-          float k=vL<.006?1.:mix(.50,1.13,pow(vS,.62)); diffuseColor.rgb*=k*(.86+.28*hs)*(.90+.20*tuft); diffuseColor.a=a; }`)
+          float k=vL<.006?1.:mix(mix(.50,.74,smoothstep(.45,.85,diffuseColor.g)),1.13,pow(vS,.62)); diffuseColor.rgb*=k*(.86+.28*hs)*(.90+.20*tuft); diffuseColor.a=a; }`)
       .replace('#include <opaque_fragment>', `{ vec3 V=normalize(vViewPosition), H=normalize(V+normalize((viewMatrix*vec4(-.35,.8,.45,0.)).xyz)); float th=dot(normalize(vT),H); float sheen=pow(sqrt(max(1.-th*th,0.)),26.)*smoothstep(.1,.7,vS)*step(.006,vL);
           float rim=pow(1.-saturate(dot(normal,V)),3.); outgoingLight+=diffuseColor.rgb*(rim*vec3(.55,.75,1.1)*.8*(.4+vS)+sheen*vec3(1.,.95,.85)*(.35+.5*hs)); }
         #include <opaque_fragment>`);
@@ -60,7 +60,7 @@ function furMesh(geo, mat, max = 22) {
 }
 
 // ---------- Ghostbarker ----------
-const TAN = rgb(0xe8893a), DEEP = rgb(0xc9661f), CREAM = rgb(0xfff4e2), PINK = rgb(0xffa9b8), BLUSH = rgb(0xff8f8f);
+const TAN = rgb(0xe59043), DEEP = rgb(0xd0722d), CREAM = rgb(0xfff4e2), PINK = rgb(0xffd0b2), BLUSH = rgb(0xff8f8f);
 function corgiHeadGeo() {
   const f = (x, y, z) => { const ax = Math.abs(x);
     let d = S.ell(x, y, z, 0.53, 0.45, 0.45);
@@ -72,16 +72,16 @@ function corgiHeadGeo() {
     mixc(o, TAN, 1); mixc(o, DEEP, smooth(0.1, 0.5, y) * 0.45);
     const blaze = smooth(0.03, -0.03, ax - (0.05 + 0.09 * smooth(0.42, -0.05, y))) * smooth(-0.05, 0.12, z);
     const muz = smooth(0.05, -0.04, Math.hypot(x * 0.85, y + 0.2, z - 0.42) - 0.27);
-    const chk = smooth(-0.13, -0.24, y - (ax > 0.2 ? 0.04 : 0)) * smooth(-0.3, 0.05, z);
-    mixc(o, CREAM, Math.max(blaze, muz, chk));
+    const chk = smooth(-0.05, -0.15, y - 0.10 * smooth(0.2, 0.42, ax)) * smooth(-0.3, 0.05, z), brow = smooth(0.012, -0.012, Math.hypot(ax - 0.165, (y - 0.225) * 1.25) - 0.052) * smooth(0, 0.1, z);
+    mixc(o, CREAM, Math.max(blaze, muz, chk, brow));
     mixc(o, BLUSH, 0.75 * smooth(0.13, 0.03, Math.hypot(ax - 0.37, (y + 0.115) * 1.3, z - 0.33)));
     const eye = smooth(0.10, 0.19, Math.hypot(ax - 0.215, y - 0.03, z - 0.40)), nose = smooth(0.06, 0.22, Math.hypot(x, y + 0.13, z - 0.58));
     o[3] = 0.066 * eye * nose * (muz > 0.5 ? 0.45 : 1) * (0.6 + 0.4 * smooth(0.45, 0.1, z)) + (chk > 0.3 ? 0.035 * eye * nose : 0); });
 }
 function corgiEarGeo() {
-  const f = (x, y, z) => S.cap(x, y, z * 1.75, 0, 0, 0, 0, 0.50, 0, 0.21, 0.055) * 0.6;
-  return sculpt(f, [-0.26, -0.22, -0.18], [0.26, 0.6, 0.18], 0.036, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, DEEP, smooth(0.25, 0.5, y) * 0.8);
-    const inner = smooth(0.02, -0.02, Math.abs(x) - (0.125 - y * 0.2)) * smooth(0.02, 0.05, z) * smooth(-0.1, 0, y); mixc(o, PINK, inner); o[3] = 0.045 * (1 - inner * 0.7); });
+  const f = (x, y, z) => S.cap(x, y, z * 1.75, 0, 0, 0, 0, 0.40, 0, 0.225, 0.115) * 0.6;
+  return sculpt(f, [-0.28, -0.24, -0.18], [0.28, 0.6, 0.18], 0.036, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, DEEP, smooth(0.25, 0.5, y) * 0.8);
+    const inner = smooth(0.02, -0.02, Math.abs(x) - (0.145 - y * 0.16)) * smooth(0.02, 0.05, z) * smooth(-0.1, 0, y); mixc(o, PINK, inner); o[3] = 0.045 * (1 - inner * 0.7); });
 }
 const bodyShape = (x, y, z) => { const ax = Math.abs(x);
     let d = S.cap(x, y, z, 0, 0.68, -0.36, 0, 0.70, 0.34, 0.355, 0.36);
@@ -90,7 +90,8 @@ const bodyShape = (x, y, z) => { const ax = Math.abs(x);
     d = S.un(d, S.sph(x, y - 0.70, z - 0.44, 0.37), 0.14);
     d = S.un(d, S.cap(x, y, z, 0, 0.8, 0.45, 0, 1.0, 0.58, 0.29, 0.27), 0.12);
     return d; };
-const hemAt = (y, z) => z + 0.47 + (y - 0.35) * 0.36;   // the jumpsuit covers everything in front of this slanted line
+const ruffAt = (x, y, z) => (z > 0.3 ? Math.abs(x) - 0.85 * (y - 0.655) : 9);   // open V at the chest where the fluff shows
+const hemAt = (y, z) => z + 0.36 + (y - 0.35) * 0.44;   // the jumpsuit covers everything in front of this slanted line
 function corgiBodyGeo() {
   return sculpt(bodyShape, [-0.7, 0.1, -1.1], [0.7, 1.35, 1.05], 0.055, (x, y, z, o) => { const ax = Math.abs(x);
     mixc(o, TAN, 1); mixc(o, DEEP, smooth(0.85, 1.05, y) * 0.5);
@@ -98,16 +99,16 @@ function corgiBodyGeo() {
     mixc(o, CREAM, smooth(0.45, 0.6, z + (0.9 - y) * 0.15) * smooth(1.02, 0.9, y));
     const X = ax / 0.335, Y = (y - 0.60) / 0.33, q = X * X + Y * Y - 1, heart = q * q * q - X * X * Y * Y * Y;   // heart curve
     const back = smooth(-0.44, -0.56, z); mixc(o, DEEP, back * 0.35 * smooth(0.5, 0.0, heart)); mixc(o, CREAM, smooth(0.03, -0.03, heart) * back);
-    o[3] = 0.080 + 0.018 * back + 0.03 * smooth(0.45, 0.7, z) - 0.03 * smooth(0.05, 0, ax) * back; o[3] *= smooth(0.03, -0.03, hemAt(y, z)); });
+    o[3] = 0.080 + 0.018 * back + 0.03 * smooth(0.45, 0.7, z) - 0.03 * smooth(0.05, 0, ax) * back; const ruff = smooth(0.02, -0.02, ruffAt(x, y, z)); mixc(o, CREAM, ruff); o[3] = o[3] * smooth(0.03, -0.03, hemAt(y, z)) + 0.13 * ruff; });
 }
 function tailGeo() { return sculpt((x, y, z) => S.un(S.sph(x, y, z, 0.105), S.sph(x, y - 0.11, z + 0.02, 0.10), 0.08), [-0.22, -0.2, -0.22], [0.22, 0.3, 0.22], 0.032, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, CREAM, smooth(0.13, 0.19, y)); o[3] = 0.10; }); }
 function legGeo(front) {
   return sculpt((x, y, z) => { let d = S.cap(x, y, z, 0, 0, 0, 0, -0.32, 0, front ? 0.14 : 0.17, 0.115); d = S.un(d, S.ell(x, y + 0.40, z - 0.05, 0.145, 0.105, 0.185), 0.06); [-0.075, 0, 0.075].forEach(t => { d = S.un(d, S.sph(x - t, y + 0.42, z - 0.19, 0.06), 0.03); }); return d; },
-    [-0.24, -0.58, -0.24], [0.24, 0.22, 0.34], 0.042, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, CREAM, smooth(-0.17, -0.25, y)); o[3] = 0.05 * smooth(-0.36, -0.2, y) * smooth(-0.2, -0.26, y); });
+    [-0.24, -0.58, -0.24], [0.24, 0.22, 0.34], 0.042, (x, y, z, o) => { mixc(o, TAN, 1); mixc(o, CREAM, smooth(-0.17, -0.25, y)); o[3] = 0.05 * smooth(-0.36, -0.2, y) * (front ? smooth(-0.2, -0.26, y) : 1); });
 }
 
 // ---------- Uniform: khaki jumpsuit with a rolled hem and sleeves, zips, black pack straps ----------
-const suitShape = (x, y, z) => { const h = hemAt(y, z), d = Math.max(bodyShape(x, y, z) - 0.050 - 0.008 * Math.sin(z * 26 + y * 9) * smooth(0.5, 0.35, Math.abs(z - 0.1)), -h);
+const suitShape = (x, y, z) => { const h = hemAt(y, z), d = Math.max(bodyShape(x, y, z) - 0.050 - 0.008 * Math.sin(z * 26 + y * 9) * smooth(0.5, 0.35, Math.abs(z - 0.1)), -h, -ruffAt(x, y, z));
   return S.un(d, Math.hypot(Math.max(0, Math.abs(h - 0.050) - 0.040), bodyShape(x, y, z) - 0.050) - 0.050, 0.015); };
 const suitGeo = () => sculpt(suitShape, [-0.75, 0.1, -0.85], [0.75, 1.4, 1.1], 0.042, (x, y, z, o) => { o[0] = o[1] = o[2] = 1; o[3] = 0; });
 const sleeveGeo = () => sculpt((x, y, z) => { const r = Math.hypot(x, z); let d = Math.max(S.cap(x, y, z, 0, 0.07, 0, 0, -0.26, 0, 0.205, 0.168) + 0.006 * Math.sin(y * 48 + x * 8), -0.235 - y);
@@ -122,17 +123,17 @@ function clothMaterial(sleeve) {
       float seg2(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return -((p.x-a.x)*d.y-(p.y-a.y)*d.x)/length(d); }
       float dash(float d,float along){ return smoothstep(.0065,.003,abs(d))*step(.35,fract(along*26.)); }
       ` + sh.fragmentShader
-      .replace('#include <color_fragment>', `{ vec3 p=vO; float ax=abs(p.x); vec3 c=mix(vec3(.56,.375,.175),vec3(.70,.49,.25),vn(p*5.)); c*=.94+.08*vn(p*95.)+.04*sin((p.x+p.y+p.z)*420.);
+      .replace('#include <color_fragment>', `{ vec3 p=vO; float ax=abs(p.x); vec3 c=mix(vec3(.52,.375,.215),vec3(.65,.48,.285),vn(p*5.)); c*=.94+.08*vn(p*95.)+.04*sin((p.x+p.y+p.z)*420.);
         float dark=0., st=0.;` + (sleeve === 'collar' ? `
-        float w=max(seg2(vec2(ax,p.y),vec2(.44,1.02),vec2(.40,.76)),max(seg2(vec2(ax,p.y),vec2(.40,.76),vec2(.215,.565)),seg2(vec2(ax,p.y),vec2(.215,.565),vec2(.03,1.02)))); c*=1.12; st=dash(w+.030,p.y); dark=smoothstep(-.012,.012,w)*.35;` : sleeve ? `
+        float w=max(seg2(vec2(ax,p.y),vec2(.56,1.04),vec2(.48,.88)),max(seg2(vec2(ax,p.y),vec2(.48,.88),vec2(.30,.625)),seg2(vec2(ax,p.y),vec2(.30,.625),vec2(.02,.625)))); c*=1.12; st=dash(w+.030,p.y); dark=smoothstep(-.012,.012,w)*.35;` : sleeve ? `
         dark=max(dark,smoothstep(.008,.0,abs(p.y+.155))*.55); st=max(dash(p.y+.185,atan(p.x,p.z)*.17),dash(p.y+.248,atan(p.x,p.z)*.17));
         if(ax>.1){ float z=seg(p.zy,vec2(.0,.02),vec2(.0,-.12)); vec2 q=abs(p.zy-vec2(0.,-.05))-vec2(.075,.095); float b=max(q.x,q.y); dark=max(dark,smoothstep(.007,.0,abs(b))*.6); if(z<.013){ shine=1.; c=mix(vec3(.10,.09,.08),vec3(.85,.72,.42),step(.5,fract(p.y*62.))); } }` : `
-        float h=p.z+.47+(p.y-.35)*.36; dark=max(dark,smoothstep(.010,.0,abs(h-.118))*.6); st=max(dash(h-.095,ax+p.y),dash(h-.005,ax+p.y));
+        float h=p.z+.36+(p.y-.35)*.44; dark=max(dark,smoothstep(.010,.0,abs(h-.118))*.6); st=max(dash(h-.095,ax+p.y),dash(h-.005,ax+p.y));
         dark=max(dark,smoothstep(.008,.0,abs(p.y-.60-.10*p.z))*.45*step(.2,ax));
         if(p.z>.35){ float e=ax-.042; dark=max(dark,smoothstep(.009,.0,abs(e))*.6); st=max(st,dash(ax-.060,p.y)); if(ax<.017){ shine=1.; c=mix(vec3(.12,.10,.09),vec3(.9,.76,.45),step(.5,fract(p.y*48.+step(0.,p.x)*.5))); } }
-        if(p.z>.30&&p.x<-.10){ float z=seg(vec2(ax,p.y),vec2(.315,.56),vec2(.23,.42)); dark=max(dark,smoothstep(.034,.026,z)*smoothstep(.018,.026,z)*.6); if(z<.013){ shine=1.; c=mix(vec3(.10,.09,.08),vec3(.85,.72,.42),step(.5,fract(p.y*62.))); } }
-        float s1=abs(p.z-.10+(p.y-.7)*.22)-.040, s2=abs(p.z+.20+(p.y-.7)*.30)-.040; float s=min(s1,s2); ink=smoothstep(.004,-.004,s); dark=max(dark,smoothstep(.022,.0,s)*.55*(1.-ink));`) + `
-        c*=1.-dark; c=mix(c,vec3(.86,.72,.48),st*.75); if(ink>0.){ vec3 k=vec3(.016,.017,.024)*(1.+.8*step(.5,fract((p.y+ax)*70.))); c=mix(c,k,ink); }
+        if(p.z>.30&&ax>.07){ float z=seg(vec2(ax,p.y),vec2(.245,.555),vec2(.135,.415)); dark=max(dark,smoothstep(.007,.0,abs(z-.040))*.7); dark=max(dark,smoothstep(.0055,.0,abs(z-.017))*.65); dark=max(dark,smoothstep(.006,.0,z)*.7); }
+        float s1=abs(p.z-.10+(p.y-.7)*.22)-.040, s2=abs(p.z+.20+(p.y-.7)*.30)-.040; float s=min(s1,s2); if(p.z>.28) s=min(s,abs(ax-.325)-.036); ink=smoothstep(.004,-.004,s); dark=max(dark,smoothstep(.022,.0,s)*.55*(1.-ink));`) + `
+        c*=1.-dark; c=mix(c,vec3(.86,.72,.48),st*.75); if(ink>0.){ vec3 k=vec3(.055,.066,.045)*(1.+.8*step(.5,fract((p.y+ax)*70.))); c=mix(c,k,ink); }
         diffuseColor.rgb=c; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 q=vO*vec3(7.,11.,8.)+vn(vO*4.)*2.; float a=vn(q); vec3 g=vec3(vn(q+vec3(.35,0.,0.))-a,vn(q+vec3(0.,.35,0.))-a,vn(q+vec3(0.,0.,.35))-a); normal=normalize(normal-normalMatrix*g*.75*(1.-ink)); }`)
@@ -145,17 +146,22 @@ function clothMaterial(sleeve) {
 // Walk from p along d until the suit is touched, so badges sit exactly on the cloth
 function stick(p, d) { const q = [...p]; for (let i = 0; i < 60; i++) { const s = suitShape(...q); if (s < 0.001) break; q.forEach((_, k) => { q[k] += d[k] * s * 0.8; }); } const e = 0.02, f = suitShape;
   const n = new T.Vector3(f(q[0] + e, q[1], q[2]) - f(q[0] - e, q[1], q[2]), f(q[0], q[1] + e, q[2]) - f(q[0], q[1] - e, q[2]), f(q[0], q[1], q[2] + e) - f(q[0], q[1], q[2] - e)).normalize(); return { at: new T.Vector3(...q), n }; }
-// Original badge: a little ghost with corgi ears
-function patchGeo() {
-  const g = []; for (let i = 0; i <= 14; i++) { const a = Math.PI * i / 14; g.push([Math.cos(a) * 0.056, 0.012 + Math.sin(a) * 0.056]); } g.push([-0.056, -0.062], [-0.028, -0.044], [0, -0.062], [0.028, -0.044], [0.056, -0.062]);
-  const p = new Parts().add(G.cyl(0.125, 0.128, 0.018, 36), 0xe0202e, { rot: [Math.PI / 2, 0, 0], rough: 0.7 }).add(G.cyl(0.100, 0.100, 0.022, 32), 0x1b1f3a, { rot: [Math.PI / 2, 0, 0], rough: 0.7 }).add(G.extr('bdg', g, 0.012, 0.002), 0xfff4e2, { at: [0, -0.004, 0.011], rough: 0.7, glow: 0.12 });
-  [-1, 1].forEach(s => p.add(G.extr('bear', [[-0.022, 0], [0.022, 0], [0.004, 0.056]], 0.012, 0.002), 0xf39a3e, { at: [s * 0.034, 0.045, 0.011], rot: [0, 0, -s * 0.3], sc: [s, 1, 1].map(Math.abs), rough: 0.7 }).add(G.ball(8, 6), 0x15111f, { at: [s * 0.02, 0.012, 0.022], sc: [0.010, 0.014, 0.008] }));
-  return p.add(G.ball(8, 6), 0x15111f, { at: [0, -0.012, 0.022], sc: [0.010, 0.007, 0.008] }).build();
+// Badge from the owner's artwork: a white cat ghost behind a red no-entry ring
+function badgeMaterial() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), INK = '#1c1a22', RED = '#d3202b', dot = (a, b, r, k, sy = 1) => { x.beginPath(); x.ellipse(a, b, r, r * sy, 0, 0, 7); x.fillStyle = k; x.fill(); };
+  x.lineJoin = x.lineCap = 'round'; dot(128, 142, 108, INK); dot(128, 142, 103, RED); dot(128, 142, 74, '#cdb79c');
+  const cat = () => { x.beginPath(); x.moveTo(76, 108); x.lineTo(74, 30); x.quadraticCurveTo(92, 38, 104, 56); x.quadraticCurveTo(124, 50, 144, 56); x.quadraticCurveTo(156, 36, 176, 28); x.lineTo(174, 108); x.quadraticCurveTo(172, 128, 164, 136); x.quadraticCurveTo(190, 158, 184, 186); x.quadraticCurveTo(206, 184, 204, 160); x.quadraticCurveTo(202, 140, 216, 138); x.quadraticCurveTo(232, 140, 226, 168); x.quadraticCurveTo(220, 204, 186, 212); x.quadraticCurveTo(176, 224, 164, 212); x.quadraticCurveTo(150, 226, 136, 214); x.quadraticCurveTo(122, 226, 110, 212); x.quadraticCurveTo(94, 220, 88, 204); x.quadraticCurveTo(92, 168, 86, 158); x.quadraticCurveTo(62, 158, 60, 144); x.quadraticCurveTo(66, 134, 84, 136); x.quadraticCurveTo(76, 124, 76, 108); x.closePath(); };
+  cat(); x.lineWidth = 9; x.strokeStyle = INK; x.stroke(); x.fillStyle = '#fffdf8'; x.fill();
+  x.save(); x.beginPath(); x.arc(128, 142, 103, 0, 7); x.clip(); x.translate(128, 142); x.rotate(-0.72); x.fillStyle = INK; x.fillRect(-120, 4, 240, 38); x.fillStyle = RED; x.fillRect(-120, 8, 240, 30); x.restore();
+  dot(100, 92, 9, INK, 1.15); dot(150, 92, 9, INK, 1.15); dot(103, 88, 3, '#fff'); dot(153, 88, 3, '#fff'); dot(88, 110, 8, '#ffb3b0', 0.7); dot(162, 110, 8, '#ffb3b0', 0.7);
+  x.lineWidth = 4; x.strokeStyle = INK; x.beginPath(); x.arc(119, 105, 6, 0, Math.PI); x.moveTo(137, 105); x.arc(131, 105, 6, 0, Math.PI); x.moveTo(74, 98); x.lineTo(52, 92); x.moveTo(74, 108); x.lineTo(52, 110); x.moveTo(176, 98); x.lineTo(198, 92); x.moveTo(176, 108); x.lineTo(198, 110); x.stroke();
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; const m = new T.MeshStandardMaterial({ map: t, roughness: 0.7, alphaTest: 0.5 }); m.onBeforeCompile = patchBend; return m;
 }
+const buckleGeo = () => { const p = new Parts(), O = { metal: 0.8, rough: 0.3 }; [-1, 1].forEach(k => p.add(G.box(0.125, 0.02, 0.024, 0.006, 1), 0xb9bdc4, { at: [0, k * 0.038, 0], ...O }).add(G.box(0.02, 0.09, 0.024, 0.006, 1), 0xb9bdc4, { at: [k * 0.053, 0, 0], ...O })); return p.build(); };
 // Folded collar wings that hug the chest; the same outline is stitched in the cloth shader
-const WING = [[0.03, 1.02], [0.44, 1.02], [0.40, 0.76], [0.215, 0.565]];
-const wingDist = (x, y) => { let d = -9; WING.forEach(([ax, ay], i) => { const [bx, by] = WING[(i + 1) % 4], l = Math.hypot(bx - ax, by - ay); d = Math.max(d, ((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / -l); }); return d; };
-const collarGeo = () => sculpt((x, y, z) => { const a = Math.abs(suitShape(x, y, z) - 0.042) - 0.018, b = wingDist(Math.abs(x), y) + 0.012; return Math.max(Math.hypot(Math.max(a, 0), Math.max(b, 0)) - 0.014 + Math.min(Math.max(a, b), 0), 0.3 - z); }, [-0.52, 0.48, 0.28], [0.5, 1.1, 1.05], 0.022, (x, y, z, o) => { o[0] = o[1] = o[2] = 1; o[3] = 0; });
+const WING = [[0.33, 1.04], [0.56, 1.04], [0.48, 0.88], [0.30, 0.625], [0.02, 0.625]];
+const wingDist = (x, y) => { let d = -9; WING.forEach(([ax, ay], i) => { const [bx, by] = WING[(i + 1) % 5], l = Math.hypot(bx - ax, by - ay); d = Math.max(d, ((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / -l); }); return d; };
+const collarGeo = () => sculpt((x, y, z) => { const a = Math.abs(suitShape(x, y, z) - 0.042) - 0.018, b = wingDist(Math.abs(x), y) + 0.012; return Math.max(Math.hypot(Math.max(a, 0), Math.max(b, 0)) - 0.014 + Math.min(Math.max(a, b), 0), 0.3 - z); }, [-0.62, 0.54, 0.28], [0.62, 1.12, 1.05], 0.022, (x, y, z, o) => { o[0] = o[1] = o[2] = 1; o[3] = 0; });
 const star = (n, r1, r2) => Array.from({ length: n * 2 }, (_, i) => { const a = i / (n * 2) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? r2 : r1; return [Math.cos(a) * r, Math.sin(a) * r]; });
 
 function bandanaGeo(color, trim) {
@@ -177,6 +183,11 @@ const HATS = {
 };
 const BANDANAS = { classic: [0xf0303c, 0xfff2c4], cabbie: [0x20222b, 0xffc21f], party: [0x23c9ff, 0xffe14a], liberty: [0x2f6fe0, 0xffffff], slice: [0x2fa84f, 0xffffff], angel: [0xffffff, 0xffd257], king: [0x7a2ce0, 0xffd257] };
 
+// Hose with ridges, following a smooth curve
+function ribbed(pts, r) {
+  const cv = new T.CatmullRomCurve3(pts.map(v => new T.Vector3(...v))), n = Math.max(24, Math.round(cv.getLength() * 70)), g = new T.TubeGeometry(cv, n, r, 9), p = g.attributes.position, c = new T.Vector3(), v = new T.Vector3();
+  for (let i = 0; i <= n; i++) { cv.getPointAt(i / n, c); const k = i % 4 < 2 ? 1.12 : 0.86; for (let j = 0; j <= 9; j++) { const q = i * 10 + j; v.fromBufferAttribute(p, q).sub(c).multiplyScalar(k).add(c); p.setXYZ(q, v.x, v.y, v.z); } } g.computeVertexNormals(); return g;
+}
 export function buildCorgi() {
   const root = new T.Group(), body = new T.Group(); root.add(body);
   const fur = furMaterial(92), P = { root, body, legs: [] };
@@ -185,44 +196,48 @@ export function buildCorgi() {
   P.tail = new T.Group(); P.tail.position.set(0, 0.99, -0.72); P.tail.rotation.x = -0.12; P.tail.add(furMesh(tailGeo(), fur)); body.add(P.tail);
   const lf = legGeo(true), lb = legGeo(false);
   [[-0.21, 0.52, 0.42, 0, lf], [0.21, 0.52, 0.42, 0.5, lf], [-0.23, 0.5, -0.52, Math.PI, lb], [0.23, 0.5, -0.52, Math.PI + 0.5, lb]].forEach(([x, y, z, ph, g]) => { const l = new T.Group(); l.position.set(x, y, z); l.add(furMesh(g, fur)); l.userData.ph = ph; body.add(l); P.legs.push(l); });
-  const slv = sleeveGeo(), sm = clothMaterial(true); P.legs.forEach((l, i) => { const m = add(slv, sm, l); if (i > 1) { m.scale.set(1.12, 1.0, 1.12); m.position.y = -0.03; } });
-  const badge = patchGeo(), face3 = (m, h, out) => { m.position.copy(h.at).addScaledVector(h.n, out); m.lookAt(h.at.clone().addScaledVector(h.n, 2)); };
-  [-1, 1].forEach(s => face3(add(badge, TOY), stick([s * 0.9, 0.80, 0.42], [-s, 0, 0]), 0.004));
-  face3(add(new Parts().add(G.box(0.19, 0.085, 0.018, 0.010, 1), 0x14172a, { rough: 0.5 }).add(G.box(0.13, 0.018, 0.020, 0.004, 1), 0xf1e6cf, { at: [0, 0.006, 0.001] }).build(), TOY), stick([0.205, 0.485, 1.4], [0, 0, -1]), 0.004);
+  const slv = sleeveGeo(), sm = clothMaterial(true); P.legs.slice(0, 2).forEach(l => add(slv, sm, l));
+  const badge = new T.PlaneGeometry(0.33, 0.33), bm = badgeMaterial(), bk = buckleGeo(), face3 = (m, h, out) => { m.position.copy(h.at).addScaledVector(h.n, out); m.lookAt(h.at.clone().addScaledVector(h.n, 2)); };
+  [-1, 1].forEach(s => { face3(add(badge, bm), stick([s * 0.9, 0.665, 0.345], [-s, 0, 0]), 0.030); face3(add(bk, TOY), stick([s * 0.325, 0.60, 1.4], [0, 0, -1]), 0.006); face3(add(bk, TOY), stick([s * 0.9, 0.62, 0.118], [-s, 0, 0]), 0.006); });
+  add(new Parts().add(G.box(0.045, 0.05, 0.03, 0.01, 1), 0xc9ccd2, { metal: 0.85, rough: 0.25 }).add(G.box(0.035, 0.10, 0.018, 0.008, 1), 0xc9ccd2, { at: [0, -0.065, 0.006], metal: 0.85, rough: 0.25 }).build(), TOY).position.copy(stick([0, 0.60, 1.4], [0, 0, -1]).at);   // zip pull
   add(collarGeo(), clothMaterial('collar'));
   // Head
   const head = P.head = new T.Group(); head.position.set(0, 1.27, 0.66); head.scale.setScalar(1.08); body.add(head); head.add(furMesh(corgiHeadGeo(), fur));
-  P.ears = [-1, 1].map(s => { const e = new T.Group(); e.position.set(s * 0.30, 0.33, -0.04); e.rotation.set(-0.08, s * 0.25, -s * 0.24); e.scale.setScalar(1.12); e.add(furMesh(corgiEarGeo(), fur)); head.add(e); return e; });
+  P.ears = [-1, 1].map(s => { const e = new T.Group(); e.position.set(s * 0.325, 0.31, -0.04); e.rotation.set(-0.08, s * 0.25, -s * 0.36); e.scale.setScalar(1.12); e.add(furMesh(corgiEarGeo(), fur)); head.add(e); return e; });
   P.eyes = [-1, 1].map(s => { const e = new T.Group(); e.position.set(s * 0.215, 0.03, 0.375); e.rotation.y = s * 0.30;
     const p = new Parts().add(G.ball(24, 18), 0x120a08, { sc: [0.108, 0.122, 0.075], rough: 0.06 }).add(G.ball(16, 12), 0x5a2c12, { at: [0, -0.035, 0.018], sc: [0.078, 0.07, 0.062], rough: 0.1 })
       .add(G.ball(12, 10), 0xffffff, { at: [0.036, 0.046, 0.062], sc: [0.036, 0.04, 0.018], glow: 0.9 }).add(G.ball(10, 8), 0xffffff, { at: [-0.036, -0.04, 0.066], sc: 0.015, glow: 0.7 });
+    p.add(G.tor(0.10, 0.011, 1.0, 10, 6), 0x1c0e0a, { at: [s * 0.012, 0.018, 0.045], rot: [0, 0, s > 0 ? 0.15 : Math.PI - 1.15] }); [0.42].forEach(a => p.add(G.cap(0.008, 0.045), 0x1c0e0a, { at: [s * Math.cos(a) * 0.128, Math.sin(a) * 0.128 + 0.015, 0.045], rot: [0, 0, -s * (Math.PI / 2 - a)] }));
     e.add(new T.Mesh(p.build(), TOY)); head.add(e); return e; });
   P.happy = new T.Mesh(new Parts().add(G.tor(0.085, 0.02, Math.PI, 16, 8), 0x2a140c, { at: [-0.215, 0.0, 0.45], rot: [0, -0.3, 0] }).add(G.tor(0.085, 0.02, Math.PI, 16, 8), 0x2a140c, { at: [0.215, 0.0, 0.45], rot: [0, 0.3, 0] }).build(), TOY); P.happy.visible = false; head.add(P.happy);
   const face = new Parts().add(G.ball(20, 14), 0x140c0e, { at: [0, -0.085, 0.605], sc: [0.078, 0.056, 0.05], rough: 0.12 }).add(G.ball(8, 6), 0xffffff, { at: [0.02, -0.06, 0.648], sc: [0.018, 0.01, 0.008], glow: 0.5 });
   [-1, 1].forEach(s => face.add(G.tor(0.06, 0.012, Math.PI, 14, 6), 0x3a1a14, { at: [s * 0.058, -0.185, 0.602], rot: [0.2, 0, Math.PI] }));
-  face.add(G.ball(16, 12), 0x5c1220, { at: [0, -0.25, 0.545], sc: [0.07, 0.06, 0.05], rough: 0.4 });
+  face.add(G.ball(16, 12), 0x5c1220, { at: [0, -0.235, 0.552], sc: [0.075, 0.062, 0.05], rough: 0.4 });
   head.add(new T.Mesh(face.build(), TOY));
-  P.tongue = new T.Mesh(new Parts().add(G.ball(16, 12), 0xff6f8f, { at: [0, -0.05, 0.03], sc: [0.055, 0.085, 0.028], rough: 0.3 }).build(), TOY); P.tongue.position.set(0, -0.245, 0.56); P.tongue.rotation.x = 0.25; head.add(P.tongue);
+  P.tongue = new T.Mesh(new Parts().add(G.ball(16, 12), 0xff6f8f, { at: [0, -0.05, 0.03], sc: [0.050, 0.056, 0.026], rough: 0.3 }).build(), TOY); P.tongue.position.set(0, -0.245, 0.56); P.tongue.rotation.x = 0.25; head.add(P.tongue);
   // Proton pack: big, dark and glowing. The face with the spinning lights points back at the player.
-  const pk = new Parts(), ST = 0x39415c, DK = 0x1c2136, SV = 0xb9c3da, M7 = { metal: 0.75, rough: 0.32 }, M9 = { metal: 0.9, rough: 0.2 }, back = [-Math.PI / 2, 0, 0], O = (at, o = {}) => ({ at, ...o });
+  const pk = new Parts(), ST = 0x41444f, DK = 0x1a1b22, SV = 0xc3c8d2, M7 = { metal: 0.75, rough: 0.32 }, M9 = { metal: 0.9, rough: 0.2 }, back = [-Math.PI / 2, 0, 0], O = (at, o = {}) => ({ at, ...o });
   pk.add(G.box(0.86, 1.02, 0.16, 0.07, 3), DK, O([0, 0, 0.12], { rough: 0.55, metal: 0.4 })).add(G.box(0.78, 0.94, 0.26, 0.10, 4), ST, O([0, 0, -0.02], M7));
   pk.add(G.cyl(0.335, 0.365, 0.15, 36), DK, O([0, -0.20, -0.19], { rot: back, metal: 0.8, rough: 0.35 })).add(G.tor(0.335, 0.035, 6.2832, 36, 10), SV, O([0, -0.20, -0.265], M9)).add(G.cyl(0.10, 0.12, 0.10, 24), SV, O([0, -0.20, -0.28], { rot: back, ...M9 })).add(G.ball(12, 8), 0x5effdc, O([0, -0.20, -0.335], { sc: [0.055, 0.055, 0.03], glow: 3 }));
-  pk.add(G.box(0.70, 0.34, 0.16, 0.06, 3), 0x2b3350, O([0, 0.30, -0.15], M7));                                       // upper housing
+  pk.add(G.box(0.70, 0.34, 0.16, 0.06, 3), 0x30323b, O([0, 0.30, -0.15], M7));                                       // upper housing
   pk.add(G.box(0.36, 0.22, 0.05, 0.03), 0x0b0e1a, O([-0.14, 0.31, -0.225], { rough: 0.3 }));                         // meter window
   for (let i = 0; i < 4; i++) pk.add(G.extr('hz', [[-0.05, -0.04], [0.02, -0.04], [0.05, 0.04], [-0.02, 0.04]], 0.02, 0), i % 2 ? 0x15161f : 0xffc21f, O([-0.105 + i * 0.07, 0.505, -0.155], { sc: [1.15, 1, 1], glow: i % 2 ? 0 : 0.25 }));
-  pk.add(G.cyl(0.075, 0.075, 0.2, 18), SV, O([0.24, 0.42, -0.24], { rot: back, ...M9 })).add(G.tor(0.075, 0.018), 0xff4a2a, O([0.24, 0.42, -0.345], { glow: 2.2 })).add(G.cyl(0.055, 0.055, 0.15, 16), 0xff7a2f, O([0.24, 0.24, -0.25], { rot: back, rough: 0.3 }));
-  [-0.40, 0.40].forEach(x => pk.add(G.cap(0.075, 0.52), 0xff7a2f, O([x, -0.03, -0.05], { rough: 0.3 })).add(G.tor(0.08, 0.02), SV, O([x, 0.18, -0.05], { rot: [Math.PI / 2, 0, 0], ...M9 })).add(G.tor(0.08, 0.02), SV, O([x, -0.24, -0.05], { rot: [Math.PI / 2, 0, 0], ...M9 })));
-  pk.add(G.cyl(0.014, 0.014, 0.42, 6), SV, O([-0.33, 0.68, 0.05], M9)).add(G.ball(12, 8), 0xff3a4e, O([-0.33, 0.90, 0.05], { sc: 0.05, glow: 4 }));
+  pk.add(G.cyl(0.075, 0.075, 0.2, 18), SV, O([0.24, 0.42, -0.24], { rot: back, ...M9 })).add(G.tor(0.075, 0.018), 0xff4a2a, O([0.24, 0.42, -0.345], { glow: 2.2 }));
+  const gauge = (x, y, z, r, a) => pk.add(G.cyl(r, r, 0.11, 24), 0x5a5d68, O([x, y, z], { rot: back, ...M7 })).add(G.cyl(r * 0.82, r * 0.82, 0.02, 24), 0xf3efe2, O([x, y, z - 0.052], { rot: back, glow: 0.35 })).add(G.box(r * 0.12, r * 0.8, 0.01, 0.002, 1), 0xe0202e, O([x - Math.sin(a) * r * 0.25, y + Math.cos(a) * r * 0.25, z - 0.066], { rot: [0, 0, a], glow: 0.6 }));
+  gauge(0.24, 0.235, -0.23, 0.075, 0.7); gauge(-0.40, 0.33, -0.10, 0.095, -0.8);
+  [[0.40, 0.36, 0x35a8ff], [0.40, 0.28, 0x35a8ff], [0.40, 0.20, 0x39f08a]].forEach(([x, y, c]) => pk.add(G.box(0.06, 0.035, 0.03, 0.01, 1), c, O([x, y, -0.155], { glow: 3 })));
+  pk.add(ribbed([[-0.36, 0.44, -0.02], [-0.62, 0.42, -0.04], [-0.76, 0.08, -0.06], [-0.60, -0.26, -0.06], [-0.34, -0.34, -0.02]], 0.045), 0x24252d, { rough: 0.45, metal: 0.3 }).add(ribbed([[-0.30, -0.44, -0.05], [-0.52, -0.50, -0.06], [-0.50, -0.22, 0.02]], 0.034), 0xc22a30, { rough: 0.45 });
+  [-0.40, 0.40].forEach(x => pk.add(G.cap(0.075, 0.52), x > 0 ? 0xff7a2f : 0x4a4e5a, O([x, -0.03, -0.05], { rough: 0.3 })).add(G.tor(0.08, 0.02), SV, O([x, 0.18, -0.05], { rot: [Math.PI / 2, 0, 0], ...M9 })).add(G.tor(0.08, 0.02), SV, O([x, -0.24, -0.05], { rot: [Math.PI / 2, 0, 0], ...M9 })));
+  pk.add(G.cyl(0.010, 0.016, 0.62, 6), SV, O([-0.33, 0.78, 0.05], M9)).add(G.cyl(0.035, 0.045, 0.10, 12), DK, O([-0.33, 0.52, 0.05], M7)).add(G.ball(12, 8), 0xffffff, O([-0.33, 1.10, 0.05], { sc: 0.042, glow: 2 }));
   P.pack = new T.Group(); P.pack.position.set(0, 1.27, -0.17); P.pack.rotation.x = 0.62; body.add(P.pack); const pkm = new T.Mesh(pk.build(), TOY); pkm.castShadow = true; P.pack.add(pkm);
   const lamp = c => new T.MeshBasicMaterial({ color: c });
   P.cyc = [0, 1, 2, 3].map(i => { const m = new T.Mesh(G.ball(16, 10), lamp(0xff2a10)), a = i * Math.PI / 2 + Math.PI / 4; m.position.set(Math.cos(a) * 0.215, -0.20 + Math.sin(a) * 0.215, -0.275); m.scale.set(0.062, 0.062, 0.035); P.pack.add(m); return m; });
   P.cells = Array.from({ length: 8 }, (_, i) => { const m = new T.Mesh(G.box(0.03, 0.15, 0.02, 0.008, 1), lamp(0x1a3a4a)); m.position.set(0.005 - i * 0.041, 0.31, -0.255); P.pack.add(m); return m; });
   // Hose and the big blaster wand
-  const wand = new Parts(); wand.add(new T.TubeGeometry(new T.CatmullRomCurve3([[0.36, 1.02, -0.42], [0.72, 0.96, -0.40], [0.88, 0.94, -0.05], [0.80, 1.12, 0.16]].map(v => new T.Vector3(...v))), 20, 0.045, 10), 0x15182a, { rough: 0.5 });
+  const wand = new Parts(); wand.add(ribbed([[0.36, 1.02, -0.42], [0.72, 0.96, -0.40], [0.88, 0.94, -0.05], [0.80, 1.12, 0.16]], 0.05), 0x24252d, { rough: 0.45, metal: 0.3 });
   const wz = (geo, c, z, o = {}) => wand.add(geo, c, { at: [0.80, 1.16, z], rot: [Math.PI / 2, 0, 0], ...o });
-  wand.add(G.box(0.17, 0.19, 0.42, 0.05, 3), ST, { at: [0.80, 1.16, 0.30], ...M7 }).add(G.box(0.10, 0.06, 0.24, 0.02), 0xff7a2f, { at: [0.80, 1.275, 0.28], rough: 0.3 }).add(G.box(0.07, 0.17, 0.08, 0.02), DK, { at: [0.80, 1.03, 0.24] });
-  wz(G.cyl(0.055, 0.065, 0.5, 18), SV, 0.72, M9); [0.58, 0.70, 0.82].forEach(z => wz(G.cyl(0.085, 0.085, 0.045, 20), DK, z, M7)); wz(G.cyl(0.115, 0.075, 0.13, 20), 0xff7a2f, 0.99, { rough: 0.3 }); wand.add(G.tor(0.10, 0.026), 0x5effdc, { at: [0.80, 1.16, 1.06], glow: 4 }); wand.add(G.ball(12, 8), 0x5effdc, { at: [0.80, 1.31, 0.42], sc: 0.03, glow: 4 });
-  [-0.30, 0.30].forEach(x => wand.add(G.cap(0.045, 0.62), DK, { at: [x, 0.98, 0.18], rot: [0.95, 0, x > 0 ? 0.28 : -0.28], rough: 0.6 }));
+  wand.add(G.box(0.17, 0.19, 0.42, 0.05, 3), ST, { at: [0.80, 1.16, 0.30], ...M7 }).add(G.cyl(0.05, 0.05, 0.16, 16), DK, { at: [0.80, 1.29, 0.30], rot: [Math.PI / 2, 0, 0], ...M7 }).add(G.box(0.02, 0.07, 0.15, 0.006, 1), 0x39d8c8, { at: [0.888, 1.17, 0.32], glow: 1.4 }).add(G.box(0.02, 0.07, 0.15, 0.006, 1), 0x39d8c8, { at: [0.712, 1.17, 0.32], glow: 1.4 }).add(G.ball(10, 8), 0xff2f3c, { at: [0.80, 1.27, 0.46], sc: 0.03, glow: 2 }).add(G.box(0.07, 0.17, 0.08, 0.02), DK, { at: [0.80, 1.03, 0.24] });
+  wz(G.cyl(0.055, 0.065, 0.5, 18), SV, 0.72, M9); [0.58, 0.70, 0.82].forEach(z => wz(G.cyl(0.085, 0.085, 0.045, 20), DK, z, M7)); wz(G.cyl(0.115, 0.085, 0.13, 20), SV, 0.99, M9); wand.add(G.tor(0.10, 0.026), 0x5effdc, { at: [0.80, 1.16, 1.06], glow: 4 }); wand.add(G.ball(12, 8), 0x5effdc, { at: [0.80, 1.31, 0.42], sc: 0.03, glow: 4 });
   const wm = new T.Mesh(wand.build(), TOY); wm.castShadow = true; body.add(wm);
   P.muzzle = new T.Object3D(); P.muzzle.position.set(0.80, 1.16, 0.98); body.add(P.muzzle);
   P.power = 0; P.firing = false; const cOn = new T.Color(0x39d8ff).multiplyScalar(3), cFull = new T.Color(0x6bffb8).multiplyScalar(4), cOff = new T.Color(0x14303f), rOn = new T.Color(0xff3a14).multiplyScalar(5), rOff = new T.Color(0x5a0c06);
