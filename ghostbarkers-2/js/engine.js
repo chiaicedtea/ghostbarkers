@@ -98,9 +98,9 @@ export class Engine {
         if(aberr>.01){ float a=aberr*.03*(r+.05); c.r=texture2D(t,vUv-d*a*2.).r; c.b=texture2D(t,vUv+d*a*2.).b; }
         c+=texture2D(b,vUv).rgb*.17; c+=flash;
         c=aces(c*1.28); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,sat);
-        c=pow(max(c,0.),vec3(1./2.2)); c=mix(c,c*c*(3.-2.*c),.22);
-        c*=1.-smoothstep(.12,.62,r)*.42*vig; c*=1.-fade;
-        c+=(fract(sin(dot(gl_FragCoord.xy+time*60.,vec2(12.9898,78.233)))*43758.5453)-.5)*.018;
+        c=pow(max(c,0.),vec3(1./2.2)); c=mix(c,c*c*(3.-2.*c),.48); c*=mix(vec3(.90,1.,1.06),vec3(1.04,1.,.94),smoothstep(.1,.7,l));
+        c*=1.-smoothstep(.12,.62,r)*.62*vig; c*=1.-fade;
+        c+=(fract(sin(dot(gl_FragCoord.xy+time*60.,vec2(12.9898,78.233)))*43758.5453)-.5)*.036;
         gl_FragColor=vec4(c,1.); }`,
       { t: { value: null }, b: { value: null }, aberr: { value: 0 }, speed: { value: 0 }, vig: { value: 1 }, sat: { value: 1 }, time: { value: 0 }, fade: { value: 0 }, flash: { value: this.fx.flash } });
     this.frames = 0; this.acc = 0;
