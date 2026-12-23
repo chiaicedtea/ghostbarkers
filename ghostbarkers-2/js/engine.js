@@ -65,7 +65,7 @@ export class Engine {
     this.maxDpr = Math.min(window.devicePixelRatio || 1, coarse ? 2 : 1.75);
     this.dpr = this.maxDpr;
     this.noMirror = [];  // objects hidden in the reflection
-    this.onTier = () => {}; this.onMirror = () => {};
+    this.onTier = () => {};
     const ho = { type: T.HalfFloatType, depthBuffer: false };
     this.mirror = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
     U.uMirror.value = this.mirror.texture;
@@ -148,7 +148,7 @@ export class Engine {
     if (this.tier > 0 || !this.mirrorCleared) {
       const hid = this.noMirror.filter(o => o.visible); hid.forEach(o => o.visible = false);
       s.scale.y = -1; r.setRenderTarget(this.mirror); r.setClearColor(U.uFogColor.value, 1); r.clear();
-      if (this.tier > 0) { this.onMirror(true); r.render(s, this.camera); this.onMirror(false); }
+      if (this.tier > 0) { r.render(s, this.camera); }
       s.scale.y = 1; hid.forEach(o => o.visible = true); s.updateMatrixWorld(true);
       this.mirrorCleared = this.tier === 0;
     }

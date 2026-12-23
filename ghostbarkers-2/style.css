@@ -109,3 +109,6 @@ dl{display:flex;margin:10px 0}dl div{flex:1}dt{font-size:16px;opacity:.7}dd{font
 @media(min-aspect-ratio:1/1){#banner{top:15%}}
 body.boss #banner{top:12%;font-size:clamp(52px,min(15vw,10vh),104px)}
 @media(prefers-reduced-motion:reduce){.menu .big,#zoom.full{animation:none}}
+/* Short phones: a smaller menu so the dog's face is never covered */
+@media(max-aspect-ratio:1/1) and (max-height:720px){#menu h1{font-size:min(15vw,11vh);margin-top:0}#menu .dogs{width:min(58vw,240px);margin-bottom:10px}.dogname{margin-bottom:4px;font-size:21px}#menu .big{padding:7px 30px 9px}#menu .row{margin-top:9px}#menu .by{margin-top:8px}}
+@media(max-aspect-ratio:1/1) and (max-height:600px){#menu .chips{display:none}}

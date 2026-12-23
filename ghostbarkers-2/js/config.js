@@ -48,7 +48,7 @@ export const ZOOM_PER_CLOSE = 6;
 
 // Playable dogs, all free from the start. Pictures are in img/<id>.jpg
 export const DOGS = [
-  { id: 'corgi',    name: 'Ghostbarker', voice: 1 },
+  { id: 'corgi',    name: 'Corgi',       voice: 1 },
   { id: 'pom',      name: 'Pom Pom',     voice: 1.35 },
   { id: 'frenchie', name: 'Frenchie',    voice: 0.78 },
   { id: 'dachs',    name: 'Doxie',       voice: 0.92 },

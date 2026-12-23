@@ -1,4 +1,4 @@
-// Ghostbarker, the ghosts, Meowmallow, treats and street obstacles.
+// The dogs, the ghosts, Meowmallow, treats and street obstacles.
 import * as T from '../vendor/three.min.js';
 import { U, BEND_GLSL, patchBend } from './engine.js';
 import { sdf as S, sculpt, smooth, rgb, mixc, Parts, G } from './mesher.js';
@@ -27,71 +27,72 @@ export function toyMaterial(opts = {}, range = null) {
 export const TOY = toyMaterial();
 export const TOY_NOFOG = toyMaterial({ fog: false });
 
-const furUniforms = { uShells: { value: 14 }, uWind: { value: new T.Vector3() } };
-export function furMaterial(density = 92) {
-  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, envMapIntensity: 0.9 }); m.alphaToCoverage = true;
-  m.onBeforeCompile = sh => {
-    patchBend(sh); sh.uniforms.uShells = furUniforms.uShells; sh.uniforms.uWind = furUniforms.uWind;
-    sh.vertexShader = 'attribute float aEx; uniform float uShells; uniform vec3 uWind; varying float vS; varying vec3 vO,vT; varying float vL;\n' + sh.vertexShader
-      .replace('#include <begin_vertex>', `vS=float(gl_InstanceID)/uShells; vO=position; vL=aEx;
-        vec3 comb=vec3(0.,-.55,-.95)+uWind; comb-=normal*dot(comb,normal); vT=normalize(normalMatrix*(normal*.7+comb*(.4+vS)));
-        vec3 transformed=position+(normal*(vS-.18*vS*vS)+comb*vS*vS*.85)*aEx;`);
-    sh.fragmentShader = 'varying float vS; varying vec3 vO,vT; varying float vL;\n' + NOISE + sh.fragmentShader
+// ---------- Illustrated look ----------
+// The dogs are drawn like the owner's artwork: flat painted colour, one soft-edged shadow, dark ink outline.
+const TOON = fur => `{ vec3 Nn=normalize(normal), Vn=normalize(vViewPosition); float nl=dot(Nn,normalize(vec3(-.40,.72,.58)))${fur ? '+(vn(vO*vec3(24.,9.,24.))-.5)*.20+(vn(vO*vec3(60.,22.,60.))-.5)*.08' : ''};
+  vec3 dk=diffuseColor.rgb*vec3(.60,.50,.55), tn=mix(dk,diffuseColor.rgb,smoothstep(-.06,.05,nl+.10)); tn*=1.+.16*smoothstep(.70,.80,nl);
+  outgoingLight=mix(outgoingLight,tn*.96,${fur ? '.86' : '.68'})+diffuseColor.rgb*pow(1.-saturate(dot(Nn,Vn)),3.)*vec3(.35,.5,.75)*.5; }
+  #include <opaque_fragment>`;
+// Marking edges break up into little pointed locks instead of a straight line
+const LOCKS = `float locks(vec2 q,float n){ float a=atan(q.x,-q.y)*n+vn(vec3(q*7.,1.))*1.4, f=fract(a); return (f<.72?f/.72:(1.-f)/.28)-.5; }
+`;
+// aEx: above 0 is painted in the light colour. The head draws its markings per pixel so they stay crisp up close.
+function coatMaterial(kind) {
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.6 }), u = m.userData.u = { uLight: { value: new T.Color() }, uDog: { value: 0 }, uEye: { value: new T.Vector3() } };
+  m.onBeforeCompile = sh => { patchBend(sh); Object.assign(sh.uniforms, u);
+    sh.vertexShader = 'attribute float aEx; varying float vF; varying vec3 vO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vF=aEx; vO=position;');
+    sh.fragmentShader = 'uniform vec3 uLight,uEye; uniform float uDog; varying float vF; varying vec3 vO;\n' + NOISE + LOCKS + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float hs=0.; { vec3 wob=vec3(vn(vO*11.),vn(vO*11.+7.),vn(vO*11.+19.))-.5;   // strands lean together into soft tufts
-          vec3 q=(vO+wob*vS*.055)*${density.toFixed(1)}; vec3 c=floor(q); vec3 j=h33(c)*.4+.3; hs=h31(c+7.3);
-          float r=length(q-c-j), tuft=vn(vO*7.5+3.), a=1.;
-          if(vS>0.001){ if(vL<.006) discard; float t=(.55+.45*hs)*(.72+.5*tuft); float w=.60*(1.-pow(vS/t,1.4)*.85); a=vS>t?0.:smoothstep(w,w-.20,r); if(a<.22) discard; }
-          float k=vL<.006?1.:mix(mix(.50,.74,smoothstep(.45,.85,diffuseColor.g)),1.13,pow(vS,.62)); diffuseColor.rgb*=k*(.86+.28*hs)*(.90+.20*tuft); diffuseColor.a=a; }`)
-      .replace('#include <opaque_fragment>', `{ vec3 V=normalize(vViewPosition), H=normalize(V+normalize((viewMatrix*vec4(-.35,.8,.45,0.)).xyz)); float th=dot(normalize(vT),H); float sheen=pow(sqrt(max(1.-th*th,0.)),26.)*smoothstep(.1,.7,vS)*step(.006,vL);
-          float rim=pow(1.-saturate(dot(normal,V)),3.); outgoingLight+=diffuseColor.rgb*(rim*vec3(.55,.75,1.1)*.8*(.4+vS)+sheen*vec3(1.,.95,.85)*(.35+.5*hs)); }
-        #include <opaque_fragment>`);
-  };
-  m.customProgramCacheKey = () => 'fur' + density;
-  return m;
+        { vec3 p=vO; float ax=abs(p.x), f=vF, e=.006, n=(vn(p*11.)-.5)*.02;` + (kind === 'head' ? `
+          float k=locks(p.xy,7.5), side=smoothstep(.30,.46,ax), front=p.z+.10+k*.05; f=-1.;
+          if(uDog<.5){ float b=.036+.16*pow(smoothstep(.20,-.15,p.y),1.7); f=max(b-ax+n*.4,(-.120+.075*smoothstep(.36,.60,ax)-.05*smoothstep(.30,.12,ax))-p.y+n*.5+k*.055*side); }
+          else if(uDog<1.5){ f=.375-length(vec2(ax*.86,(p.y+.38)*1.05))+k*.03+n; e=.022; f=max(f,.17-length(vec2(ax,(p.y+.15)*1.1))+n); }
+          else if(uDog<2.5){ float b=.070+.10*pow(smoothstep(.10,-.12,p.y),1.6); f=max(b-ax+n*.4,(-.30+.225*smoothstep(.44,.10,ax))-p.y+n*.4); front=p.z+.02; }
+          else { f=max((-.085-.10*smoothstep(.30,.50,ax))-p.y+n+k*.03*side,.155-length(vec2(ax,(p.y+.14)*1.0))+n); f=min(f,.50-ax); e=.022; }
+          f=min(f,front);
+          if(uDog<1.5||uDog>2.5){ vec2 bc=uDog<.5?vec2(.190,.205):uDog<1.5?vec2(.165,.180):vec2(.170,.195); if(p.z>0.) f=max(f,.046-length((vec2(ax,p.y)-bc)*vec2(.92,1.15))+n*.2); }` : kind === 'ear' ? `
+          f+=n*.5;` : `
+          f+=n+locks(p.xz,9.)*.03;`) + `
+          diffuseColor.rgb=mix(diffuseColor.rgb,uLight${kind === 'ear' ? '*mix(uDog>1.5?vec3(.74,.70,.70):vec3(.84,.66,.56),vec3(1.),smoothstep(-.02,.02,p.y-.10+locks(vec2(p.x,p.y+.5),16.)*.12))' : ''},smoothstep(-e,e,f));` + (kind === 'head' ? ` { float r=length((vec2(ax,p.y)-uEye.xy)*vec2(1.,.94))/uEye.z; diffuseColor.rgb=mix(diffuseColor.rgb,uDog>1.5&&uDog<2.5?vec3(.42,.37,.36):uLight,smoothstep(1.20,1.12,r)*step(0.,p.z)*smoothstep(uEye.y+.05,uEye.y-.03,p.y)*.8); }` : '') + ` diffuseColor.rgb*=.965+.07*vn(p*vec3(34.,13.,34.));` + (kind === 'leg' ? `
+          if(p.z>.12&&p.y<-.36){ float t=smoothstep(.010,.004,abs(ax-.040-(p.y+.45)*.10)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.024,.018),t*smoothstep(-.35,-.38,p.y)); }` : '') + ` }`)
+      .replace('#include <opaque_fragment>', TOON(true)); };
+  m.customProgramCacheKey = () => 'coat' + kind; return m;
 }
-const furs = [];
-export function furForMirror(on) { furs.forEach(f => { f.count = on ? 2 : furUniforms.uShells.value; }); }
-export function setShells(n) { furUniforms.uShells.value = n; furs.forEach(f => { f.count = n; }); }
-function furMesh(geo, mat, max = 22) {
-  const m = new T.InstancedMesh(geo, mat, max), I = new T.Matrix4(); for (let i = 0; i < max; i++) m.setMatrixAt(i, I);
-  m.count = furUniforms.uShells.value; m.frustumCulled = false; m.castShadow = true; furs.push(m);
-  let keep = 0; m.onBeforeShadow = () => { keep = m.count; m.count = 1; }; m.onAfterShadow = () => { m.count = keep; }; return m;
+// Ink outline: the same shape, a touch bigger, seen from the inside
+const inkMats = {};
+function inkMaterial(w) {
+  if (inkMats[w]) return inkMats[w]; const m = inkMats[w] = new T.MeshBasicMaterial({ color: 0x1c100d, side: T.BackSide });
+  m.onBeforeCompile = sh => { patchBend(sh); sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed=position+normalize(normal)*${w.toFixed(4)};` ); };
+  m.customProgramCacheKey = () => 'ink' + w; return m;
 }
 
 // ---------- The dogs ----------
 // Four friends share one skeleton, one uniform and one set of moves. Only looks differ, so scores stay fair.
-const PINK = rgb(0xffd0b2);
+// eye: [x, y, size], nose / mouth: height on the face
 const DOGS = {
-  corgi: { coat: rgb(0xe59043), deep: rgb(0xd0722d), light: rgb(0xfff4e2), brow: rgb(0xfff4e2), inner: PINK, paw: rgb(0xfff4e2), blaze: 0.05, line: 0, fur: 1, nose: [0, 0, 0], ear: 'up', earAt: [0.325, 0.31, -0.04], earZ: 0.30, earSc: 1.12, bare: true, hose: 0x24252d, tank: 0xff7a2f, led: 0x35a8ff, brush: 0.10 },
-  pom: { coat: rgb(0xc98349), deep: rgb(0xa9602c), light: rgb(0xffe6c2), brow: rgb(0xffeccf), inner: rgb(0xffe2c4), paw: rgb(0xffdfb4), blaze: 0, line: -0.03, fur: 1.75, nose: [0, 0.012, -0.025], ear: 'small', earAt: [0.33, 0.36, -0.02], earZ: 0.42, earSc: 1.0, hose: 0x24252d, tank: 0xe8b23a, led: 0xffb03a, brush: 0.17 },
-  frenchie: { coat: rgb(0x34333b), deep: rgb(0x232229), light: rgb(0xfff8ee), brow: null, inner: rgb(0x6d6470), paw: rgb(0xfff8ee), blaze: 0.085, line: -0.05, fur: 0.34, nose: [0, 0.012, -0.070], ear: 'bat', earAt: [0.36, 0.31, -0.04], earZ: 0.36, earSc: 1.12, hose: 0x2f9a4f, tank: 0x6b7180, led: 0x39f08a, brush: 0.03 },
-  dachs: { coat: rgb(0x6b4531), deep: rgb(0x3d2920), light: rgb(0xe6a262), brow: rgb(0xe6a868), inner: rgb(0x5a3a2a), paw: rgb(0xc9803f), blaze: 0, line: -0.02, fur: 0.36, nose: [0, 0.018, 0.085], ear: 'flop', earAt: [0.455, 0.25, 0.04], earZ: 0.20, earSc: 1.32, goggles: true, hose: 0x3b2a22, tank: 0xc08a3a, led: 0x39f08a, brush: 0.03 },
+  corgi: { n: 0, coat: rgb(0xeba878), deep: rgb(0xdb8f5c), light: rgb(0xfff1e4), inner: rgb(0xfde2cf), iris: ['#2a0f0a', '#7d4433'], eye: [0.262, 0.016, 0.114], nose: -0.086, mouth: -0.176, wide: 0.135, ear: 'up', earAt: [0.375, 0.33, -0.06], earZ: 0.44, earSc: 1.10, bare: true, hose: 0x24252d, tank: 0xff7a2f, led: 0x35a8ff },
+  pom: { n: 1, coat: rgb(0xdb9364), deep: rgb(0xc67a4a), light: rgb(0xfad6b2), inner: rgb(0xfbdcc0), iris: ['#1a1009', '#6b4a24'], eye: [0.228, 0.010, 0.107], nose: -0.072, mouth: -0.150, wide: 0.105, ear: 'small', earAt: [0.36, 0.37, -0.05], earZ: 0.42, earSc: 1.12, hose: 0x24252d, tank: 0xe8b23a, led: 0xffb03a },
+  frenchie: { n: 2, coat: rgb(0x5a5250), deep: rgb(0x47403f), light: rgb(0xfaf4e9), inner: rgb(0x85756f), iris: ['#120b0c', '#6a5054'], eye: [0.300, 0.000, 0.120], nose: -0.080, mouth: -0.180, wide: 0.130, ear: 'bat', earAt: [0.385, 0.32, -0.05], earZ: 0.34, earSc: 1.18, hose: 0x2f9a4f, tank: 0x6b7180, led: 0x39f08a },
+  dachs: { n: 3, coat: rgb(0x6a4b3f), deep: rgb(0x544039), light: rgb(0xd8945f), inner: rgb(0x382b29), iris: ['#1d0d08', '#80492a'], eye: [0.242, 0.010, 0.111], nose: -0.092, mouth: -0.190, wide: 0.125, ear: 'flop', earAt: [0.475, 0.24, 0.0], earZ: 0.20, earSc: 1.45, goggles: true, hose: 0x3b2a22, tank: 0xc08a3a, led: 0x39f08a },
 };
+// A ring of pointed locks around the head. at: how far forward the ring sits, from / to: angle measured from the chin
+const ring = (x, y, z, at, n, amp, from, to, off = 0) => { const a = Math.atan2(Math.abs(x), -y), q = a * n + off + 0.22 * Math.sin(a * 9 + off * 5), i = Math.floor(q), f = q - i, t = f < 0.74 ? f / 0.74 : (1 - f) / 0.26, v = 0.45 + 0.55 * Math.abs(Math.sin(i * 2.4 + 1 + off * 7)); return amp * v * t * smooth(from - 0.12, from + 0.12, a) * smooth(to + 0.2, to - 0.2, a) * smooth(0.17, 0.02, Math.abs(z - at)); };
 const HEADS = {
-  corgi: (x, y, z, ax) => { let d = S.ell(x, y, z, 0.53, 0.45, 0.45); d = S.un(d, S.sph(ax - 0.27, y + 0.15, z - 0.12, 0.27), 0.14); d = S.un(d, S.ell(x, y + 0.16, z - 0.40, 0.19, 0.135, 0.2), 0.10); return S.un(d, S.sph(ax - 0.075, y + 0.17, z - 0.52, 0.085), 0.05); },
-  pom: (x, y, z, ax) => { let d = S.ell(x, y, z, 0.50, 0.44, 0.44); d = S.un(d, S.sph(ax - 0.27, y + 0.17, z - 0.06, 0.29), 0.14); d = S.un(d, S.ell(x, y + 0.15, z - 0.40, 0.15, 0.115, 0.17), 0.09); return S.un(d, S.sph(ax - 0.06, y + 0.16, z - 0.50, 0.075), 0.05); },
-  frenchie: (x, y, z, ax) => { let d = S.ell(x, y, z, 0.55, 0.44, 0.43); d = S.un(d, S.sph(ax - 0.29, y + 0.17, z - 0.12, 0.26), 0.12); d = S.un(d, S.ell(x, y + 0.16, z - 0.34, 0.27, 0.155, 0.17), 0.08); return S.un(d, S.sph(ax - 0.11, y + 0.19, z - 0.42, 0.105), 0.05); },
-  dachs: (x, y, z, ax) => { let d = S.ell(x, y, z, 0.48, 0.45, 0.44); d = S.un(d, S.sph(ax - 0.24, y + 0.15, z - 0.12, 0.23), 0.14); d = S.un(d, S.ell(x, y + 0.145, z - 0.46, 0.165, 0.125, 0.24), 0.11); return S.un(d, S.sph(ax - 0.065, y + 0.155, z - 0.60, 0.082), 0.05); },
+  corgi: (x, y, z, ax) => { let d = S.ell(x, y - 0.02, z, 0.585, 0.50, 0.46); d = S.un(d, S.ell(ax - 0.34, y + 0.16, z - 0.03, 0.30, 0.27, 0.32), 0.16); d = S.un(d, S.ell(x, y + 0.16, z - 0.42, 0.185, 0.115, 0.12), 0.10); return d - Math.max(ring(x, y, z, 0.04, 5.6, 0.062, 0.75, 1.75), ring(x, y, z, -0.16, 5.2, 0.055, 0.5, 1.9, 0.45)); },
+  pom: (x, y, z, ax) => { let d = S.ell(x, y, z, 0.57, 0.52, 0.47); d = S.un(d, S.ell(ax - 0.33, y + 0.18, z + 0.02, 0.33, 0.30, 0.34), 0.16); d = S.un(d, S.ell(x, y + 0.13, z - 0.42, 0.14, 0.095, 0.12), 0.08); return d - Math.max(ring(x, y, z, 0.02, 5.4, 0.088, 0.35, 2.5), ring(x, y, z, -0.18, 5.0, 0.080, 0.0, 2.9, 0.45), ring(x, y, z, -0.36, 5.0, 0.055, 0.0, 3.1, 0.2)); },
+  frenchie: (x, y, z, ax) => { let d = S.ell(x, y - 0.02, z, 0.59, 0.45, 0.44); d = S.un(d, S.ell(ax - 0.33, y + 0.17, z - 0.06, 0.29, 0.25, 0.32), 0.14); d = S.un(d, S.ell(ax - 0.10, y + 0.185, z - 0.40, 0.17, 0.12, 0.11), 0.07); return d; },
+  dachs: (x, y, z, ax) => { let d = S.ell(x, y - 0.03, z, 0.53, 0.46, 0.44); d = S.un(d, S.ell(ax - 0.25, y + 0.17, z - 0.06, 0.27, 0.24, 0.30), 0.16); d = S.un(d, S.ell(x, y + 0.165, z - 0.45, 0.17, 0.12, 0.17), 0.11); return d - ring(x, y, z, 0.02, 4.4, 0.030, 0.2, 1.2); },
 };
-function headGeo(id) {
-  const D = DOGS[id], nz = 0.58 + D.nose[2];
-  return sculpt((x, y, z) => HEADS[id](x, y, z, Math.abs(x)), [-0.72, -0.66, -0.6], [0.72, 0.6, 0.88], 0.046, (x, y, z, o) => { const ax = Math.abs(x);
-    mixc(o, D.coat, 1); mixc(o, D.deep, smooth(0.1, 0.5, y) * 0.45);
-    const blaze = D.blaze ? smooth(0.03, -0.03, ax - (D.blaze + 0.09 * smooth(0.42, -0.05, y))) * smooth(-0.05, 0.12, z) : 0;
-    const muz = smooth(0.05, -0.04, Math.hypot(x * 0.85, y + 0.2, z - 0.42) - (id === 'frenchie' ? 0.29 : 0.27));
-    const chk = smooth(-0.05, -0.15, y - D.line - 0.10 * smooth(0.2, 0.42, ax)) * smooth(-0.3, 0.05, z), brow = D.brow ? smooth(0.012, -0.012, Math.hypot(ax - 0.165, (y - 0.225) * 1.25) - 0.052) * smooth(0, 0.1, z) : 0;
-    mixc(o, D.light, Math.max(blaze, muz, chk)); if (brow) mixc(o, D.brow, brow);
-    const eye = smooth(0.10, 0.19, Math.hypot(ax - 0.215, y - 0.03, z - 0.40)), nose = smooth(0.06, 0.22, Math.hypot(x, y + 0.13, z - nz)), side = id === 'pom' ? smooth(0.42, 0.1, z) : 0.6 + 0.4 * smooth(0.45, 0.1, z);
-    o[3] = D.fur * (0.066 * eye * nose * (muz > 0.5 ? 0.45 : 1) * (id === 'pom' ? 0.45 + 0.65 * side : side) + (chk > 0.3 ? 0.035 * eye * nose : 0)); if (eye * nose > 0.05) o[3] = Math.max(o[3], 0.012); });
-}
-const EARTIP = rgb(0x2b2329);
+const headAt = (id, x, y) => { let z = 0.9; for (let i = 0; i < 60; i++) { const d = HEADS[id](x, y, z, Math.abs(x)); if (d < 0.001) break; z -= d * 0.8; } return z; };   // where the face is at x, y
+function headGeo(id) { const D = DOGS[id];
+  return sculpt((x, y, z) => HEADS[id](x, y, z, Math.abs(x)), [-0.80, -0.68, -0.62], [0.80, 0.66, 0.76], 0.029, (x, y, z, o) => { mixc(o, D.coat, 1); mixc(o, D.deep, smooth(-0.02, -0.35, z) * 0.6); if (id === 'dachs') mixc(o, D.deep, 0.6 * smooth(0.05, 0.35, y)); o[3] = -1; }); }
 function earGeo(id) {
   const D = DOGS[id], k = D.ear;
-  if (k === 'flop') return sculpt((x, y, z) => S.un(S.cap(x * 1.9, y, z, 0, 0, 0, 0.03, -0.34, 0.03, 0.10, 0.175), S.ell(x * 1.5, y + 0.42, z - 0.03, 0.12, 0.15, 0.16), 0.06) * 0.6, [-0.24, -0.68, -0.26], [0.24, 0.2, 0.3], 0.036, (x, y, z, o) => { mixc(o, D.deep, 1); mixc(o, EARTIP, 0.7 * smooth(0.05, -0.5, y)); o[3] = 0.028; });
-  const [len, r1, r2] = { up: [0.40, 0.225, 0.115], small: [0.20, 0.19, 0.095], bat: [0.25, 0.215, 0.150] }[k];
-  return sculpt((x, y, z) => S.cap(x, y, z * 1.75, 0, 0, 0, 0, len, 0, r1, r2) * 0.6, [-0.28, -0.24, -0.18], [0.28, 0.66, 0.18], 0.036, (x, y, z, o) => { mixc(o, D.coat, 1); mixc(o, D.deep, smooth(0.25, 0.5, y) * 0.8);
-    const inner = smooth(0.02, -0.02, Math.abs(x) - (0.145 - y * (k === 'bat' ? 0.06 : 0.16))) * smooth(0.02, 0.05, z) * smooth(-0.1, 0, y) * smooth(len + r2 - 0.03, len + r2 - 0.09, y); mixc(o, D.inner, inner); o[3] = 0.045 * Math.min(1.5, D.fur) * (1 - inner * 0.7); });
+  if (k === 'flop') return sculpt((x, y, z) => S.un(S.cap(x * 1.75, y, z, 0, 0, 0, 0.03, -0.34, 0.03, 0.120, 0.215), S.ell(x * 1.4, y + 0.40, z - 0.03, 0.14, 0.19, 0.22), 0.06) * 0.6, [-0.26, -0.72, -0.28], [0.26, 0.2, 0.32], 0.030, (x, y, z, o) => { mixc(o, D.deep, 1); o[3] = -1; });
+  const [len, r1, r2, th] = { up: [0.34, 0.275, 0.105, 0.44], small: [0.16, 0.215, 0.105, 0.5], bat: [0.23, 0.225, 0.155, 0.44] }[k];
+  const flat = (x, y) => { const h = Math.max(0, Math.min(1, y / len)); return Math.hypot(x, y - len * h) - (r1 + (r2 - r1) * h); };
+  return sculpt((x, y, z) => { const d = flat(x, y), cup = z > 0 ? 0.045 * smooth(-0.03, -0.12, d) : 0, t = Math.abs(z + 0.02) - 0.052 + cup, q = d + 0.045; let e = Math.hypot(Math.max(q, 0), Math.max(t, 0)) + Math.min(Math.max(q, t), 0) - 0.045; if (k === 'small') e -= 0.03 * smooth(0.6, 0.2, Math.abs(z) / 0.1) * Math.abs(((y * 9 + 10) % 1) - 0.5); return e; }, [-0.32, -0.28, -0.16], [0.32, 0.68, 0.14], 0.028,
+    (x, y, z, o) => { mixc(o, D.coat, 1); o[3] = z > -0.01 ? -(flat(x, y) + (k === 'bat' ? 0.075 : 0.062)) : -1; });
 }
 const bodyShape = (x, y, z) => { const ax = Math.abs(x);
     let d = S.cap(x, y, z, 0, 0.68, -0.36, 0, 0.70, 0.34, 0.355, 0.36);
@@ -102,27 +103,24 @@ const bodyShape = (x, y, z) => { const ax = Math.abs(x);
     return d; };
 const ruffAt = (x, y, z) => (z > 0.3 ? Math.abs(x) - 0.85 * (y - 0.655) : 9);   // open V at the chest where the fluff shows
 const hemAt = (y, z) => z + 0.36 + (y - 0.35) * 0.44;   // the jumpsuit covers everything in front of this slanted line
-function bodyGeo(id) { const D = DOGS[id];
-  return sculpt(bodyShape, [-0.7, 0.1, -1.1], [0.7, 1.35, 1.05], 0.055, (x, y, z, o) => { const ax = Math.abs(x);
-    mixc(o, D.coat, 1); mixc(o, D.deep, smooth(0.85, 1.05, y) * 0.5);
-    mixc(o, D.light, smooth(0.48, 0.38, y) * smooth(0.36, 0.28, ax));
-    mixc(o, D.light, smooth(0.45, 0.6, z + (0.9 - y) * 0.15) * smooth(1.02, 0.9, y));
-    const X = ax / 0.335, Y = (y - 0.60) / 0.33, q = X * X + Y * Y - 1, heart = q * q * q - X * X * Y * Y * Y;   // heart curve
-    const back = smooth(-0.44, -0.56, z); mixc(o, D.deep, back * 0.35 * smooth(0.5, 0.0, heart)); mixc(o, D.light, smooth(0.03, -0.03, heart) * back);
-    o[3] = 0.080 + 0.018 * back + 0.03 * smooth(0.45, 0.7, z) - 0.03 * smooth(0.05, 0, ax) * back; const ruff = smooth(0.02, -0.02, ruffAt(x, y, z)); mixc(o, D.light, ruff); o[3] = o[3] * smooth(0.03, -0.03, hemAt(y, z)) + 0.13 * ruff; if (!D.bare) o[3] = Math.max(0.03, 0.12 * Math.min(1.2, D.fur)) * ruff; });
+function bodyGeo(id) { const D = DOGS[id], puff = D.n === 1 ? 0.075 : D.n === 0 ? 0.065 : 0.045;
+  return sculpt((x, y, z) => { const r = ruffAt(x, y, z), back = smooth(0.02, -0.06, hemAt(y, z)); let g = 0; if (D.bare && back > 0) { const f = (((Math.atan2(Math.abs(x), y - 0.55) * 4.4 + 0.3) % 1) + 1) % 1; g = 0.040 * (f < 0.7 ? f / 0.7 : (1 - f) / 0.3) * smooth(0.22, 0.05, Math.abs(z + 0.66)) * smooth(0.10, 0.25, Math.abs(x)); } return bodyShape(x, y, z) - puff * smooth(0.03, -0.05, r) - (D.bare ? (0.035 + g) * back : 0); }, [-0.8, 0.0, -1.2], [0.8, 1.35, 1.15], 0.045, (x, y, z, o) => { const ax = Math.abs(x);
+    mixc(o, D.coat, 1); mixc(o, D.deep, smooth(0.75, 1.05, y) * 0.5);
+    const X = ax / 0.33, Y = (y - 0.58) / 0.33, q = X * X + Y * Y - 1, heart = q * q * q - X * X * Y * Y * Y;   // pale heart on the back of the breeches
+    const v = z < -0.4 ? -heart * 0.12 : -1, ruff = -ruffAt(x, y, z) + 0.05, under = 0.42 - y; o[3] = Math.max(-1, Math.min(1, Math.max(v, z > 0.3 ? ruff : -1, D.bare && ax < 0.34 ? under : -1))); });
 }
 // Tail shape and where it sits
+const tuft = (x, y, z, n, amp) => { const a = Math.atan2(x, y), f = (((a * n) % 1) + 1) % 1; return amp * (f < 0.7 ? f / 0.7 : (1 - f) / 0.3); };
 const TAILS = {
-  corgi: { at: [0, 0.99, -0.72], rx: -0.12, f: (x, y, z) => S.un(S.sph(x, y, z, 0.105), S.sph(x, y - 0.11, z + 0.02, 0.10), 0.08), tip: 0.13 },
-  pom: { at: [0, 0.84, -0.84], rx: -0.75, f: (x, y, z) => S.un(S.cap(x, y, z, 0, 0, 0, 0, 0.24, -0.05, 0.075, 0.16), S.ell(x, y - 0.36, z - 0.02, 0.17, 0.18, 0.14), 0.10), tip: 0.40 },
-  frenchie: { at: [0, 0.86, -0.86], rx: -0.4, f: (x, y, z) => S.un(S.sph(x, y, z, 0.075), S.sph(x + 0.02, y - 0.07, z, 0.06), 0.05), tip: 0.09 },
-  dachs: { at: [0, 0.82, -0.86], rx: -0.95, f: (x, y, z) => S.un(S.cap(x, y, z, 0, 0, 0, 0, 0.30, -0.02, 0.075, 0.052), S.cap(x, y, z, 0, 0.30, -0.02, 0, 0.52, 0.10, 0.052, 0.030), 0.04), tip: 9 },
+  corgi: { at: [0, 0.98, -0.76], rx: -0.12, f: (x, y, z) => S.un(S.sph(x, y, z, 0.12), S.sph(x, y - 0.12, z + 0.02, 0.115), 0.08) - tuft(x, y - 0.08, z, 1.6, 0.03), tip: 0.11 },
+  pom: { at: [0, 0.86, -0.84], rx: -0.60, f: (x, y, z) => S.un(S.cap(x, y, z, 0, 0, 0, 0, 0.26, -0.04, 0.09, 0.20), S.ell(x, y - 0.40, z - 0.03, 0.25, 0.25, 0.19), 0.10) - tuft(x, y - 0.34, z, 1.75, 0.075), tip: 0.42 },
+  frenchie: { at: [0, 0.86, -0.88], rx: -0.4, f: (x, y, z) => S.un(S.sph(x, y, z, 0.085), S.sph(x + 0.02, y - 0.08, z, 0.07), 0.05), tip: 9 },
+  dachs: { at: [0, 0.82, -0.88], rx: -0.95, f: (x, y, z) => S.un(S.cap(x, y, z, 0, 0, 0, 0, 0.30, -0.02, 0.08, 0.058), S.cap(x, y, z, 0, 0.30, -0.02, 0, 0.52, 0.10, 0.058, 0.034), 0.04), tip: 9 },
 };
-function tailGeo(id) { const D = DOGS[id], t = TAILS[id]; return sculpt(t.f, [-0.3, -0.2, -0.3], [0.3, 0.64, 0.3], 0.032, (x, y, z, o) => { mixc(o, D.coat, 1); if (id === 'dachs') mixc(o, D.deep, 0.5); mixc(o, D.light, smooth(t.tip, t.tip + 0.06, y)); o[3] = D.brush; }); }
+function tailGeo(id) { const D = DOGS[id], t = TAILS[id]; return sculpt(t.f, [-0.38, -0.2, -0.32], [0.38, 0.78, 0.32], 0.030, (x, y, z, o) => { mixc(o, id === 'dachs' ? D.deep : D.coat, 1); o[3] = Math.max(-1, y - t.tip); }); }
 function legGeo(front, id) { const D = DOGS[id];
-  return sculpt((x, y, z) => { let d = S.cap(x, y, z, 0, 0, 0, 0, -0.32, 0, front ? 0.14 : 0.17, 0.115); d = S.un(d, S.ell(x, y + 0.40, z - 0.05, 0.145, 0.105, 0.185), 0.06); [-0.075, 0, 0.075].forEach(t => { d = S.un(d, S.sph(x - t, y + 0.42, z - 0.19, 0.06), 0.03); }); return d; },
-    [-0.24, -0.58, -0.24], [0.24, 0.22, 0.34], 0.042, (x, y, z, o) => { mixc(o, D.coat, 1); mixc(o, D.paw, smooth(-0.17, -0.25, y)); o[3] = 0.05 * smooth(-0.36, -0.2, y) * (front || !D.bare ? smooth(-0.2, -0.26, y) : 1) * Math.min(1, Math.max(0.4, D.fur)); });
-}
+  return sculpt((x, y, z) => { let d = S.cap(x, y, z, 0, 0, 0, 0, -0.32, 0, front ? 0.15 : 0.18, 0.130); d = S.un(d, S.ell(x, y + 0.405, z - 0.05, 0.165, 0.115, 0.200), 0.06); [-0.085, 0, 0.085].forEach(t => { d = S.un(d, S.sph(x - t, y + 0.425, z - 0.20, 0.068), 0.025); }); return d; },
+    [-0.26, -0.60, -0.26], [0.26, 0.24, 0.38], 0.036, (x, y, z, o) => { mixc(o, id === 'dachs' ? D.light : D.coat, 1); o[3] = D.n === 1 ? -0.40 - y : -0.22 - y; }); }
 
 // ---------- Uniform: khaki jumpsuit with a rolled hem and sleeves, zips, black pack straps ----------
 let fullSuit = false;
@@ -141,7 +139,7 @@ function clothMaterial(sleeve) {
       float seg2(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return -((p.x-a.x)*d.y-(p.y-a.y)*d.x)/length(d); }
       float dash(float d,float along){ return smoothstep(.0065,.003,abs(d))*step(.35,fract(along*26.)); }
       ` + sh.fragmentShader
-      .replace('#include <color_fragment>', `{ vec3 p=vO; float ax=abs(p.x); vec3 c=mix(vec3(.52,.375,.215),vec3(.65,.48,.285),vn(p*5.)); c*=.94+.08*vn(p*95.)+.04*sin((p.x+p.y+p.z)*420.);
+      .replace('#include <color_fragment>', `{ vec3 p=vO; float ax=abs(p.x); vec3 c=mix(vec3(.57,.405,.280),vec3(.64,.465,.330),vn(p*5.)); c*=.94+.08*vn(p*95.)+.04*sin((p.x+p.y+p.z)*420.);
         float dark=0., st=0.;` + (sleeve === 'collar' ? `
         float w=max(seg2(vec2(ax,p.y),vec2(.56,1.04),vec2(.48,.88)),max(seg2(vec2(ax,p.y),vec2(.48,.88),vec2(.30,.625)),seg2(vec2(ax,p.y),vec2(.30,.625),vec2(.02,.625)))); c*=1.12; st=dash(w+.030,p.y); dark=smoothstep(-.012,.012,w)*.35;` : sleeve === true ? `
         dark=max(dark,smoothstep(.008,.0,abs(p.y+.155))*.55); st=max(dash(p.y+.185,atan(p.x,p.z)*.17),dash(p.y+.248,atan(p.x,p.z)*.17));
@@ -156,8 +154,7 @@ function clothMaterial(sleeve) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 q=vO*vec3(7.,11.,8.)+vn(vO*4.)*2.; float a=vn(q); vec3 g=vec3(vn(q+vec3(.35,0.,0.))-a,vn(q+vec3(0.,.35,0.))-a,vn(q+vec3(0.,0.,.35))-a); normal=normalize(normal-normalMatrix*g*.75*(1.-ink)); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.86,.5,ink),.3,shine);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=shine*.8;')
-      .replace('#include <opaque_fragment>', `outgoingLight+=diffuseColor.rgb*pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.)*vec3(.6,.75,1.)*.7;
-        #include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', TOON(false));
   };
   m.customProgramCacheKey = () => 'cloth' + sleeve; return m;
 }
@@ -193,33 +190,38 @@ function ribbed(pts, r) {
 }
 export function buildDog() {
   const root = new T.Group(), body = new T.Group(); root.add(body);
-  const fur = furMaterial(92), P = { root, body, legs: [] }, blank = new T.BufferGeometry(), cache = {};
-  const mBody = furMesh(blank, fur), mTail = furMesh(blank, fur), mHead = furMesh(blank, fur), mEars = [], mLegs = []; body.add(mBody);
-  const add = (geo, mat, to = body) => { const m = new T.Mesh(geo, mat); m.castShadow = true; m.frustumCulled = false; to.add(m); return m; }; const suit = add(blank, TOY), suitMats = [clothMaterial(), clothMaterial('full')];
+  const P = { root, body, legs: [] }, blank = new T.BufferGeometry(), cache = {}, inked = [], coat = { body: coatMaterial('body'), head: coatMaterial('head'), ear: coatMaterial('ear'), leg: coatMaterial('leg') };
+  // Every part gets an ink outline that follows its shape
+  const ink = (m, w = 0.014) => { const o = new T.Mesh(m.geometry, inkMaterial(w)); o.frustumCulled = false; m.add(o); inked.push([m, o]); return m; }, part = (mat, w) => { const m = new T.Mesh(blank, mat); m.castShadow = true; m.frustumCulled = false; return ink(m, w); };
+  const mBody = part(coat.body), mTail = part(coat.body), mHead = part(coat.head, 0.016), mEars = [], mLegs = []; body.add(mBody);
+  const add = (geo, mat, to = body) => { const m = new T.Mesh(geo, mat); m.castShadow = true; m.frustumCulled = false; to.add(m); return m; }; const suit = ink(add(blank, TOY)), suitMats = [clothMaterial(), clothMaterial('full')];
   P.tail = new T.Group(); P.tail.add(mTail); body.add(P.tail);
-  [[-0.21, 0.52, 0.42, 0], [0.21, 0.52, 0.42, 0.5], [-0.23, 0.5, -0.52, Math.PI], [0.23, 0.5, -0.52, Math.PI + 0.5]].forEach(([x, y, z, ph]) => { const l = new T.Group(), m = furMesh(blank, fur); l.position.set(x, y, z); l.add(m); mLegs.push(m); l.userData.ph = ph; body.add(l); P.legs.push(l); });
-  const slv = sleeveGeo(), sm = clothMaterial(true); const cuffs = P.legs.map((l, i) => { const m = add(slv, sm, l); if (i > 1) { m.scale.set(1.12, 1.0, 1.12); m.position.y = -0.03; } return m; });
+  [[-0.21, 0.52, 0.42, 0], [0.21, 0.52, 0.42, 0.5], [-0.23, 0.5, -0.52, Math.PI], [0.23, 0.5, -0.52, Math.PI + 0.5]].forEach(([x, y, z, ph]) => { const l = new T.Group(), m = part(coat.leg); l.position.set(x, y, z); l.add(m); mLegs.push(m); l.userData.ph = ph; body.add(l); P.legs.push(l); });
+  const slv = sleeveGeo(), sm = clothMaterial(true); const cuffs = P.legs.map((l, i) => { const m = ink(add(slv, sm, l), 0.012); if (i > 1) { m.scale.set(1.12, 1.0, 1.12); m.position.y = -0.03; } return m; });
   const badge = new T.PlaneGeometry(0.33, 0.33), bm = badgeMaterial(), bk = buckleGeo(), face3 = (m, h, out) => { m.position.copy(h.at).addScaledVector(h.n, out); m.lookAt(h.at.clone().addScaledVector(h.n, 2)); };
   [-1, 1].forEach(s => { face3(add(badge, bm), stick([s * 0.9, 0.665, 0.345], [-s, 0, 0]), 0.030); face3(add(bk, TOY), stick([s * 0.325, 0.60, 1.4], [0, 0, -1]), 0.006); face3(add(bk, TOY), stick([s * 0.9, 0.62, 0.118], [-s, 0, 0]), 0.006); });
   add(new Parts().add(G.box(0.045, 0.05, 0.03, 0.01, 1), 0xc9ccd2, { metal: 0.85, rough: 0.25 }).add(G.box(0.035, 0.10, 0.018, 0.008, 1), 0xc9ccd2, { at: [0, -0.065, 0.006], metal: 0.85, rough: 0.25 }).build(), TOY).position.copy(stick([0, 0.60, 1.4], [0, 0, -1]).at);   // zip pull
-  add(collarGeo(), clothMaterial('collar'));
+  ink(add(collarGeo(), clothMaterial('collar')), 0.011);
   // Head
-  const head = P.head = new T.Group(); head.position.set(0, 1.27, 0.66); head.scale.setScalar(1.08); body.add(head); head.add(mHead);
-  P.ears = [-1, 1].map(() => { const e = new T.Group(), m = furMesh(blank, fur); e.add(m); mEars.push(m); head.add(e); return e; });
-  const faceG = new T.Group(); head.add(faceG);
-  P.eyes = [-1, 1].map(s => { const e = new T.Group(); e.position.set(s * 0.215, 0.03, 0.375); e.rotation.y = s * 0.30;
-    const p = new Parts().add(G.ball(24, 18), 0x120a08, { sc: [0.100, 0.110, 0.072], rough: 0.06 }).add(G.ball(16, 12), 0x5a2c12, { at: [0, -0.026, 0.018], sc: [0.072, 0.068, 0.060], rough: 0.1 })
-      .add(G.ball(12, 10), 0xffffff, { at: [0.030, 0.040, 0.063], sc: [0.022, 0.025, 0.014], glow: 0.8 });
-    e.add(new T.Mesh(p.build(), TOY)); head.add(e); return e; });
-  P.happy = new T.Mesh(new Parts().add(G.tor(0.085, 0.02, Math.PI, 16, 8), 0x2a140c, { at: [-0.215, 0.0, 0.45], rot: [0, -0.3, 0] }).add(G.tor(0.085, 0.02, Math.PI, 16, 8), 0x2a140c, { at: [0.215, 0.0, 0.45], rot: [0, 0.3, 0] }).build(), TOY); P.happy.visible = false; head.add(P.happy);
-  const face = new Parts().add(G.ball(20, 14), 0x140c0e, { at: [0, -0.085, 0.605], sc: [0.078, 0.056, 0.05], rough: 0.12 }).add(G.ball(8, 6), 0xffffff, { at: [0.02, -0.06, 0.648], sc: [0.018, 0.01, 0.008], glow: 0.5 });
-  // A calm, easy smile: short line under the nose, then one wide shallow curve
-  const curve = (pts, r) => face.add(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(v => new T.Vector3(...v))), 26, r, 6), 0x2a130e, { rough: 0.6 });
-  curve([[0, -0.125, 0.628], [0, -0.165, 0.630], [0, -0.206, 0.624]], 0.0085);
-  curve([[-0.135, -0.178, 0.578], [-0.085, -0.203, 0.606], [0, -0.212, 0.624], [0.085, -0.200, 0.608], [0.145, -0.165, 0.580]], 0.0105);
-  faceG.add(new T.Mesh(face.build(), TOY));
-  P.mouth = new T.Mesh(new Parts().add(G.ball(16, 12), 0x4a1420, { at: [0, -0.225, 0.580], sc: [0.085, 0.050, 0.045], rough: 0.4 }).build(), TOY); faceG.add(P.mouth);   // opens only to celebrate
-  const goggles = add(gogglesGeo(), TOY, head);
+  const head = P.head = new T.Group(); head.position.set(0, 1.31, 0.66); head.scale.setScalar(1.08); body.add(head); head.add(mHead);
+  P.ears = [-1, 1].map(() => { const e = new T.Group(), m = part(coat.ear); e.add(m); mEars.push(m); head.add(e); return e; });
+  // Eyes are painted from the artwork: dark, warm at the bottom, one round highlight and a small glint
+  const eyeArt = ([dark, warm], s) => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), el = (a, b, r, q, k) => { x.beginPath(); x.ellipse(a, b, r, q, 0, 0, 7); x.fillStyle = k; x.fill(); };
+    x.fillStyle = '#120806'; x.fillRect(0, 0, 256, 256); const g = x.createLinearGradient(0, 40, 0, 236); g.addColorStop(0, '#0d0605'); g.addColorStop(0.48, dark); g.addColorStop(0.62, warm); g.addColorStop(1, warm); el(128, 128, 104, 106, g);
+    x.save(); x.beginPath(); x.ellipse(128, 128, 104, 106, 0, 0, 7); x.clip(); x.fillStyle = dark; x.beginPath(); x.moveTo(0, 0); x.lineTo(256, 0); x.lineTo(256, 160); x.quadraticCurveTo(200, 138, 166, 152); x.quadraticCurveTo(128, 134, 88, 152); x.quadraticCurveTo(50, 140, 0, 164); x.fill(); el(128, 108, 62, 58, '#0b0504'); x.restore();
+    el(92, 82, 29, 31, '#ffffff'); x.save(); x.translate(128 + s * 50, 176); x.rotate(s * 0.5); x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(-15, -12, 30, 23, 9); x.fill(); x.restore(); el(128 + s * 26, 192, 6, 6, 'rgba(255,255,255,.75)');
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return new T.MeshBasicMaterial({ map: t }); };
+  const eyeGeo = new T.SphereGeometry(1, 28, 10, 0, 6.2832, 0, Math.PI / 2); eyeGeo.rotateX(Math.PI / 2); { const q = eyeGeo.attributes.position, uv = eyeGeo.attributes.uv; for (let i = 0; i < q.count; i++) uv.setXY(i, 0.5 + q.getX(i) * 0.5, 0.5 + q.getY(i) * 0.5); }
+  P.eyes = [-1, 1].map(() => { const e = new T.Group(), m = new T.Mesh(eyeGeo, TOY); m.scale.set(1, 1.06, 0.42); e.add(m); head.add(e); return e; });
+  const face = add(blank, TOY, head); P.happy = add(blank, TOY, head); P.happy.visible = false; P.mouth = add(blank, TOY, head);
+  // Nose, smile and closed happy eyes, laid onto this dog's own face
+  const faceGeo = id => { const D = DOGS[id], INK = 0x1c100d, on = (x, y, out = 0.004) => new T.Vector3(x, y, headAt(id, x, y) + out), tube = (pts, r) => new T.TubeGeometry(new T.CatmullRomCurve3(pts), 24, r, 6), f = new Parts(), ny = D.nose, my = D.mouth, w = D.wide, nz = headAt(id, 0, ny);
+    f.add(G.ball(22, 14), INK, { at: [0, ny, nz + 0.010], sc: [0.082, 0.058, 0.046], rough: 0.9 }).add(G.ball(22, 14), 0x35262b, { at: [0, ny + 0.002, nz + 0.022], sc: [0.066, 0.043, 0.040], rough: 0.35 }).add(G.ball(10, 8), 0xffffff, { at: [-0.018, ny + 0.026, nz + 0.054], rot: [-0.5, 0, 0.15], sc: [0.026, 0.010, 0.006], glow: 0.9 });
+    f.add(tube([on(0, ny - 0.045), on(0, (ny + my) / 2 - 0.02), on(0, my + 0.004)], 0.0085), INK, { rough: 0.9 }); [-1, 1].forEach(s => { f.add(tube([on(0, my + 0.004), on(s * w * 0.30, my - 0.022), on(s * w * 0.66, my - 0.020), on(s * w * 0.94, my + 0.006), on(s * w * 1.06, my + 0.032)], 0.0098), INK, { rough: 0.9 }); f.add(G.ball(8, 6), INK, { at: on(s * w * 1.06, my + 0.032).toArray(), sc: 0.0105, rough: 0.9 }); });
+    const h = new Parts(), [ex, ey, er] = D.eye; [-1, 1].forEach(s => h.add(tube([-1, -0.55, 0, 0.55, 1].map(k => on(s * ex + k * er * 0.95, ey - 0.03 + 0.085 * (1 - k * k), 0.010)), 0.0165), INK, { rough: 0.9 }));
+    const m = new Parts(), mz = headAt(id, 0, my - 0.03); m.add(G.ball(18, 12), INK, { at: [0, my - 0.030, mz - 0.004], sc: [w * 0.60, 0.052, 0.022], rough: 0.9 }).add(G.ball(18, 12), 0x5a2529, { at: [0, my - 0.032, mz + 0.004], sc: [w * 0.47, 0.039, 0.020], rough: 0.7 });
+    return { face: f.build(), happy: h.build(), mouth: m.build(), eyes: [-1, 1].map(s => eyeArt(D.iris, s)) }; };
+  const goggles = ink(add(gogglesGeo(), TOY, head), 0.010);
   // Proton pack: big, dark and glowing. The face with the spinning lights points back at the player.
   const ST = 0x41444f, DK = 0x1a1b22, SV = 0xc3c8d2, M7 = { metal: 0.75, rough: 0.32 }, M9 = { metal: 0.9, rough: 0.2 }, back = [-Math.PI / 2, 0, 0], O = (at, o = {}) => ({ at, ...o });
   const packGeo = D => { const pk = new Parts();
@@ -236,7 +238,7 @@ export function buildDog() {
   [-0.40, 0.40].forEach(x => pk.add(G.cap(0.075, 0.52), x > 0 ? D.tank : 0x4a4e5a, O([x, -0.03, -0.05], { rough: 0.3 })).add(G.tor(0.08, 0.02), SV, O([x, 0.18, -0.05], { rot: [Math.PI / 2, 0, 0], ...M9 })).add(G.tor(0.08, 0.02), SV, O([x, -0.24, -0.05], { rot: [Math.PI / 2, 0, 0], ...M9 })));
   pk.add(G.cyl(0.010, 0.016, 0.62, 6), SV, O([-0.33, 0.78, 0.05], M9)).add(G.cyl(0.035, 0.045, 0.10, 12), DK, O([-0.33, 0.52, 0.05], M7)).add(G.ball(12, 8), 0xffffff, O([-0.33, 1.10, 0.05], { sc: 0.042, glow: 2 }));
   return pk.build(); };
-  P.pack = new T.Group(); P.pack.position.set(0, 1.27, -0.17); P.pack.rotation.x = 0.62; body.add(P.pack); const pkm = add(blank, TOY, P.pack);
+  P.pack = new T.Group(); P.pack.position.set(0, 1.27, -0.17); P.pack.rotation.x = 0.62; body.add(P.pack); const pkm = ink(add(blank, TOY, P.pack), 0.011);
   const lamp = c => new T.MeshBasicMaterial({ color: c });
   P.cyc = [0, 1, 2, 3].map(i => { const m = new T.Mesh(G.ball(16, 10), lamp(0xff2a10)), a = i * Math.PI / 2 + Math.PI / 4; m.position.set(Math.cos(a) * 0.215, -0.20 + Math.sin(a) * 0.215, -0.275); m.scale.set(0.062, 0.062, 0.035); P.pack.add(m); return m; });
   P.cells = Array.from({ length: 8 }, (_, i) => { const m = new T.Mesh(G.box(0.03, 0.15, 0.02, 0.008, 1), lamp(0x1a3a4a)); m.position.set(0.005 - i * 0.041, 0.31, -0.255); P.pack.add(m); return m; });
@@ -245,19 +247,23 @@ export function buildDog() {
   const wz = (geo, c, z, o = {}) => wand.add(geo, c, { at: [0.80, 1.16, z], rot: [Math.PI / 2, 0, 0], ...o });
   wand.add(G.box(0.17, 0.19, 0.42, 0.05, 3), ST, { at: [0.80, 1.16, 0.30], ...M7 }).add(G.cyl(0.05, 0.05, 0.16, 16), DK, { at: [0.80, 1.29, 0.30], rot: [Math.PI / 2, 0, 0], ...M7 }).add(G.box(0.02, 0.07, 0.15, 0.006, 1), 0x39d8c8, { at: [0.888, 1.17, 0.32], glow: 1.4 }).add(G.box(0.02, 0.07, 0.15, 0.006, 1), 0x39d8c8, { at: [0.712, 1.17, 0.32], glow: 1.4 }).add(G.ball(10, 8), 0xff2f3c, { at: [0.80, 1.27, 0.46], sc: 0.03, glow: 2 }).add(G.box(0.07, 0.17, 0.08, 0.02), DK, { at: [0.80, 1.03, 0.24] });
   wz(G.cyl(0.055, 0.065, 0.5, 18), SV, 0.72, M9); [0.58, 0.70, 0.82].forEach(z => wz(G.cyl(0.085, 0.085, 0.045, 20), DK, z, M7)); wz(G.cyl(0.115, 0.085, 0.13, 20), SV, 0.99, M9); wand.add(G.tor(0.10, 0.026), 0x5effdc, { at: [0.80, 1.16, 1.06], glow: 4 }); wand.add(G.ball(12, 8), 0x5effdc, { at: [0.80, 1.31, 0.42], sc: 0.03, glow: 4 });
-  const wm = new T.Mesh(wand.build(), TOY); wm.castShadow = true; body.add(wm);
+  ink(add(wand.build(), TOY), 0.010);
   P.muzzle = new T.Object3D(); P.muzzle.position.set(0.80, 1.16, 0.98); body.add(P.muzzle);
   P.power = 0; P.firing = false; const cOn = new T.Color(0x39d8ff).multiplyScalar(3), cFull = new T.Color(0x6bffb8).multiplyScalar(4), cOff = new T.Color(0x14303f), rOn = new T.Color(0xff3a14).multiplyScalar(5), rOff = new T.Color(0x5a0c06);
   P.lights = t => { const sp = P.firing ? 15 : 5, k = Math.floor(t * sp) % 4; P.cyc.forEach((m, i) => { m.material.color.copy(P.power >= 1 ? cFull : rOff).lerp(rOn, P.power >= 1 ? 0 : i === (3 - k) ? 1 : i === (3 - k + 1) % 4 ? 0.35 : 0); }); const n = P.power * 8; P.cells.forEach((m, i) => m.material.color.copy(i < n - 0.01 ? (P.power >= 1 && Math.sin(t * 14) < 0 ? cOn : P.power >= 1 ? cFull : cOn) : cOff)); };
   // Put another dog in the suit. Shapes are sculpted the first time a dog is chosen, then kept.
   let D = DOGS.corgi; const suits = {};
   P.wear = id => {
-    D = DOGS[id]; const c = cache[id] ||= { body: bodyGeo(id), head: headGeo(id), ear: earGeo(id), tail: tailGeo(id), lf: legGeo(true, id), lb: legGeo(false, id), pack: packGeo(D) }, full = !D.bare, t = TAILS[id];
+    D = DOGS[id]; const c = cache[id] ||= { body: bodyGeo(id), head: headGeo(id), ear: earGeo(id), tail: tailGeo(id), lf: legGeo(true, id), lb: legGeo(false, id), pack: packGeo(D), ...faceGeo(id) }, full = !D.bare, t = TAILS[id];
     mBody.geometry = c.body; mHead.geometry = c.head; mTail.geometry = c.tail; mEars.forEach(m => { m.geometry = c.ear; }); mLegs.forEach((m, i) => { m.geometry = i < 2 ? c.lf : c.lb; }); pkm.geometry = c.pack;
-    suit.geometry = suits[full] ||= suitGeo(full); suit.material = suitMats[+full]; cuffs.forEach((m, i) => { m.visible = i < 2 || full; }); goggles.visible = !!D.goggles; faceG.position.set(...D.nose); P.tail.position.set(...t.at); P.tail.rotation.x = t.rx;
-    P.ears.forEach((e, i) => { const k = i ? 1 : -1; e.position.set(k * D.earAt[0], D.earAt[1], D.earAt[2]); e.rotation.y = D.ear === 'flop' ? 0 : k * 0.25; e.scale.set(D.ear === 'flop' ? k * D.earSc : D.earSc, D.earSc, D.earSc); });
+    suit.geometry = suits[full] ||= suitGeo(full); suit.material = suitMats[+full]; cuffs.forEach((m, i) => { m.visible = i < 2 || full; }); goggles.visible = !!D.goggles; face.geometry = c.face; P.happy.geometry = c.happy; P.mouth.geometry = c.mouth;
+    P.eyes.forEach((e, i) => { const k = i ? 1 : -1, [ex, ey, er] = D.eye; e.position.set(k * ex, ey, headAt(id, ex, ey) - 0.016); e.rotation.set(-0.04, k * (0.20 + ex * 0.75), 0); e.children[0].material = c.eyes[i]; e.children[0].scale.set(er, er * 1.06, er * 0.42); });
+    [['body', 'light'], ['head', 'light'], ['ear', 'inner'], ['leg', 'light']].forEach(([m, k]) => { const u = coat[m].userData.u, q = D[k]; u.uLight.value.setRGB(q[0], q[1], q[2], T.SRGBColorSpace); u.uDog.value = D.n; u.uEye.value.set(...D.eye); });
+    P.tail.position.set(...t.at); P.tail.rotation.x = t.rx;
+    P.ears.forEach((e, i) => { const k = i ? 1 : -1; e.position.set(k * D.earAt[0], D.earAt[1], D.earAt[2]); e.rotation.y = D.ear === 'flop' ? 0 : k * 0.18; e.scale.set(D.ear === 'flop' ? k * D.earSc : D.earSc, D.earSc, D.earSc); });
+    inked.forEach(([m, o]) => { o.geometry = m.geometry; });
   };
-  P.wear('corgi'); P.wind = furUniforms.uWind.value;
+  P.wear('corgi');
   P.blink = 2;
   // pose: 'run' | 'idle' | 'happy' | 'lose' (shakes it off, then stands ready for another go)
   P.loseT = 0; P.shake = 0;
@@ -279,7 +285,6 @@ export function buildDog() {
     else P.ears.forEach((e, i) => { e.rotation.x = -0.08 - (run ? 0.12 : 0) + flop - air * 0.3; e.rotation.z = (i ? -1 : 1) * D.earZ + fl * 0.35; });
     P.mouth.visible = pose === 'happy';
     P.lights(t);
-    P.wind.set(-lean * 1.2, run ? Math.sin(t * 19) * 0.25 : 0, run ? -0.7 : 0.1);
   };
   return P;
 }

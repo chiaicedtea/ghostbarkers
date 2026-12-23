@@ -2,7 +2,7 @@
 import * as T from '../vendor/three.min.js';
 import * as K from './config.js';
 import { Engine, U } from './engine.js';
-import { buildDog, buildMeow, makeGhost, makeProp, props, GHOSTS, TOY, setShells, furForMirror } from './models.js';
+import { buildDog, buildMeow, makeGhost, makeProp, props, GHOSTS, TOY } from './models.js';
 import { buildCity } from './city.js';
 import { Particles, Beam, Decals, makeGate } from './fx.js';
 import { Sound } from './audio.js';
@@ -232,6 +232,9 @@ function fire(dt) {
 const cam = { p: new T.Vector3(0, 1.5, 4), l: new T.Vector3(0, 1.2, 0), f: 40 }, cp = new T.Vector3(), cl = new T.Vector3(), M = new T.Matrix4(), Q = new T.Quaternion(), Eu = new T.Euler(), one = new T.Vector3(1, 1, 1); let moodF = 0;
 // The giant cat's stroll: pick a spot, turn, walk there at the pace of its own steps, sometimes stop and stare
 const MEOW_SC = 8.5, roam = { x: 6, z: 0, yaw: -1.2, w: 0, ph: 0, tx: -9, tz: 4, wait: 0, look: 0, foot: 0 };
+// Where the dog has room on the menu, between the title and the dog's name, as parts of the screen height
+let gapAt = '', gapIs = [0.45, 0.35];
+function menuGap() { const key = innerWidth + 'x' + innerHeight; if (key !== gapAt) { const a = document.querySelector('h1').getBoundingClientRect(), b = document.querySelector('.dogname').getBoundingClientRect(); if (b.top) { gapAt = key; const top = a.bottom / innerHeight, end = b.top / innerHeight; gapIs = [(top + end) / 2, Math.max(0.2, end - top)]; } } return gapIs; }
 function prowl(dt, menu) {
   const R = roam, dx = R.tx - R.x, dz = R.tz - R.z; let want = 0, go = 0;
   if (R.wait > 0) { R.wait -= dt; if (R.wait <= 0) { const side = R.x > 0 ? -1 : 1; R.tx = side * rand(7, menu ? 12 : 14); R.tz = rand(-5, 5); } }
@@ -250,7 +253,7 @@ function visuals(raw, dt, ds) {
   dog.animate(dt, G.t, { pose: playing ? 'run' : G.mode === 'dying' || (ended && !G.wasWin) ? 'lose' : G.mode === 'won' || (ended && G.wasWin) || G.cheer > 0 ? 'happy' : 'idle', speed: clamp(G.speed / 26, 0.75, 1.7), air: G.jump, lean: playing ? clamp(G.vx * 0.022, -0.35, 0.35) : 0, look: menu ? Math.sin(G.t * 0.6) * 0.2 : 0 }); G.cheer = Math.max(0, (G.cheer || 0) - raw);
   if (playing && G.y < 0.05 && Math.random() < 0.35) fxp.emit(G.x + rand(-0.35, 0.35), 0.12, 0.6, rand(-1, 1), rand(0.6, 2.2), rand(2, 5), rand(0.12, 0.28), 0.35, 0xbfd0ff, 0, 0.6, 9);
   // camera
-  let f, k = 6; if (menu) { cp.set(Math.sin(G.t * 0.25) * 0.5 + 0.55, 1.45, P ? 7.4 : 6.6); cl.set(P ? 0 : 1.15, P ? 0.72 : 1.25, 0); f = P ? 40 : 30; k = 5; } else if (show || G.mode === 'dying' || ended) { cp.set(G.x * 0.7 + (P ? 0 : ended ? 0.6 : 0), P && ended ? 1.9 : 1.5, P ? (ended ? 8.6 : 6.6) : 6.4); cl.set(G.x + (!P && ended ? 1.5 : 0), P && ended ? -1.25 : 1.15, 0); f = P ? 50 : 36; k = 4.5; }
+  let f, k = 6; if (menu) { cp.set(Math.sin(G.t * 0.25) * 0.5 + 0.55, 1.45, P ? 7.4 : 6.6); cl.set(P ? 0 : 1.15, P ? 0.72 : 1.25, 0); f = P ? 40 : 30; k = 5; if (P) { const [mid, gap] = menuGap(), H = clamp(2.05 / gap, 5.2, 9); cl.y = 1.38 - (0.5 - mid) * H; f = Math.atan(H / 2 / 7.4) * 114.6; } } else if (show || G.mode === 'dying' || ended) { cp.set(G.x * 0.7 + (P ? 0 : ended ? 0.6 : 0), P && ended ? 1.9 : 1.5, P ? (ended ? 8.6 : 6.6) : 6.4); cl.set(G.x + (!P && ended ? 1.5 : 0), P && ended ? -1.25 : 1.15, 0); f = P ? 50 : 36; k = 4.5; }
   else { cp.set(G.x * 0.62, P ? 4.15 : 3.7, P ? 7.7 : 6.9); cl.set(G.x * 0.72, P ? 1.5 : 1.55, -7); f = (P ? 60 : 50); if (G.boss) { cl.y += P ? 1.3 : 1.5; cp.y -= 0.7; f += 2; } f += G.zoomT > 0 ? 12 : 0; if (G.zoomT > 0) { cp.y += 1.5; cp.z += 1.3; } if (G.jumpH > 3) { cp.y += G.y * 0.62; cl.y += G.y * 0.42; } k = G.run < 1 ? 6.5 : 11; }
   G.run += raw; cam.p.lerp(cp, 1 - Math.exp(-k * raw)); cam.l.lerp(cl, 1 - Math.exp(-k * raw)); cam.f = damp(cam.f, f, 5, raw); const c = E.camera; G.shake = damp(G.shake || 0, 0, 7, raw); const s = (G.shake || 0) * 0.22; c.position.set(cam.p.x + rand(-s, s), cam.p.y + rand(-s, s), cam.p.z); c.up.set(clamp(-G.vx * 0.0018, -0.05, 0.05) * (playing ? 1 : 0), 1, 0); c.lookAt(cam.l); c.fov = cam.f; c.updateProjectionMatrix();
   fxp.scale.value = E.h * E.dpr / (2 * Math.tan(cam.f * Math.PI / 360)); city.cull(G.dist); city.sky.position.set(c.position.x, 0, c.position.z);
@@ -337,7 +340,7 @@ async function boot() {
   E = G.E = new Engine($('#stage')); E.buildEnv(); city = G.city = buildCity(E.scene, E); dog = G.dog = buildDog(); heroHolder = new T.Group(); heroHolder.add(dog.root); E.scene.add(heroHolder); meow = G.meow = buildMeow(); E.scene.add(meow.root);
   fxp = new Particles(E.scene); dec = new Decals(E.scene); beams = [0, 1, 2].map(() => new Beam(E.scene)); arcs = [0, 1, 2, 3].map(() => { const b = new Beam(E.scene, 0.9); b.u.uThin.value = 1; b.u.uC1.value.set(0x8ab8ff); b.u.uC2.value.set(0xffffff); return { b, life: 0 }; });
   boneMesh = new T.InstancedMesh(props.bone(), TOY, 120); boneMesh.count = 0; boneMesh.frustumCulled = false; boneMesh.castShadow = true; E.scene.add(boneMesh); E.noMirror.push(...dec.lanes, ...dec.rings.map(r => r.m));
-  E.onMirror = furForMirror; E.onTier = t => setShells(t === 2 ? 20 : t === 1 ? 14 : 8); if (matchMedia('(pointer: coarse)').matches) E.setTier(1); else E.onTier(2); G.engine = E;
+  if (matchMedia('(pointer: coarse)').matches) E.setTier(1); G.engine = E;
   $$('[data-i]').forEach(e => { e.innerHTML = svg(e.dataset.i) + e.innerHTML; }); fillMissions(); store(); chips('#mis'); resetRun(); board = G.board = new Board(save, store); board.wake(); dogRows(); pickDog(save.dog); controls(); Object.assign(G, { dog, pickDog, update, startRun, move, doJump: jump, tap, finish, toMenu, save, snd, takePerk, startBoss, launch, nextLap, revive, mission, pop, banner, shareCard, addGhost, placeRow, K });
   // Build every shader up front so nothing stutters mid-run
   const warmUp = () => { const warm = [...Object.keys(GHOSTS).map(k => makeGhost(k)), ...['cab', 'cone', 'fence', 'mallow', 'heart', 'pad'].map(makeProp), makeGate('#fff', () => {})]; warm.forEach((m, i) => { m.position.set((i % 5) - 2, 1, -8); E.scene.add(m); }); beams[0].set(v3.set(0, 1, 0), v3b.set(0, 1, -5)); arcs[0].b.set(v3, v3b); dec.ring(0, 0, 0, 0xffffff); dec.lane(0, 0, 0, -4, 0.1); boneMesh.count = 1; E.render(); warm.forEach(m => { E.scene.remove(m); m.userData.pool && m.userData.pool.push(m); }); dec.lane(0, 0, 0, 1, 0); dec.rings.forEach(r => { r.t = 1; }); arcs[0].b.hide(); beams[0].hide(); };
