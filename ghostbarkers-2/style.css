@@ -113,3 +113,9 @@ body.boss #banner{top:12%;font-size:clamp(52px,min(15vw,10vh),104px)}
 @media(max-aspect-ratio:1/1) and (max-height:720px){#menu h1{font-size:min(15vw,11vh);margin-top:0}#menu .dogs{width:min(58vw,240px);margin-bottom:10px}.dogname{margin-bottom:4px;font-size:21px}#menu .big{padding:7px 30px 9px}#menu .row{margin-top:9px}#menu .by{margin-top:8px}}
 @media(max-aspect-ratio:1/1) and (max-height:600px){#menu .chips{display:none}}
 body.won #banner{top:22%}
+/* Typed names */
+.nick{display:none;align-items:center;gap:7px;border-radius:14px;padding:0 10px;font-size:18px;background:#ffffff26;border:2px solid transparent}.online .nick{display:flex}.nick input{flex:1;min-width:0;width:100%;height:40px;background:none;border:0;outline:0;color:inherit;font:800 18px Nunito,system-ui,sans-serif;user-select:text;-webkit-user-select:text;touch-action:auto}.nick input::placeholder{color:inherit;opacity:.9}
+.nick:focus-within{border-color:var(--gold)}.nick.busy{opacity:.55}.nick.ok{border-color:var(--mint)}.nick.no{border-color:#ff3d68;animation:shk .35s}@keyframes shk{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.card .nick{width:min(100%,250px);margin:8px auto 0;background:#1b144012}#mebar .nick{flex:1;min-width:0}#mebar #mine{flex:none;padding:6px 8px 6px 4px}#mebar #mine img{display:none}#mebar .nick{padding:0 8px;height:46px}#myscore{font:400 17px "Lilita One";color:var(--gold);padding:0 9px}
+#list span{overflow:hidden;text-overflow:ellipsis;min-width:0}#list bdi{letter-spacing:0;font-weight:800}
+@media(max-height:700px){.card .nick{margin-top:5px}.card .nick input{height:34px}}

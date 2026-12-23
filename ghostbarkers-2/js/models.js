@@ -309,26 +309,41 @@ const ghostMat = () => new T.ShaderMaterial({
       else if(vE<1.5){ c=vC*(.55+.45*max(N.y*.5+.6,0.)); } else c=vC*2.6;
       c=mix(c,vec3(3.2),uHit*.75); c=mix(c,uFogColor,smoothstep(uFogRange.x*1.6,uFogRange.y*1.3,vD)*.85); gl_FragColor=vec4(c,a*uAlpha); }`,
 });
+// Every ghost is a cat ghost, like the badge on the suits: ears, slit eyes, whiskers, paw pads and a curling tail.
+// ear: [root x, root y, tip x, tip y, tip z, root size, tip size]
+const CATS = {
+  boo:      { ear: [0.35, 1.08, 0.50, 1.62, -0.02, 0.23, 0.04], iris: 0xe9ff6a, slit: 0.088 },
+  weaver:   { ear: [0.30, 1.10, 0.50, 1.86, -0.08, 0.20, 0.025], iris: 0xffe36a, slit: 0.074 },
+  splitter: { ear: [0.50, 1.36, 0.70, 1.82, 0.00, 0.20, 0.04], iris: 0xa8ffe0, slit: 0.092 },
+  dasher:   { ear: [0.36, 1.06, 0.78, 1.58, -0.22, 0.22, 0.03], iris: 0xffd23a, slit: 0.046 },
+  gold:     { ear: [0.38, 1.08, 0.56, 1.62, -0.02, 0.23, 0.04], iris: 0x8dffc0, slit: 0.088 },
+};
 function ghostGeo(kind) {
-  const base = (x, y, z) => { const a = Math.atan2(x, z), fl = 1 + 0.10 * Math.cos(a * 6) * smooth(0.5, -0.4, y);
+  const C = CATS[kind], [rx, ry, tx, ty, tz, er, tr] = C.ear, split = kind === 'splitter', mad = kind === 'dasher';
+  const base = (x, y, z) => { const a = Math.atan2(x, z), fl = 1 + 0.10 * Math.cos(a * 6) * smooth(0.5, -0.4, y), ax = Math.abs(x);
     const X = x / fl, Z = z / fl; let d = S.cap(X, y, Z, 0, 0.72, 0, 0, 0.0, 0, 0.60, 0.68);
     d = Math.max(d, -(y + 0.42 + 0.10 * Math.cos(a * 6)));
-    d = S.un(d, S.cap(Math.abs(x), y, z, 0.55, 0.45, 0.25, 0.80, 0.62, 0.50, 0.15, 0.13), 0.12);
-    if (kind === 'splitter') d = S.un(d, S.sph(Math.abs(x) - 0.34, y - 1.18, z, 0.36), 0.12);
-    if (kind === 'dasher') d = S.un(d, S.cap(Math.abs(x), y, z, 0.3, 1.1, 0, 0.62, 1.72, -0.15, 0.17, 0.03), 0.08);
-    if (kind === 'weaver') { d = S.un(d, S.cap(x, y, z, 0, 1.2, 0, 0.22, 1.72, -0.2, 0.3, 0.06), 0.15); }
-    if (kind === 'boo') d = S.un(d, S.cap(x, y, z, 0, 1.25, 0, 0.1, 1.5, -0.12, 0.14, 0.05), 0.15);
+    d = S.un(d, S.sph(ax - 0.30, y - 0.62, z - 0.22, 0.34), 0.12);   // round cat cheeks
+    d = kind === 'gold' && x < 0 ? S.un(d, S.un(S.cap(x, y, z, -0.55, 0.45, 0.22, -0.96, 0.95, 0.30, 0.15, 0.14), S.sph(x + 0.96, y - 1.08, z - 0.32, 0.19), 0.06), 0.10) : S.un(d, S.cap(ax, y, z, 0.55, 0.36, 0.25, 0.80, 0.42, 0.52, 0.15, 0.15), 0.12);   // paws; the golden one waves for luck
+    if (split) d = S.un(d, S.sph(ax - 0.34, y - 1.12, z, 0.36), 0.12);
+    d = S.un(d, S.cap(ax, y, z * 1.35, rx, ry, 0, tx, ty, tz, er, tr), 0.06); if (split) d = S.un(d, S.cap(ax, y, z * 1.35, 0.22, 1.36, 0, 0.12, 1.74, 0, 0.16, 0.035), 0.05);
+    [[0.25, -0.02, -0.42, 0.86, 0.02, -0.40, 0.15, 0.13], [0.86, 0.02, -0.40, 1.14, 0.42, -0.36, 0.13, 0.12], [1.14, 0.42, -0.36, 1.02, 0.86, -0.34, 0.12, 0.11], [1.02, 0.86, -0.34, 0.84, 0.90, -0.32, 0.11, 0.07]].forEach(q => { d = S.un(d, S.cap(x, y, z, ...q), 0.06); });
     return d; };
-  const g = sculpt(base, [-1.1, -0.62, -0.95], [1.1, 1.95, 0.95], 0.085, null), p = new Parts();
+  const g = sculpt(base, [-1.25, -0.62, -0.95], [1.35, 2.0, 0.95], 0.075, null), p = new Parts();
   const tag = (geo, col, at, sc, e = 1, rot = [0, 0, 0]) => p.add(geo, col, { at, sc, rot, glow: e });
-  const eyeY = kind === 'splitter' ? 0.92 : 0.86;
-  [-1, 1].forEach(s => { tag(G.ball(16, 12), 0xffffff, [s * 0.235, eyeY, 0.50], [0.165, 0.215, 0.10]);
-    tag(G.ball(14, 10), 0x15102a, [s * 0.215, eyeY - 0.02, 0.575], [0.095, 0.13, 0.055]); tag(G.ball(8, 6), 0xffffff, [s * 0.215 + 0.03, eyeY + 0.04, 0.625], 0.032);
-    if (kind === 'dasher') tag(G.box(0.3, 0.09, 0.09, 0.04), 0x5a0f0a, [s * 0.24, eyeY + 0.20, 0.58], 1, 1, [0, 0, s * 0.42]);
-    else tag(G.ball(10, 8), 0xff8fb0, [s * 0.40, eyeY - 0.25, 0.49], [0.085, 0.05, 0.04]); });
-  if (kind === 'dasher') { tag(G.box(0.36, 0.12, 0.08, 0.05), 0x3a0808, [0, eyeY - 0.36, 0.60], 1); [-1, 0, 1].forEach(k => tag(G.cone(0.04, 0.09, 6), 0xffffff, [k * 0.1, eyeY - 0.34, 0.645], 1, 1, [Math.PI, 0, 0])); }
-  else tag(G.ball(14, 10), 0x2a1238, [0, eyeY - 0.34, 0.59], kind === 'weaver' ? [0.07, 0.09, 0.05] : [0.12, 0.10, 0.06]), tag(G.ball(10, 8), 0xff7fa0, [0, eyeY - 0.39, 0.615], [0.065, 0.045, 0.045]);
-  if (kind === 'gold') { tag(G.cyl(0.34, 0.3, 0.2, 20), 0xffd257, [0, 1.38, 0], 1, 2); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; tag(G.cone(0.08, 0.2, 6), 0xffd257, [Math.sin(a) * 0.3, 1.55, Math.cos(a) * 0.3], 1, 2); } }
+  const eyeY = split ? 0.92 : 0.86, INKY = 0x1a1030;
+  [-1, 1].forEach(s => { const X = s * 0.245;
+    tag(G.ball(18, 12), INKY, [X, eyeY, 0.535], [0.185, 0.215, 0.10]); tag(G.ball(18, 12), C.iris, [X, eyeY, 0.555], [0.160, 0.190, 0.10], 1.6);
+    tag(G.ball(14, 10), INKY, [X * 0.97, eyeY, 0.628], [C.slit, 0.165, 0.062]); tag(G.ball(8, 6), 0xffffff, [X + 0.045, eyeY + 0.08, 0.682], 0.034, 2);
+    const lean = -Math.atan2(tx - rx, ty - ry), m = 0.42; tag(G.cone(0.13, 0.36, 3), 0xff8fb8, [s * (rx + (tx - rx) * m), ry + (ty - ry) * m, tz * m + er * 0.62], [1, 1, 0.35], 1, [0.06, 0, s * lean]);
+    [-1, 0, 1].forEach(k => tag(G.cap(0.013, 0.46, 5), 0xffffff, [s * 0.74, eyeY - 0.23 + k * 0.085, 0.50], 1, 2, [0, s * 0.35, Math.PI / 2 + s * k * 0.20]));
+    if (mad) tag(G.box(0.34, 0.09, 0.09, 0.04), INKY, [s * 0.25, eyeY + 0.19, 0.63], 1, 1, [0, 0, s * 0.42]);
+    if (!(kind === 'gold' && s < 0)) { tag(G.ball(10, 8), 0xff8fb8, [s * 0.81, 0.40, 0.665], [0.065, 0.055, 0.03]); [-1, 0, 1].forEach(k => tag(G.ball(8, 6), 0xff8fb8, [s * 0.81 + k * 0.062, 0.485 - Math.abs(k) * 0.015, 0.655], [0.026, 0.030, 0.02])); } });
+  // little nose and cat smile
+  tag(G.ball(12, 8), 0xff6f9c, [0, eyeY - 0.215, 0.665], [0.062, 0.042, 0.04]);
+  [-1, 1].forEach(s => tag(G.tor(0.072, 0.017, Math.PI, 12, 5), INKY, [s * 0.072, eyeY - 0.275, 0.645], 1, 1, [0.1, 0, Math.PI]));
+  if (mad) [-1, 1].forEach(s => tag(G.cone(0.036, 0.11, 6), 0xffffff, [s * 0.085, eyeY - 0.375, 0.635], 1, 1.6, [Math.PI, 0, 0]));
+  if (kind === 'gold') { tag(G.ball(10, 8), 0xff8fb8, [-0.96, 1.08, 0.50], [0.075, 0.065, 0.03]); tag(G.cyl(0.24, 0.21, 0.16, 20), 0xffd257, [0, 1.34, 0], 1, 2); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; tag(G.cone(0.06, 0.16, 6), 0xffd257, [Math.sin(a) * 0.21, 1.48, Math.cos(a) * 0.21], 1, 2); } }
   const q = p.build(), n = g.attributes.position.count, m = q.attributes.position.count, out = new T.BufferGeometry();
   const join = (a, b, s) => { const r = new Float32Array((n + m) * s); r.set(a, 0); r.set(b, n * s); return new T.BufferAttribute(r, s); };
   const ex = new Float32Array(m); for (let i = 0; i < m; i++) ex[i] = q.attributes.aSurf.getZ(i);
