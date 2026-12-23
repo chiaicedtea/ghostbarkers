@@ -51,6 +51,16 @@ export class Beam {
   hide() { this.m.visible = false; }
 }
 
+// Swirling funnel of light above the open ghost trap
+export class Funnel {
+  constructor(scene) {
+    const g = new T.CylinderGeometry(1, 0.13, 1, 40, 14, true); g.translate(0, 0.5, 0); this.u = { uK: { value: 0 } };
+    this.m = new T.Mesh(g, share(new T.ShaderMaterial({ ...premul, side: T.DoubleSide, uniforms: this.u, vertexShader: `varying vec2 q; varying float vF; ${BEND_GLSL} void main(){ q=uv; vec4 w=modelMatrix*vec4(position,1.); vec3 n=normalize(mat3(modelMatrix)*normal); vF=abs(dot(n,normalize(cameraPosition-w.xyz))); w.xyz=bendWorld(w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: `varying vec2 q; varying float vF; uniform float uTime,uK; ${NOISE} void main(){ float s=.5+.5*sin((q.x*4.+q.y*2.2+uTime*2.4)*6.2832); float n=vn(vec3(cos(q.x*6.2832)*2.,sin(q.x*6.2832)*2.,q.y*5.+uTime*6.)); vec3 c=mix(vec3(.25,1.,.85),vec3(1.,.85,.5),n); float f=pow(1.-q.y,1.1)*smoothstep(0.,.35,vF); gl_FragColor=vec4(c*(.16+s*s*.55*n+n*.22)*f*uK*1.5,0.); }` }))); this.m.visible = false; this.m.frustumCulled = false; this.m.renderOrder = 4; scene.add(this.m);
+  }
+  set(x, y, z, k, r = 4.2, h = 11) { this.m.visible = k > 0.01; this.u.uK.value = k; this.m.position.set(x, y, z); this.m.scale.set(r, h, r); }
+}
+
 // Flat effects on the street: expanding rings, lane warnings, corgi aura
 export class Decals {
   constructor(scene) { this.scene = scene; this.rings = []; this.lanes = [];

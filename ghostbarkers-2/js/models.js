@@ -404,6 +404,8 @@ export function buildMeow() {
   f.add(G.box(0.86, 0.09, 0.72, 0.03), 0xc98a45, { at: [0.0, 0.66, 0], rot: [0, 0, -0.1], rough: 0.85 }).add(G.box(0.78, 0.09, 0.64, 0.03), 0x4a2413, { at: [0.01, 0.75, 0], rot: [0, 0, -0.1], rough: 0.25 }).add(G.box(0.76, 0.12, 0.62, 0.05), 0xfff6ea, { at: [0.02, 0.85, 0], rot: [0, 0, -0.1] }).add(G.box(0.86, 0.09, 0.72, 0.03), 0xd6994f, { at: [0.03, 0.95, 0], rot: [0, 0.12, -0.1], rough: 0.85 });
   const fm = new T.Mesh(f.build(), TOY_NOFOG); fm.frustumCulled = false; h.add(fm);
   const c = new Parts().add(G.tor(0.72, 0.09), 0xff3b5c, { at: [0, 2.08, 0.04], rot: [Math.PI / 2, 0, 0], sc: [1, 0.88, 1], rough: 0.5 }).add(G.ball(), 0xffc93c, { at: [0, 1.96, 0.76], sc: 0.17, metal: 0.9, rough: 0.2, glow: 0.25 }).add(G.box(0.18, 0.03, 0.05, 0.01), 0x3a2410, { at: [0, 1.93, 0.92] }); const cm = new T.Mesh(c.build(), TOY_NOFOG); cm.frustumCulled = false; P.body.add(cm);
+  [mat, ink, TOY_NOFOG].forEach(q => { q.defines = { ...q.defines, USE_SUCK: '' }; });   // everything on the cat can be pulled into the trap
+  P.shadow = on => root.traverse(q => { if (q.material === mat) q.castShadow = on; });
   P.haze = v => { P.u.uHaze.value = v; ink.color.set(INK).lerp(U.uFogColor.value, Math.min(1, v * 1.5)); };
   // walk: 0 standing .. 1 full stride. ph: place in the stride (whole numbers are left footfalls). Feet stay planted while they carry weight.
   P.stride = 0.36; P.duty = 0.62;
@@ -419,10 +421,30 @@ export function buildMeow() {
     P.tail.rotation.set(0, Math.sin(TAU * ph - 1.2) * 0.22 * k, Math.sin(t * 1.3) * 0.16 * (1 - k * 0.5) + Math.sin(TAU * ph - 0.9) * 0.20 * k);
     h.position.y = 2.55 - pu * 0.02 * k; h.rotation.set(-0.03 * k + Math.sin(2 * TAU * ph - 0.6) * 0.03 * k + Math.sin(t * 1.1) * 0.03 * (1 - k), dir * 0.5 - yaw * 0.9, -sway * 0.055 * k + Math.sin(t * 0.9) * 0.05 * (1 - k));
     const bl = (t % 3.7) < 0.12 ? 0.15 : 1; P.eyes.forEach(e => { e.scale.y = ko ? 0.15 : bl; });
+    if (mood === 'suck') {   // paws up, legs kicking, eyes wide
+      P.arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.set(-2.5 + Math.sin(t * 17 + i * 2) * 0.4, 0, s * (0.7 + Math.sin(t * 13 + i) * 0.3)); }); P.legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 19 + i * 3) * 0.6; }); P.eyes.forEach(e => e.scale.setScalar(1.22)); h.rotation.z = Math.sin(t * 14) * 0.14;
+    } else P.eyes.forEach(e => { e.scale.x = e.scale.z = 1; });
   };
   return P;
 }
 
+
+// ---------- Ghost trap: striped doors, a bone for a handle, and a light that turns green when it is full ----------
+export function buildTrap() {
+  const root = new T.Group(), inner = new T.Group(), P = { root }; root.add(inner); root.visible = false;
+  const solid = (g, w = 0.02) => { const m = new T.Mesh(g, TOY), o = new T.Mesh(g, inkMaterial(w)); m.castShadow = true; m.frustumCulled = o.frustumCulled = false; m.add(o); return m; };
+  const D = 0x2b3050, b = new Parts().add(G.box(1.5, 0.42, 2.3, 0.1, 3), D, { at: [0, 0.37, 0], rough: 0.4, metal: 0.35 });
+  [-1, 1].forEach(s => { b.add(G.box(0.12, 0.2, 2.1, 0.04), 0x59628c, { at: [s * 0.72, 0.56, 0], rough: 0.3, metal: 0.6 }); [-0.75, 0.75].forEach(z => b.add(G.cyl(0.24, 0.24, 0.16, 20), 0x12131c, { at: [s * 0.78, 0.24, z], rot: [0, 0, Math.PI / 2], rough: 0.8 }).add(G.cyl(0.11, 0.11, 0.18, 14), 0xffc93c, { at: [s * 0.78, 0.24, z], rot: [0, 0, Math.PI / 2], metal: 0.7, rough: 0.25 })); });
+  b.add(G.box(1.5, 0.3, 0.5, 0.08, 3), D, { at: [0, 0.62, 1.05], rough: 0.4, metal: 0.35 }).add(props.bone(), 0xffcf5e, { at: [0, 0.95, 1.1], sc: 1.5, metal: 0.5, rough: 0.25, glow: 0.3 });
+  [-0.4, 0.4].forEach(x => b.add(G.cone(0.2, 0.36, 4), 0x59628c, { at: [x, 0.72, -1.05], rot: [0, Math.PI / 4, 0], rough: 0.4 }).add(G.cone(0.11, 0.2, 4), 0xff8fb4, { at: [x, 0.7, -0.96], rot: [0.1, Math.PI / 4, 0], glow: 0.4 }));   // cat ears
+  inner.add(solid(b.build()));
+  P.doors = [-1, 1].map(s => { const g = new T.Group(), d = new Parts().add(G.box(0.66, 0.08, 1.62, 0.03), 0xffc21f, { at: [-s * 0.33, 0, 0], rough: 0.35 }); for (let i = 0; i < 4; i++) d.add(G.extr('trapstripe', [[-0.31, -0.17], [0.31, 0.03], [0.31, 0.19], [-0.31, -0.01]], 0.09, 0), 0x14161f, { at: [-s * 0.33, 0, -0.6 + i * 0.4], rot: [-Math.PI / 2, 0, 0], rough: 0.4 }); g.add(solid(d.build(), 0.016)); g.position.set(s * 0.67, 0.64, -0.03); inner.add(g); return g; });
+  P.glow = new T.Mesh(new T.PlaneGeometry(1.24, 1.6), new T.MeshBasicMaterial({ color: 0xffffff })); P.glow.rotation.x = -Math.PI / 2; P.glow.position.set(0, 0.6, -0.03); inner.add(P.glow);
+  P.bulbs = [-0.52, 0.52].map(x => { const m = new T.Mesh(G.ball(14, 10), new T.MeshBasicMaterial()); m.scale.setScalar(0.12); m.position.set(x, 0.82, 1.12); inner.add(m); return m; });
+  // open: doors 0 to 1. shake: rattling. full: green light instead of red
+  P.animate = (t, { open = 0, shake = 0, full = false }) => { P.doors.forEach((d, i) => { d.rotation.z = (i ? -1 : 1) * open * 2.05; }); P.glow.visible = open > 0.02; P.glow.material.color.setRGB(1.6, 3.4, 3).multiplyScalar(0.85 + 0.15 * Math.sin(t * 40)); const on = Math.sin(t * (full ? 9 : 22)) > -0.2 ? 1 : 0.15; P.bulbs.forEach(b => (full ? b.material.color.setRGB(0.2 * on, 2.6 * on, 0.7 * on) : b.material.color.setRGB(3 * on, 0.25 * on, 0.2 * on))); inner.rotation.set(Math.sin(t * 37) * 0.07 * shake, Math.sin(t * 29) * 0.09 * shake, Math.sin(t * 43) * 0.11 * shake); inner.position.y = Math.abs(Math.sin(t * 15)) * 0.26 * shake; };
+  return P;
+}
 
 // ---------- Street obstacles ----------
 const once = {}; const mk = (k, f) => once[k] ||= f();

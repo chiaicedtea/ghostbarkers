@@ -13,6 +13,7 @@ export const U = {
   uGlowA: { value: new T.Color(0x3affd8) },  // district accent colors
   uGlowB: { value: new T.Color(0xff8a3c) },
   uDistrict: { value: new T.Vector3(1, 0, 0) },
+  uSuck: { value: new T.Vector4(0, 0, 0, 0) },  // ghost trap: where it is, and how far the giant cat has been pulled in (0 to 1)
   uFlash: { value: new T.Vector4(0, 0, 0, 0) }, // rgb + strength of blaster light on the street
 };
 export const LOOP = 280; // city repeats (with range rules) every LOOP meters
@@ -34,6 +35,10 @@ mvPosition = modelMatrix * mvPosition;
     mvPosition.z += nz - iz;
     if (s < uRange.x || s > uRange.y) mvPosition = vec4(0.0,-9999.0,0.0,1.0); }
 #endif
+#ifdef USE_SUCK
+  if (uSuck.w > 0.0) { vec3 o = mvPosition.xyz - uSuck.xyz; float k = clamp(uSuck.w * 1.72 - length(o) / 18.0, 0.0, 1.0); k = k * k * (3.0 - 2.0 * k);
+    float a = k * k * 4.5, c = cos(a), s = sin(a); o.xz = mat2(c, s, -s, c) * o.xz * pow(1.0 - k, 1.6); o.y *= 1.0 - k; mvPosition.xyz = uSuck.xyz + o; }
+#endif
 #ifdef USE_BEND
   mvPosition.xyz = bendWorld(mvPosition.xyz);
 #endif
@@ -41,8 +46,8 @@ mvPosition = viewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;
 `;
 export function patchBend(shader) {
-  shader.uniforms.uBend = U.uBend; shader.uniforms.uScroll = U.uScroll;
-  shader.vertexShader = '#define USE_BEND\n' + BEND_GLSL + shader.vertexShader;
+  shader.uniforms.uBend = U.uBend; shader.uniforms.uScroll = U.uScroll; shader.uniforms.uSuck = U.uSuck;
+  shader.vertexShader = '#define USE_BEND\n#ifdef USE_SUCK\nuniform vec4 uSuck;\n#endif\n' + BEND_GLSL + shader.vertexShader;
 }
 T.Material.prototype.onBeforeCompile = function (shader) { if (!this.isMeshDepthMaterial && !this.isShaderMaterial) patchBend(shader); };
 

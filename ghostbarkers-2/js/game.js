@@ -2,9 +2,9 @@
 import * as T from '../vendor/three.min.js';
 import * as K from './config.js';
 import { Engine, U } from './engine.js';
-import { buildDog, buildMeow, makeGhost, makeProp, props, GHOSTS, TOY } from './models.js';
+import { buildDog, buildMeow, buildTrap, makeGhost, makeProp, props, GHOSTS, TOY } from './models.js';
 import { buildCity } from './city.js';
-import { Particles, Beam, Decals, makeGate } from './fx.js';
+import { Particles, Beam, Decals, Funnel, makeGate } from './fx.js';
 import { Sound } from './audio.js';
 import { PATTERNS } from './patterns.js';
 import { svg, path } from './icons.js';
@@ -24,7 +24,7 @@ if (!K.DOGS.some(d => d.id === save.dog)) save.dog = 'corgi';
 
 // ---------- World ----------
 const snd = new Sound(); snd.muted = save.muted;
-let E, city, dog, meow, fxp, beams, arcs, dec, boneMesh, heroHolder;
+let E, city, dog, meow, trap, funnel, fxp, beams, arcs, dec, boneMesh, heroHolder;
 const G = { mode: 'menu', paused: false, t: 0, dist: 0 };
 window.GB = G;
 
@@ -141,14 +141,11 @@ const chips = q => { $(q).innerHTML = save.missions.map(m => `<div class="chip${
 
 // ---------- Boss ----------
 function startBoss() {
-  const mx = K.BOSS_HP * (1 + 0.25 * G.lap); G.boss = { hp: mx, max: mx, t: 0, x: 0, lane: 1, moveT: 2.6, atk: 2.2, n: 0, warn: null, y: 34, half: false, slam: 0 }; body.classList.add('boss'); meow.root.visible = true; meow.haze(0); meow.root.scale.setScalar(2.9); meow.root.rotation.y = 0; meow.u.uToast.value = 0; banner(['cat', '#fff4e0'], ['warn', '#ff4a5c']); snd.meow(14); snd.level = 3; snd.bpm = 126;
+  const mx = K.BOSS_HP * (1 + 0.25 * G.lap); G.boss = { hp: mx, max: mx, t: 0, x: 0, lane: 1, moveT: 2.6, atk: 2.2, n: 0, warn: null, y: 34, half: false, slam: 0 }; body.classList.add('boss'); meow.root.visible = true; U.uSuck.value.w = 0; meow.haze(0); meow.root.scale.setScalar(2.9); meow.root.rotation.y = 0; meow.u.uToast.value = 0; banner(['cat', '#fff4e0'], ['warn', '#ff4a5c']); snd.meow(14); snd.level = 3; snd.bpm = 126;
 }
 function bossUpdate(dt) {
   const B = G.boss; B.t += dt; const Z = -27;
-  if (B.ko) { B.koT += dt; B.y = Math.abs(Math.sin(B.koT * 5)) * 0.5; meow.u.uToast.value = 1; meow.root.rotation.z = Math.sin(B.koT * 26) * 0.05; if (Math.random() < 0.5) fxp.emit(B.x + rand(-3, 3), rand(1, 9), Z + 3, 0, 3, 3, rand(1.5, 3), 0.7, 0xffd9b0, 2);
-    if (B.koT > 1.5 && !B.pop) { B.pop = true; meow.root.visible = false; snd.boom(); snd.win(); G.shake = 1.6; E.fx.flash.setRGB(1.4, 1.1, 0.8); buzz([80, 40, 140]); for (let i = 0; i < 130; i++) fxp.emit(B.x + rand(-2.5, 2.5), rand(1, 9), Z, rand(-16, 16), rand(3, 19), rand(4, 28), rand(0.5, 1.25), rand(1.1, 2.4), pick([0xfffaf0, 0xfff0dc, 0xf2b46a, 0xffd3e0]), 1, 1, 17); for (let i = 0; i < 40; i++) addEnt({ kind: 'bone', x: B.x + rand(-2, 2), y: rand(2, 7), z: Z, fly: rand(0.4, 1.5), vx: rand(-8, 8), vy: rand(2, 12) }); dec.ring(B.x, 0.1, Z, 0xffe0b0, 40, 0.9);
-      G.mode = 'won'; G.wonT = 0; G.tsTarget = 1; snd.stop(); G.inv = 99; ents.forEach(e => { if (e.kind !== 'bone' && !e.dead) { e.kind === 'ghost' ? fxp.burst(e.x, 1, e.z, GHOSTS[e.type].col, 14) : fxp.burst(e.x, 1, e.z, 0xffffff, 8, 6, 0.4, 1, 14); drop(e); } }); dec.lanes.forEach((_, i) => dec.lane(i, 0, 0, 1, 0)); body.classList.remove('boss'); body.classList.add('won'); banner(['crown', '#ffd257']); mission('cat'); }
-    meow.root.position.set(B.x, B.y, Z); meow.animate(G.t, { mood: 'ko' }); return; }
+  if (B.ko) return trapBoss(B, dt, Z);
   if (B.t < 1) { B.y = 34 * Math.pow(1 - B.t, 2); if (B.t + dt >= 1) { snd.boom(); G.shake = 1.4; dec.ring(0, 0.1, Z, 0xffffff, 24, 0.7); for (let i = 0; i < 30; i++) fxp.emit(rand(-3, 3), 0.4, Z, rand(-12, 12), rand(1, 5), rand(0, 12), rand(2, 4), rand(0.6, 1), 0x9aa8d8, 2); } } else B.y = 0;
   const rage = B.hp < B.max * 0.5; if ((B.moveT -= dt) <= 0) { const o = [0, 1, 2].filter(l => l !== B.lane); B.lane = pick(o); B.moveT = rage ? rand(1.7, 2.4) : rand(2.3, 3.2); } B.x = damp(B.x, K.LANES[B.lane] * 0.95, 3.2, dt);
   if (B.warn) { B.warn.t -= dt; const k = 0.5 + 0.5 * (1 - B.warn.t / B.warn.d); [0, 1, 2].forEach(l => dec.lane(l, K.LANES[l], 2, Z, B.warn.lanes.includes(l) ? k : 0, B.warn.jump ? 0xffc21f : 0xff3a20)); B.slam = damp(B.slam, 1, 9, dt);
@@ -158,6 +155,33 @@ function bossUpdate(dt) {
   if (!B.warn) [0, 1, 2].forEach(l => { let z = 0; ents.forEach(e => { if (!e.dead && e.type === 'mallow' && e.lane === l && e.z < -1.5) z = Math.min(z, e.z); }); dec.lane(l, K.LANES[l], 1.5, z, z ? 0.75 : 0, 0xff5a20); });
   if (!B.half && B.hp < B.max * 0.5) { B.half = true; const h = makeProp('heart'); E.scene.add(h); addEnt({ kind: 'heart', x: K.LANES[pick([0, 2])], y: 1, z: Z - 4, mesh: h }); snd.meow(4); banner(['cat', '#e8963c'], ['flame', '#ff7a2f']); }
   meow.u.uToast.value = damp(meow.u.uToast.value, 0.95 * (1 - B.hp / B.max), 4, dt); meow.u.uHit.value = damp(meow.u.uHit.value, 0, 10, dt); meow.root.position.set(B.x, B.y, Z); B.ph = (B.ph || 0) - dt * 1.15; meow.animate(G.t, { mood: 'fight', slam: B.slam, dir: clamp((G.x - B.x) * 0.2, -1, 1), walk: 0.9, ph: B.ph });
+}
+// The ending: the dog throws a ghost trap, the doors open and the giant cat is pulled in, then it snaps shut
+const TRAP_Z = -11.5, TRAP = { throw: 0.25, land: 0.75, open: 0.95, suck: 1.25, shut: 2.85 };
+function trapBoss(B, dt, Z) {
+  const was = B.koT, t = B.koT += dt, at = k => was < k && t >= k, S = TRAP, w = clamp((t - S.suck) / (S.shut - S.suck), 0, 1);
+  if (!was) { G.zoomT = Math.min(G.zoomT, 0.01); ents.forEach(e => { if (e.kind !== 'bone' && !e.dead) { e.kind === 'ghost' ? fxp.burst(e.x, 1, e.z, GHOSTS[e.type].col, 14) : fxp.burst(e.x, 1, e.z, 0xffffff, 8, 6, 0.4, 1, 14); drop(e); } }); B.x0 = B.x; }
+  if (at(S.throw)) { G.tsTarget = 1; snd.bark(2); snd.swish(); B.tx = G.x; }
+  if (at(S.land)) { snd.clank(); G.shake = 0.5; dec.ring(0, 0.08, TRAP_Z, 0xffd257, 6, 0.4); fxp.burst(0, 0.3, TRAP_Z, 0xffc070, 16, 6, 0.3, 0, 12); buzz(25); }
+  if (at(S.open)) { snd.clank(); snd.ready(); dec.ring(0, 0.08, TRAP_Z, 0x5effdc, 12, 0.6); E.fx.flash.setRGB(0.2, 0.5, 0.45); }
+  if (at(S.suck)) { snd.suck(S.shut - S.suck); meow.shadow(false); }
+  const go = w * w * (3 - 2 * w), sx = t > S.suck ? Math.sin(t * 46) * 0.12 : Math.sin(t * 26) * 0.1; meow.u.uToast.value = damp(meow.u.uToast.value, 0.75, 4, dt); meow.u.uHit.value = damp(meow.u.uHit.value, 0, 8, dt);
+  meow.root.position.set(B.x0 * (1 - go) + sx, Math.sin(Math.min(1, w * 1.5) * Math.PI) * 2.2 + (w ? 0 : Math.abs(Math.sin(t * 7)) * 0.3), Z + (TRAP_Z - 1 - Z) * Math.min(1, go * 1.5)); meow.root.rotation.z = Math.sin(t * 23) * 0.04; U.uSuck.value.set(0, 0.9, TRAP_Z, Math.pow(w, 1.5)); meow.animate(G.t, { mood: t < S.open ? 'ko' : 'suck' });
+  if (t > S.suck) { G.shake = Math.max(G.shake, 0.18 + w * 0.3); for (let i = 0; i < 3; i++) { const a = rand(0, 6.283), r = rand(3, 7), y = rand(3, 11), l = rand(0.3, 0.5); fxp.emit(Math.cos(a) * r, y, TRAP_Z + Math.sin(a) * r, -Math.cos(a) * r / l * 1.5, -y / l * 1.5, -Math.sin(a) * r / l * 1.5, rand(0.2, 0.6), l, pick([0x7dffe0, 0xffe2a8, 0xffffff]), i ? 0 : 1); } }
+  if (t >= S.shut) {
+    meow.root.visible = false; meow.root.rotation.z = 0; U.uSuck.value.w = 0; meow.shadow(true); snd.clank(); snd.boom(); snd.win(); G.shake = 1.4; E.fx.flash.setRGB(0.6, 0.6, 0.5); buzz([80, 40, 140]);
+    for (let i = 0; i < 60; i++) fxp.emit(rand(-0.6, 0.6), rand(0.6, 1.2), TRAP_Z, rand(-9, 9), rand(3, 15), rand(-3, 12), rand(0.25, 0.7), rand(0.8, 1.6), pick([0xfffaf0, 0xfff0dc, 0xf2b46a, 0xffd3e0]), 1, 1, 17); for (let i = 0; i < 16; i++) fxp.emit(rand(-0.8, 0.8), 0.8, TRAP_Z, rand(-3, 3), rand(1, 6), rand(-1, 3), rand(1.4, 2.8), rand(0.8, 1.6), 0xdfe8ff, 2);
+    for (let i = 0; i < 40; i++) addEnt({ kind: 'bone', x: rand(-0.6, 0.6), y: rand(1, 2), z: TRAP_Z, fly: rand(0.4, 1.4), vx: rand(-7, 7), vy: rand(5, 14) }); dec.ring(0, 0.1, TRAP_Z, 0xffe0b0, 30, 0.9);
+    G.mode = 'won'; G.wonT = 0; G.tsTarget = 1; snd.stop(); G.inv = 99; body.classList.remove('boss'); body.classList.add('won'); banner(['crown', '#ffd257']); mission('cat');
+  }
+}
+// Where the trap is: flying out, on the street, then hopping back to sit by the dog, still rattling
+function showTrap(raw) {
+  const B = G.boss, won = G.mode === 'won' || (G.mode === 'end' && G.wasWin), t = B && B.ko ? B.koT : 0, S = TRAP; trap.root.visible = won || t > S.throw; if (!trap.root.visible) { funnel.set(0, 0, 0, 0); return; }
+  if (!won) { const k = clamp((t - S.throw) / (S.land - S.throw), 0, 1), e = 1 - (1 - k) * (1 - k); trap.root.position.set((B.tx || 0) * (1 - e), Math.sin(k * Math.PI) * 2.4 + 0.02, -0.5 + (TRAP_Z + 0.5) * e); trap.root.rotation.set(0, (1 - e) * 5, 0); trap.root.scale.setScalar(0.5 + 0.85 * e); const o = clamp((t - S.open) / 0.18, 0, 1), w = clamp((t - S.suck) / (S.shut - S.suck), 0, 1), big = o * (1 + Math.sin(w * 26) * 0.08);
+    trap.animate(G.t, { open: o, shake: w > 0 ? 0.15 + w * 0.35 : 0 }); funnel.set(0, 0.75, TRAP_Z, big, 4.4 - w * 1.8, 12 - w * 3); city.blast.position.set(0, 2.2, TRAP_Z + 0.5); city.blast.intensity = 30 * o; return; }
+  const p = trap.root.position, x = G.x + (E.portrait ? 0.92 : 1.3); if (G.wonT > 0.35 || G.mode === 'end') { p.x = damp(p.x, x, 5, raw); p.z = damp(p.z, 0.25, 5, raw); trap.root.rotation.y = damp(trap.root.rotation.y, -0.35 + Math.PI, 5, raw); trap.root.scale.setScalar(damp(trap.root.scale.x, 0.42, 5, raw)); } p.y = Math.abs(Math.sin(p.z * 0.9)) * 0.5 * clamp(-p.z / 4, 0, 1);
+  const beat = (G.t % 1.7) < 0.55 ? 1 : 0.06; trap.animate(G.t, { shake: G.wonT < 0.8 && G.mode === 'won' ? 1 : beat * 0.6, full: true }); funnel.set(0, 0, 0, 0); if (Math.random() < 0.12) fxp.emit(p.x + rand(-0.2, 0.2), p.y + 0.5, p.z, rand(-0.2, 0.2), rand(0.6, 1.4), 0, rand(0.3, 0.7), 0.9, 0xcfe0ff, 2);
 }
 function bossHit(d) { const B = G.boss; if (!B || B.ko || B.t < 1) return; B.hp -= d; meow.u.uHit.value = Math.min(0.5, meow.u.uHit.value + d * 2.2); G.score += d * 60 * mult(); G.siz = (G.siz || 0) - d; if (G.siz <= 0) { G.siz = 0.09; snd.sizzle(); } if (G.comboT > 0) G.comboT = Math.max(G.comboT, 1); if (B.hp <= 0) { B.ko = true; B.koT = 0; B.warn = null; G.tsTarget = 0.35; snd.meow(-3); G.inv = 99; G.score += 5000 + G.hearts * 1000; dec.lanes.forEach((_, i) => dec.lane(i, 0, 0, 1, 0)); pop('+' + (5000 + G.hearts * 1000).toLocaleString(), 0, 4, -8, '#ffd257', 46); } }
 
@@ -169,7 +193,7 @@ function update(raw) {
   if (G.mode === 'play') {
     const di = districtAt(G.dist); if (di !== G.district && !G.boss) { G.district = di; const D = K.DISTRICTS[di]; banner(...[[['city', '#ffcf8a']], [['sign', '#ff7ac0'], ['ghost', '#ff6fb5']], [['tree', '#6fe39a'], ['ghost', '#ff5a3c'], ['warn', '#ffd257']]][di]); snd.level = di + 1; snd.bpm = 114 + di * 5; if (di) snd.bark(); if (di === 1) { roam.x = 0; roam.wait = 2.4; roam.yaw = 0; snd.meow(-5); G.shake = Math.max(G.shake, 0.4); } }   // the giant cat shows itself for the first time, facing the player
     if (!G.boss && G.dist >= K.BOSS_AT) startBoss();
-    const base = lapK() * (G.boss ? K.BOSS_SPEED : K.DISTRICTS[di].speed + 4 * ((G.dist - (di ? (di > 1 ? K.PARK_START : K.DISTRICTS[0].length) : 0)) / K.DISTRICTS[di].length)); G.slow = Math.max(0, G.slow - dt * 0.9);
+    const base = lapK() * (G.boss ? (G.boss.ko ? 0 : K.BOSS_SPEED) : K.DISTRICTS[di].speed + 4 * ((G.dist - (di ? (di > 1 ? K.PARK_START : K.DISTRICTS[0].length) : 0)) / K.DISTRICTS[di].length)); G.slow = Math.max(0, G.slow - dt * 0.9);
     G.speed = damp(G.speed, base * (G.zoomT > 0 && !G.boss ? 1.6 : 1) * (1 - G.slow * 0.55), 3.2, dt); ds = G.speed * dt; G.dist += ds; G.score += ds;
     if (!G.boss) spawnAhead();
     // Golden ghost visits
@@ -252,11 +276,11 @@ function visuals(raw, dt, ds) {
   const face = playing ? Math.PI : G.mode === 'dying' || (ended && !G.wasWin) ? Math.PI * 0.12 : 0; heroHolder.rotation.y = damp(heroHolder.rotation.y, face, playing ? 9 : 6, raw);
   heroHolder.position.set(menu || ended ? 0 : G.x, G.y, 0); if (ended) heroHolder.position.x = G.x; const blinkOff = playing && G.inv > 0 && G.inv < 10 && G.zoomT <= 0 && Math.sin(G.t * 38) > 0.35; heroHolder.visible = !blinkOff;
   heroHolder.scale.setScalar(damp(heroHolder.scale.x, playing && G.zoomT > 0 ? 1.95 : 1, 9, raw)); dog.power = G.zoomT > 0 ? 1 : menu ? 0.5 + 0.5 * Math.sin(G.t) : G.zoom / 100; dog.firing = beams[0].m.visible || G.zoomT > 0;
-  dog.animate(dt, G.t, { pose: playing ? 'run' : G.mode === 'dying' || (ended && !G.wasWin) ? 'lose' : G.mode === 'won' || (ended && G.wasWin) || G.cheer > 0 ? 'happy' : 'idle', speed: clamp(G.speed / 26, 0.75, 1.7), air: G.jump, lean: playing ? clamp(G.vx * 0.022, -0.35, 0.35) : 0, look: menu ? Math.sin(G.t * 0.6) * 0.2 : 0 }); G.cheer = Math.max(0, (G.cheer || 0) - raw);
+  dog.animate(dt, G.t, { pose: playing ? (G.boss && G.boss.ko && G.speed < 5 ? 'idle' : 'run') : G.mode === 'dying' || (ended && !G.wasWin) ? 'lose' : G.mode === 'won' || (ended && G.wasWin) || G.cheer > 0 ? 'happy' : 'idle', speed: clamp(G.speed / 26, 0.75, 1.7), air: G.jump, lean: playing ? clamp(G.vx * 0.022, -0.35, 0.35) : 0, look: menu ? Math.sin(G.t * 0.6) * 0.2 : 0 }); G.cheer = Math.max(0, (G.cheer || 0) - raw);
   if (playing && G.y < 0.05 && Math.random() < 0.35) fxp.emit(G.x + rand(-0.35, 0.35), 0.12, 0.6, rand(-1, 1), rand(0.6, 2.2), rand(2, 5), rand(0.12, 0.28), 0.35, 0xbfd0ff, 0, 0.6, 9);
   // camera
   let f, k = 6; if (menu) { cp.set(Math.sin(G.t * 0.25) * 0.5 + 0.55, 1.45, P ? 7.4 : 6.6); cl.set(P ? 0 : 1.15, P ? 0.72 : 1.25, 0); f = P ? 40 : 30; k = 5; if (P) { const [mid, gap] = menuGap(), H = clamp(2.05 / gap, 5.2, 9); cl.y = 1.38 - (0.5 - mid) * H; f = Math.atan(H / 2 / 7.4) * 114.6; } } else if (show || G.mode === 'dying' || ended) { cp.set(G.x * 0.7 + (P ? 0 : ended ? 0.6 : 0), P && ended ? 1.9 : 1.5, P ? (ended ? 8.6 : 6.6) : 6.4); cl.set(G.x + (!P && ended ? 1.5 : 0), P && ended ? -1.25 : 1.15, 0); f = P ? 50 : 36; k = 4.5; }
-  else { cp.set(G.x * 0.55, P ? 6.7 : 6.1, P ? 8.9 : 8.8); cl.set(G.x * 0.65, P ? 1.5 : 1.7, -10); f = (P ? 61 : 52); if (G.boss) { cp.set(G.x * 0.5, P ? 7.3 : 6.9, P ? 9.2 : 9.4); cl.set(G.x * 0.6, P ? 1.7 : 2.0, -10); f += P ? 2 : 3; } f += G.zoomT > 0 ? 12 : 0; if (G.zoomT > 0) { cp.y += 2.4; cp.z += 1.3; } if (G.jumpH > 3) { cp.y += G.y * 0.62; cl.y += G.y * 0.42; } k = G.run < 1 ? 6.5 : 11; }
+  else { cp.set(G.x * 0.55, P ? 6.7 : 6.1, P ? 8.9 : 8.8); cl.set(G.x * 0.65, P ? 1.5 : 1.7, -10); f = (P ? 61 : 52); if (G.boss) { cp.set(G.x * 0.5, P ? 7.3 : 6.9, P ? 9.2 : 9.4); cl.set(G.x * 0.6, P ? 1.7 : 2.0, -10); f += P ? 2 : 3; if (G.boss.ko) { cp.set(G.x * 0.3, 5.6, 7.6); cl.set(0, 2.7, -12); } } f += G.zoomT > 0 ? 12 : 0; if (G.zoomT > 0) { cp.y += 2.4; cp.z += 1.3; } if (G.jumpH > 3) { cp.y += G.y * 0.62; cl.y += G.y * 0.42; } k = G.run < 1 ? 6.5 : 11; }
   G.run += raw; cam.p.lerp(cp, 1 - Math.exp(-k * raw)); cam.l.lerp(cl, 1 - Math.exp(-k * raw)); cam.f = damp(cam.f, f, 5, raw); const c = E.camera; G.shake = damp(G.shake || 0, 0, 7, raw); const s = (G.shake || 0) * 0.22; c.position.set(cam.p.x + rand(-s, s), cam.p.y + rand(-s, s), cam.p.z); c.up.set(clamp(-G.vx * 0.0018, -0.05, 0.05) * (playing ? 1 : 0), 1, 0); c.lookAt(cam.l); c.fov = cam.f; c.updateProjectionMatrix();
   fxp.scale.value = E.h * E.dpr / (2 * Math.tan(cam.f * Math.PI / 360)); city.cull(G.dist); city.sky.position.set(c.position.x, 0, c.position.z);
   // moods and world curve
@@ -264,6 +288,7 @@ function visuals(raw, dt, ds) {
   if (G.zoomT > 0) city.key.color.lerp(new T.Color(0xffd9a0), 0.4);
   // Meowmallow stays out of sight in Midtown, rises over the horizon as Times Square begins, then comes closer until the fight
   if (!G.boss) { const n = clamp((G.dist - D1) / (K.BOSS_AT - D1), 0, 1), rise = clamp((G.dist - D1) / 60, 0, 1), up = menu ? 1 : Math.max(rise * rise * (3 - 2 * rise), G.lap ? 0 : 1 - G.run / 0.9), z = (menu ? -140 : -150 + n * 62) + roam.z; prowl(dt, menu); meow.root.visible = up > 0 && G.mode !== 'won' && !(ended && G.wasWin); meow.root.scale.setScalar(MEOW_SC); meow.root.position.set(-U.uBend.value.x * z * z * 0.5 + roam.x, z * z * U.uBend.value.y - (menu ? 17 : 11) - 36 * (1 - up), z); meow.root.rotation.set(0, roam.yaw, 0); meow.haze(menu ? 0.5 : 0.58 - n * 0.38); meow.u.uToast.value = 0; meow.animate(G.t, { walk: roam.w, ph: roam.ph, dir: roam.look }); }
+  showTrap(raw);
   // bones
   let n = 0; for (const e of ents) if (!e.dead && e.kind === 'bone' && n < 120) { Q.setFromEuler(Eu.set(0.25, G.t * 3.4 + e.z * 0.22, 0.5)); M.compose(v3.set(e.x, e.y + Math.sin(G.t * 4 + e.z) * 0.06, e.z), Q, one); boneMesh.setMatrixAt(n++, M); } boneMesh.count = n; boneMesh.instanceMatrix.needsUpdate = true;
   if (!playing) beams.forEach(b => b.hide()), U.uFlash.value.w *= 0.8, city.blast.intensity *= 0.8; arcs.forEach(a => { a.life -= raw; a.life > 0 ? (a.b.u.uK.value = a.life * 9) : a.b.hide(); });
@@ -339,13 +364,13 @@ function controls() {
 
 async function boot() {
   await Promise.all([document.fonts.load('400 40px "Lilita One"'), document.fonts.load('800 20px Nunito')]).catch(() => {}); await new Promise(r => setTimeout(r, 30));
-  E = G.E = new Engine($('#stage')); E.buildEnv(); city = G.city = buildCity(E.scene, E); dog = G.dog = buildDog(); heroHolder = new T.Group(); heroHolder.add(dog.root); E.scene.add(heroHolder); meow = G.meow = buildMeow(); E.scene.add(meow.root);
+  E = G.E = new Engine($('#stage')); E.buildEnv(); city = G.city = buildCity(E.scene, E); dog = G.dog = buildDog(); heroHolder = new T.Group(); heroHolder.add(dog.root); E.scene.add(heroHolder); meow = G.meow = buildMeow(); E.scene.add(meow.root); trap = buildTrap(); E.scene.add(trap.root); funnel = new Funnel(E.scene);
   fxp = new Particles(E.scene); dec = new Decals(E.scene); beams = [0, 1, 2].map(() => new Beam(E.scene)); arcs = [0, 1, 2, 3].map(() => { const b = new Beam(E.scene, 0.9); b.u.uThin.value = 1; b.u.uC1.value.set(0x8ab8ff); b.u.uC2.value.set(0xffffff); return { b, life: 0 }; });
   boneMesh = new T.InstancedMesh(props.bone(), TOY, 120); boneMesh.count = 0; boneMesh.frustumCulled = false; boneMesh.castShadow = true; E.scene.add(boneMesh); E.noMirror.push(...dec.lanes, ...dec.rings.map(r => r.m));
   if (matchMedia('(pointer: coarse)').matches) E.setTier(1); G.engine = E;
   $$('[data-i]').forEach(e => { e.innerHTML = svg(e.dataset.i) + e.innerHTML; }); fillMissions(); store(); chips('#mis'); resetRun(); board = G.board = new Board(save, store); board.wake(); dogRows(); pickDog(save.dog); controls(); Object.assign(G, { dog, pickDog, update, startRun, move, doJump: jump, tap, finish, toMenu, save, snd, takePerk, startBoss, launch, nextLap, revive, mission, pop, banner, shareCard, addGhost, placeRow, K });
   // Build every shader up front so nothing stutters mid-run
-  const warmUp = () => { const warm = [...Object.keys(GHOSTS).map(k => makeGhost(k)), ...['cab', 'cone', 'fence', 'mallow', 'heart', 'pad'].map(makeProp), makeGate('#fff', () => {})]; warm.forEach((m, i) => { m.position.set((i % 5) - 2, 1, -8); E.scene.add(m); }); beams[0].set(v3.set(0, 1, 0), v3b.set(0, 1, -5)); arcs[0].b.set(v3, v3b); dec.ring(0, 0, 0, 0xffffff); dec.lane(0, 0, 0, -4, 0.1); boneMesh.count = 1; E.render(); warm.forEach(m => { E.scene.remove(m); m.userData.pool && m.userData.pool.push(m); }); dec.lane(0, 0, 0, 1, 0); dec.rings.forEach(r => { r.t = 1; }); arcs[0].b.hide(); beams[0].hide(); };
+  const warmUp = () => { const warm = [...Object.keys(GHOSTS).map(k => makeGhost(k)), ...['cab', 'cone', 'fence', 'mallow', 'heart', 'pad'].map(makeProp), makeGate('#fff', () => {})]; warm.forEach((m, i) => { m.position.set((i % 5) - 2, 1, -8); E.scene.add(m); }); trap.root.visible = true; trap.animate(0, { open: 1 }); funnel.set(0, 1, -8, 0.5); beams[0].set(v3.set(0, 1, 0), v3b.set(0, 1, -5)); arcs[0].b.set(v3, v3b); dec.ring(0, 0, 0, 0xffffff); dec.lane(0, 0, 0, -4, 0.1); boneMesh.count = 1; E.render(); warm.forEach(m => { E.scene.remove(m); m.userData.pool && m.userData.pool.push(m); }); dec.lane(0, 0, 0, 1, 0); dec.rings.forEach(r => { r.t = 1; }); arcs[0].b.hide(); beams[0].hide(); trap.root.visible = false; funnel.set(0, 0, 0, 0); };
   const q = new URLSearchParams(location.search).get('q'); if (q !== null) { E.fixed = true; E.setTier(clamp(+q || 0, 0, 2)); }   // ?q=0, 1 or 2 fixes the picture quality
   update(0.016); warmUp(); if (!E.fixed) { const t = E.tier; E.calibrate(); if (E.tier !== t) warmUp(); } snd.init(false);
   const onTier = E.onTier; E.onTier = t => { onTier(t); if (G.mode === 'menu') setTimeout(() => { if (G.mode === 'menu') { warmUp(); E.render(); } }, 0); };
