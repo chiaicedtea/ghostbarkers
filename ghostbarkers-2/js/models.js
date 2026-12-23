@@ -19,7 +19,9 @@ export function toyMaterial(opts = {}, range = null) {
     sh.vertexShader = 'attribute vec3 aSurf; varying vec3 vSurf;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSurf=aSurf;');
     sh.fragmentShader = 'varying vec3 vSurf;\n' + sh.fragmentShader
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vSurf.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vSurf.y;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vColor.rgb*vSurf.z;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vColor.rgb*vSurf.z;')
+      .replace('#include <opaque_fragment>', `{ float nl=dot(normalize(normal),normalize(vec3(-.40,.72,.58))); vec3 tn=diffuseColor.rgb*mix(vec3(.50,.45,.62),vec3(.94,.92,.96),smoothstep(-.12,.10,nl+.10)); outgoingLight=mix(outgoingLight,tn,${range ? '0.' : '.42'}*(1.-vSurf.y)*step(vSurf.z,.01)); }
+        #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'toy' + !!range;
   return m;
@@ -30,8 +32,8 @@ export const TOY_NOFOG = toyMaterial({ fog: false });
 // ---------- Illustrated look ----------
 // The dogs are drawn like the owner's artwork: flat painted colour, one soft-edged shadow, dark ink outline.
 const TOON = fur => `{ vec3 Nn=normalize(normal), Vn=normalize(vViewPosition); float nl=dot(Nn,normalize(vec3(-.40,.72,.58)))${fur ? '+(vn(vO*vec3(24.,9.,24.))-.5)*.20+(vn(vO*vec3(60.,22.,60.))-.5)*.08' : ''};
-  vec3 dk=diffuseColor.rgb*vec3(.60,.50,.55), tn=mix(dk,diffuseColor.rgb,smoothstep(-.06,.05,nl+.10)); tn*=1.+.16*smoothstep(.70,.80,nl);
-  outgoingLight=mix(outgoingLight,tn*.96,${fur ? '.86' : '.68'})+diffuseColor.rgb*pow(1.-saturate(dot(Nn,Vn)),3.)*vec3(.35,.5,.75)*.5; }
+  vec3 dk=diffuseColor.rgb*vec3(.50,.45,.62), tn=mix(dk,diffuseColor.rgb*vec3(.94,.92,.96),smoothstep(-.12,.10,nl+.10)); tn*=1.+.14*smoothstep(.66,.86,nl); float rm=pow(1.-saturate(dot(Nn,Vn)),2.6);
+  outgoingLight=mix(outgoingLight,tn*.96,${fur ? '.74' : '.60'})+(diffuseColor.rgb*.8+.12)*rm*(vec3(.22,.32,.52)*.5+uGlowA*(.35+.5*abs(Nn.x))); }
   #include <opaque_fragment>`;
 // Marking edges break up into little pointed locks instead of a straight line
 const LOCKS = `float locks(vec2 q,float n){ float a=atan(q.x,-q.y)*n+vn(vec3(q*7.,1.))*1.4, f=fract(a); return (f<.72?f/.72:(1.-f)/.28)-.5; }
@@ -39,9 +41,9 @@ const LOCKS = `float locks(vec2 q,float n){ float a=atan(q.x,-q.y)*n+vn(vec3(q*7
 // aEx: above 0 is painted in the light colour. The head draws its markings per pixel so they stay crisp up close.
 function coatMaterial(kind) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.6 }), u = m.userData.u = { uLight: { value: new T.Color() }, uDog: { value: 0 }, uEye: { value: new T.Vector3() } };
-  m.onBeforeCompile = sh => { patchBend(sh); Object.assign(sh.uniforms, u);
+  m.onBeforeCompile = sh => { patchBend(sh); Object.assign(sh.uniforms, u, { uGlowA: U.uGlowA });
     sh.vertexShader = 'attribute float aEx; varying float vF; varying vec3 vO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vF=aEx; vO=position;');
-    sh.fragmentShader = 'uniform vec3 uLight,uEye; uniform float uDog; varying float vF; varying vec3 vO;\n' + NOISE + LOCKS + sh.fragmentShader
+    sh.fragmentShader = 'uniform vec3 uLight,uEye,uGlowA; uniform float uDog; varying float vF; varying vec3 vO;\n' + NOISE + LOCKS + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         { vec3 p=vO; float ax=abs(p.x), f=vF, e=.006, n=(vn(p*11.)-.5)*.02;` + (kind === 'head' ? `
           float k=locks(p.xy,7.5), side=smoothstep(.30,.46,ax), front=p.z+.10+k*.05; f=-1.;
@@ -58,13 +60,15 @@ function coatMaterial(kind) {
       .replace('#include <opaque_fragment>', TOON(true)); };
   m.customProgramCacheKey = () => 'coat' + kind; return m;
 }
-// Ink outline: the same shape, a touch bigger, seen from the inside
-const inkMats = {};
-function inkMaterial(w) {
-  if (inkMats[w]) return inkMats[w]; const m = inkMats[w] = new T.MeshBasicMaterial({ color: 0x1c100d, side: T.BackSide });
-  m.onBeforeCompile = sh => { patchBend(sh); sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed=position+normalize(normal)*${w.toFixed(4)};` ); };
+// Ink outline: the same shape, a touch bigger, seen from the inside. The dogs, the cat and everything the player must react to have one.
+// Far away the line grows a little, so it never breaks up into dots.
+const INK = 0x1b1024, inkMats = {};
+function makeInk(w, opts = {}) {
+  const m = new T.MeshBasicMaterial({ color: INK, side: T.BackSide, ...opts });
+  m.onBeforeCompile = sh => { patchBend(sh); sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed=position+normalize(normal)*${w.toFixed(4)}*clamp(-(modelViewMatrix*vec4(position,1.)).z/11.,1.,2.6);`); };
   m.customProgramCacheKey = () => 'ink' + w; return m;
 }
+const inkMaterial = w => inkMats[w] ||= makeInk(w);
 
 // ---------- The dogs ----------
 // Four friends share one skeleton, one uniform and one set of moves. Only looks differ, so scores stay fair.
@@ -134,7 +138,7 @@ function clothMaterial(sleeve) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, envMapIntensity: 0.8 });
   m.onBeforeCompile = sh => {
     patchBend(sh); sh.vertexShader = 'varying vec3 vO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vO=position;');
-    sh.fragmentShader = 'varying vec3 vO; uniform mat3 normalMatrix; float ink=0., shine=0.;\n' + NOISE + `
+    sh.uniforms.uGlowA = U.uGlowA; sh.fragmentShader = 'uniform vec3 uGlowA; varying vec3 vO; uniform mat3 normalMatrix; float ink=0., shine=0.;\n' + NOISE + `
       float seg(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.)); }
       float seg2(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return -((p.x-a.x)*d.y-(p.y-a.y)*d.x)/length(d); }
       float dash(float d,float along){ return smoothstep(.0065,.003,abs(d))*step(.35,fract(along*26.)); }
@@ -215,7 +219,7 @@ export function buildDog() {
   P.eyes = [-1, 1].map(() => { const e = new T.Group(), m = new T.Mesh(eyeGeo, TOY); m.scale.set(1, 1.06, 0.42); e.add(m); head.add(e); return e; });
   const face = add(blank, TOY, head); P.happy = add(blank, TOY, head); P.happy.visible = false; P.mouth = add(blank, TOY, head);
   // Nose, smile and closed happy eyes, laid onto this dog's own face
-  const faceGeo = id => { const D = DOGS[id], INK = 0x1c100d, on = (x, y, out = 0.004) => new T.Vector3(x, y, headAt(id, x, y) + out), tube = (pts, r) => new T.TubeGeometry(new T.CatmullRomCurve3(pts), 24, r, 6), f = new Parts(), ny = D.nose, my = D.mouth, w = D.wide, nz = headAt(id, 0, ny);
+  const faceGeo = id => { const D = DOGS[id], on = (x, y, out = 0.004) => new T.Vector3(x, y, headAt(id, x, y) + out), tube = (pts, r) => new T.TubeGeometry(new T.CatmullRomCurve3(pts), 24, r, 6), f = new Parts(), ny = D.nose, my = D.mouth, w = D.wide, nz = headAt(id, 0, ny);
     f.add(G.ball(22, 14), INK, { at: [0, ny, nz + 0.010], sc: [0.082, 0.058, 0.046], rough: 0.9 }).add(G.ball(22, 14), 0x35262b, { at: [0, ny + 0.002, nz + 0.022], sc: [0.066, 0.043, 0.040], rough: 0.35 }).add(G.ball(10, 8), 0xffffff, { at: [-0.018, ny + 0.026, nz + 0.054], rot: [-0.5, 0, 0.15], sc: [0.026, 0.010, 0.006], glow: 0.9 });
     f.add(tube([on(0, ny - 0.045), on(0, (ny + my) / 2 - 0.02), on(0, my + 0.004)], 0.0085), INK, { rough: 0.9 }); [-1, 1].forEach(s => { f.add(tube([on(0, my + 0.004), on(s * w * 0.30, my - 0.022), on(s * w * 0.66, my - 0.020), on(s * w * 0.94, my + 0.006), on(s * w * 1.06, my + 0.032)], 0.0098), INK, { rough: 0.9 }); f.add(G.ball(8, 6), INK, { at: on(s * w * 1.06, my + 0.032).toArray(), sc: 0.0105, rough: 0.9 }); });
     const h = new Parts(), [ex, ey, er] = D.eye; [-1, 1].forEach(s => h.add(tube([-1, -0.55, 0, 0.55, 1].map(k => on(s * ex + k * er * 0.95, ey - 0.03 + 0.085 * (1 - k * k), 0.010)), 0.0165), INK, { rough: 0.9 }));
@@ -361,13 +365,13 @@ function puffMat() {
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float n=vn(vO*2.6)*.65+vn(vO*7.)*.35; diffuseColor.rgb*=.80; float t=smoothstep(1.0-uToast*1.15,1.35-uToast*1.15,n+.22)*step(vE,.5);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.29,.08),t*.92); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.22,.09,.04),smoothstep(.55,1.,t)*smoothstep(.62,.95,n)*uToast); }`)
-      .replace('#include <opaque_fragment>', `{ float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.4); outgoingLight+=diffuseColor.rgb*(rim*vec3(.8,.85,1.3)*.9+vec3(.10,.07,.11)); outgoingLight+=vec3(1.5,.8,.4)*uHit*(.12+rim); outgoingLight=mix(outgoingLight,uFogColor*1.5,uHaze); }
+      .replace('#include <opaque_fragment>', `{ float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.4); outgoingLight+=diffuseColor.rgb*(rim*vec3(.8,.85,1.3)*.9+vec3(.10,.07,.11)); outgoingLight+=vec3(1.5,.8,.4)*uHit*(.12+rim); float nl=dot(normalize(normal),normalize(vec3(-.40,.72,.58))); outgoingLight=mix(outgoingLight,diffuseColor.rgb*mix(vec3(.52,.48,.70),vec3(.96),smoothstep(-.16,.12,nl+.08)),.34*(1.-uHit)); outgoingLight=mix(outgoingLight,uFogColor*1.5,uHaze); }
         #include <opaque_fragment>`); };
   return m;
 }
 export function buildMeow() {
-  const W = [1, 0.985, 0.955], PK = rgb(0xffa3c0), root = new T.Group(), mat = puffMat(), P = { root, u: mat.userData.u };
-  const mesh = (f, lo, hi, h, paint) => { const m = new T.Mesh(sculpt(f, lo, hi, h, paint || ((x, y, z, o) => mixc(o, W, 1))), mat); m.frustumCulled = false; m.castShadow = true; return m; };
+  const W = [1, 0.985, 0.955], PK = rgb(0xffa3c0), root = new T.Group(), mat = puffMat(), P = { root, u: mat.userData.u }, ink = makeInk(0.017, { fog: false }), inkOf = g => { const o = new T.Mesh(g, ink); o.frustumCulled = false; return o; };
+  const mesh = (f, lo, hi, h, paint) => { const m = new T.Mesh(sculpt(f, lo, hi, h, paint || ((x, y, z, o) => mixc(o, W, 1))), mat); m.frustumCulled = false; m.castShadow = true; m.add(inkOf(m.geometry)); return m; };
   P.body = new T.Group(); root.add(P.body);
   P.body.add(mesh((x, y, z) => { let d = S.ell(x, y - 0.62, z, 1.0, 0.58, 0.88); d = S.un(d, S.ell(x, y - 1.22, z, 1.06, 0.50, 0.92), 0.07); d = S.un(d, S.ell(x, y - 1.76, z, 0.90, 0.42, 0.78), 0.07); return d; }, [-1.3, -0.1, -1.1], [1.3, 2.35, 1.1], 0.085,
     (x, y, z, o) => { mixc(o, W, 1); mixc(o, [1, 0.88, 0.9], 0.7 * smooth(0.6, 0.35, Math.hypot(x, (y - 1.05) * 0.8)) * smooth(0.3, 0.6, z)); }));
@@ -386,7 +390,7 @@ export function buildMeow() {
   f.add(G.box(0.86, 0.09, 0.72, 0.03), 0xc98a45, { at: [0.0, 0.66, 0], rot: [0, 0, -0.1], rough: 0.85 }).add(G.box(0.78, 0.09, 0.64, 0.03), 0x4a2413, { at: [0.01, 0.75, 0], rot: [0, 0, -0.1], rough: 0.25 }).add(G.box(0.76, 0.12, 0.62, 0.05), 0xfff6ea, { at: [0.02, 0.85, 0], rot: [0, 0, -0.1] }).add(G.box(0.86, 0.09, 0.72, 0.03), 0xd6994f, { at: [0.03, 0.95, 0], rot: [0, 0.12, -0.1], rough: 0.85 });
   const fm = new T.Mesh(f.build(), TOY_NOFOG); fm.frustumCulled = false; h.add(fm);
   const c = new Parts().add(G.tor(0.72, 0.09), 0xff3b5c, { at: [0, 2.08, 0.04], rot: [Math.PI / 2, 0, 0], sc: [1, 0.88, 1], rough: 0.5 }).add(G.ball(), 0xffc93c, { at: [0, 1.96, 0.76], sc: 0.17, metal: 0.9, rough: 0.2, glow: 0.25 }).add(G.box(0.18, 0.03, 0.05, 0.01), 0x3a2410, { at: [0, 1.93, 0.92] }); const cm = new T.Mesh(c.build(), TOY_NOFOG); cm.frustumCulled = false; P.body.add(cm);
-  P.haze = v => { P.u.uHaze.value = v; };
+  P.haze = v => { P.u.uHaze.value = v; ink.color.set(INK).lerp(U.uFogColor.value, Math.min(1, v * 1.5)); };
   // walk: 0 standing .. 1 full stride. ph: place in the stride (whole numbers are left footfalls). Feet stay planted while they carry weight.
   P.stride = 0.36; P.duty = 0.62;
   P.animate = (t, { mood = 'idle', slam = 0, dir = 0, walk = 0, ph = 0 }) => {
@@ -426,6 +430,7 @@ export const props = {
   pad: () => mk('pad', () => { const p = new Parts().add(G.cyl(0.98, 1.05, 0.09, 36), 0x2a3150, { at: [0, 0.045, 0], metal: 0.8, rough: 0.35 }).add(G.tor(0.86, 0.07, 6.2832, 36, 10), 0x5effdc, { at: [0, 0.10, 0], rot: [Math.PI / 2, 0, 0], glow: 3.5 }); [0, 1].forEach(i => p.add(G.extr('chev', [[-0.5, -0.12], [0, 0.34], [0.5, -0.12], [0.5, -0.36], [0, 0.10], [-0.5, -0.36]], 0.05, 0), 0xffe27a, { at: [0, 0.12, 0.18 - i * 0.42], rot: [-Math.PI / 2, 0, 0], sc: 0.8, glow: 3 })); return p.build(); }),
   bone: () => mk('bone', () => { const g = sculpt((x, y, z) => { let d = S.cap(x, y, z, -0.24, 0, 0, 0.24, 0, 0, 0.085); d = S.un(d, S.sph(Math.abs(x) - 0.27, Math.abs(y) - 0.10, z, 0.125), 0.05); return d; }, [-0.5, -0.32, -0.2], [0.5, 0.32, 0.2], 0.045); return new Parts().add(g, 0xffcf5e, { metal: 0.55, rough: 0.22, glow: 0.42 }).build(); }),
   heart: () => mk('heart', () => new Parts().add(sculpt((x, y, z) => S.un(S.cap(Math.abs(x), y, z, 0, -0.32, 0, 0.21, 0.12, 0, 0.09, 0.235), 9, 0.02), [-0.6, -0.55, -0.35], [0.6, 0.5, 0.35], 0.055), 0xff3560, { rough: 0.15, glow: 0.9 }).build()),
-  mallow: () => mk('mallow', () => new Parts().add(G.box(1.25, 1.05, 1.25, 0.4, 5), 0xfffaf2, { rough: 0.65, glow: 0.1 }).add(G.ball(14, 10), 0x2a1238, { at: [-0.22, 0.12, 0.6], sc: [0.07, 0.11, 0.05] }).add(G.ball(14, 10), 0x2a1238, { at: [0.22, 0.12, 0.6], sc: [0.07, 0.11, 0.05] }).add(G.ball(10, 8), 0xff9ab8, { at: [-0.38, -0.05, 0.57], sc: [0.09, 0.05, 0.05] }).add(G.ball(10, 8), 0xff9ab8, { at: [0.38, -0.05, 0.57], sc: [0.09, 0.05, 0.05] }).build()),
+  mallow: () => mk('mallow', () => new Parts().add(G.box(1.35, 1.15, 1.35, 0.42, 5), 0xffe9c8, { rough: 0.65, glow: 0.25 }).add(G.box(0.42, 1.19, 1.39, 0.18, 4), 0xe07a24, { at: [-0.5, 0, 0], rough: 0.7, glow: 0.35 }).add(G.box(0.42, 1.19, 1.39, 0.18, 4), 0xe07a24, { at: [0.5, 0, 0], rough: 0.7, glow: 0.35 }).add(G.ball(14, 10), 0x2a1238, { at: [-0.22, 0.12, 0.6], sc: [0.07, 0.11, 0.05] }).add(G.ball(14, 10), 0x2a1238, { at: [0.22, 0.12, 0.6], sc: [0.07, 0.11, 0.05] }).add(G.ball(10, 8), 0xff9ab8, { at: [-0.38, -0.05, 0.57], sc: [0.09, 0.05, 0.05] }).add(G.ball(10, 8), 0xff9ab8, { at: [0.38, -0.05, 0.57], sc: [0.09, 0.05, 0.05] }).build()),
 };
-export function makeProp(name) { const m = new T.Mesh(props[name](), TOY); m.castShadow = true; m.frustumCulled = false; return m; }
+const INKED = { cab: 0.020, cone: 0.016, fence: 0.016, mallow: 0.030, heart: 0.018 };
+export function makeProp(name) { const m = new T.Mesh(props[name](), TOY), w = INKED[name]; m.castShadow = true; m.frustumCulled = false; if (w) { const o = new T.Mesh(m.geometry, inkMaterial(w)); o.frustumCulled = false; m.add(o); } return m; }

@@ -16,7 +16,7 @@ export const THEMES = [
 ];
 
 // ---------- Neon sign artwork ----------
-// Pictures only, no words: players come from all over the world. Each drawing fits a 200 x 200 square around 0, 0.
+// Pictures only, no words, because players come from all over the world. The one exception is the studio's own name. Each drawing fits a 200 x 200 square around 0, 0.
 const PIC = {
   pizza: (x, L, F) => { F('#ffb347', p => { p.moveTo(-82, -52); p.quadraticCurveTo(0, -104, 82, -52); p.lineTo(0, 92); p.closePath(); }); F('#ffe08a', p => { p.moveTo(-62, -40); p.quadraticCurveTo(0, -76, 62, -40); p.lineTo(0, 74); p.closePath(); }); [[-22, -30, 15], [24, -26, 14], [2, 16, 14]].forEach(([a, b, r]) => F('#ff4a3a', p => p.arc(a, b, r, 0, 7))); },
   doghouse: (x, L, F) => { F('#ffcf8a', p => p.rect(-60, -18, 120, 100)); F('#ff4f5e', p => { p.moveTo(-90, -12); p.lineTo(0, -92); p.lineTo(90, -12); p.lineTo(74, 6); p.lineTo(0, -58); p.lineTo(-74, 6); p.closePath(); }); F('#2a1420', p => { p.moveTo(-30, 82); p.lineTo(-30, 28); p.arc(0, 28, 30, Math.PI, 0); p.lineTo(30, 82); p.closePath(); }); bone(F, 0, -22, 0.36, '#fff6e6'); },
@@ -49,6 +49,18 @@ function signAtlas() {
     x.strokeStyle = fg; x.lineWidth = 9; x.strokeRect(X + 14, Y + 14, 484, 228); const st = 450 / pics.length; pics.forEach((n, k) => { const mid = pics.length === 3 && k === 1; draw(n, X + 31 + st * (k + 0.5), Y + 128, mid ? 0.92 : pics.length === 3 ? 0.66 : 0.86, fg); }); });
   tall.forEach(([pics, fg], i) => { const X = 1024 + (i % 4) * 256, Y = (i >> 2) * 512; x.fillStyle = '#0c0a22'; x.fillRect(X, Y, 256, 512); x.strokeStyle = fg; x.lineWidth = 12; x.beginPath(); x.roundRect(X + 20, Y + 16, 216, 480, 40); x.stroke(); const st = 450 / pics.length; pics.forEach((n, k) => draw(n, X + 128, Y + 31 + st * (k + 0.5), pics.length > 1 ? 0.86 : 1.05, fg)); });
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
+// La La Corgi Studios neon: a wide board (top half) and a tall one (bottom half), glowing tubes on dark glass
+function brandAtlas() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const x = c.getContext('2d'); x.lineJoin = x.lineCap = 'round'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#0b0820'; x.fillRect(0, 0, 1024, 1024);
+  const glow = (col, w, f) => { x.save(); x.strokeStyle = col; x.shadowColor = col; x.shadowBlur = 16; x.lineWidth = w; f(); x.restore(); };
+  const word = (t, X, Y, size, col) => { x.font = `400 ${size}px "Lilita One"`; glow(col, size * 0.20, () => x.strokeText(t, X, Y)); x.fillStyle = '#fff4dc'; x.fillText(t, X, Y); };
+  const pic = (n, X, Y, k) => { x.save(); x.translate(X, Y); x.scale(k, k); const F = (col, f, line = 12) => { x.beginPath(); f(x); if (line) { x.strokeStyle = 'rgba(8,5,24,.85)'; x.lineWidth = line; x.stroke(); } x.fillStyle = col; x.fill(); }, L = (col, w, f) => { x.beginPath(); f(x); x.strokeStyle = col; x.lineWidth = w; x.stroke(); }; PIC[n](x, L, F, '#ffd257'); x.restore(); };
+  const frame = (X, Y, w, h, a, b) => { glow(a, 11, () => { x.beginPath(); x.roundRect(X + 20, Y + 20, w - 40, h - 40, 46); x.stroke(); }); glow(b, 5, () => { x.beginPath(); x.roundRect(X + 40, Y + 40, w - 80, h - 80, 30); x.stroke(); }); };
+  frame(0, 0, 1024, 512, '#ff3f9a', '#3affd8'); pic('dog', 182, 262, 1.28); word('La La Corgi', 648, 196, 134, '#e8480f'); word('STUDIOS', 648, 348, 116, '#0a9c8c');
+  frame(0, 512, 384, 512, '#ffb03a', '#ff3f9a'); pic('dog', 192, 634, 0.74); word('La La', 192, 762, 104, '#e8480f'); word('Corgi', 192, 862, 104, '#e8480f'); word('STUDIOS', 192, 948, 62, '#0a9c8c');
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 function skyMesh() {
@@ -175,11 +187,16 @@ export function buildCity(scene, engine) {
   // Neon signs
   const atlas = signAtlas(), signGeo = new T.PlaneGeometry(1, 1), signs = [], uvw = i => [(i % 2) * .25, 1 - ((i >> 1) + 1) * .25, .25, .25], uvt = i => [.5 + (i % 4) * .125, 1 - ((i >> 2) + 1) * .5, .125, .5];
   const add = (range, x, y, z, w, h, ry, uv) => signs.push({ range, x, y, z, w, h, ry, uv });
+  // The studio's name, always in sight: about one board every two seconds, turned towards the player
+  const LA = [0, .5, 1, .5], LB = [0, 0, .375, .5], brand = brandAtlas(), named = (range, x, y, z, w, tall) => signs.push({ range, x, y, z, w, h: tall ? w * 1.333 : w / 2, ry: x > 0 ? -.32 : .32, uv: tall ? LB : LA, brand: true });
+  for (let z = 18, i = 0; z < LOOP; z += 38, i++) { const s = i & 1 ? -1 : 1; named(0, s * 7.9, i % 3 === 2 ? 6.4 : 7.2, z, i % 3 === 2 ? 3.6 : 6.2, i % 3 === 2); named(1, -s * 7.4, i % 3 === 1 ? 7.0 : 8.4, z + 10, i % 3 === 1 ? 4.2 : 7.0, i % 3 === 1); }
+  // and hung right across the street, where a narrow phone screen shows it whole
+  for (let z = 122; z < LOOP; z += 95) [0, 1].forEach(r => signs.push({ range: r, x: 0, y: 11.3, z: z + r * 20, w: 10, h: 5, ry: 0, uv: LA, brand: true }));
   let k = 0; for (const s of [-1, 1]) { for (let z = 8; z < LOOP; z += 23) add(0, s * 8.5, R(6.5, 10), z + R(0, 8) + (s > 0 ? 9 : 0), 1.9, 3.8, 0, uvt(k++ % 8)); for (let z = 12; z < LOOP; z += 46) add(0, s * 8.9, R(5.2, 6), z + (s > 0 ? 20 : 0), 3.4, 1.7, -s * .35, uvw(k++ % 8));
     for (let z = 4; z < LOOP; z += 13) { const b = rnd() < .5; add(1, s * (b ? 8.0 : 8.6), R(7, 22), z + (s > 0 ? 6 : 0), b ? 6.4 : 2.5, b ? 3.2 : 5, b ? -s * .5 : 0, b ? uvw(k++ % 8) : uvt(k++ % 8)); } for (let z = 0; z < LOOP; z += 20) add(1, s * 9.4, R(12, 20), z + 5, 11, 5.5, -s * Math.PI / 2 * .8, uvw(k++ % 8)); }
-  [[v2(-FAR, D1), 0], [v2(D1 - 30, D2), 1]].forEach(([range, idx]) => { const L = signs.filter(q => q.range === idx), g = signGeo.clone(), a = new Float32Array(L.length * 4), m = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { map: { value: atlas } },
+  [[v2(-FAR, D1), 0], [v2(D1 - 30, D2), 1], [v2(-FAR, D1), 0, true], [v2(D1 - 30, D2), 1, true]].forEach(([range, idx, own]) => { const L = signs.filter(q => q.range === idx && !!q.brand === !!own), g = signGeo.clone(), a = new Float32Array(L.length * 4), m = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { map: { value: own ? brand : atlas }, uAmp: { value: own ? .52 : 1 } },
       vertexShader: `attribute vec4 aUv; varying vec2 vU,vQ; varying float vD,vI; uniform vec2 uRange; ${BEND_GLSL} void main(){ vQ=uv; vU=aUv.xy+uv*aUv.zw; vec4 q=instanceMatrix*vec4(position,1.); float iz=instanceMatrix[3].z,nz=wrapZ(iz),s=uScroll-nz; q.z+=nz-iz; vI=iz; if(s<uRange.x||s>uRange.y) q=vec4(0.,-9999.,0.,1.); vec4 w=modelMatrix*q; w.xyz=bendWorld(w.xyz); vec4 mv=viewMatrix*w; vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
-      fragmentShader: `varying vec2 vU,vQ; varying float vD,vI; uniform sampler2D map; uniform vec3 uFogColor; uniform vec2 uFogRange; uniform float uTime; void main(){ vec3 c=texture2D(map,vU).rgb; float fl=.88+.12*sin(uTime*3.+vI*2.)-.5*step(.985,sin(uTime*1.7+vI*7.)*sin(uTime*23.+vI)); float sw=smoothstep(.12,0.,abs(fract(vQ.x*.6+vQ.y*.2-uTime*.22+vI*.1)-.5)); c=c*c*3.3*fl+c*sw*1.2; c*=gl_FrontFacing?1.:.15; c=mix(c,uFogColor,smoothstep(uFogRange.x*1.2,uFogRange.y,vD)); gl_FragColor=vec4(c,1.); }` });
+      fragmentShader: `varying vec2 vU,vQ; varying float vD,vI; uniform sampler2D map; uniform vec3 uFogColor; uniform vec2 uFogRange; uniform float uTime,uAmp; void main(){ vec3 c=texture2D(map,vU).rgb; float fl=.88+.12*sin(uTime*3.+vI*2.)-.5*step(.985,sin(uTime*1.7+vI*7.)*sin(uTime*23.+vI)); float sw=smoothstep(.12,0.,abs(fract(vQ.x*.6+vQ.y*.2-uTime*.22+vI*.1)-.5)); c=c*c*3.3*uAmp*mix(1.,fl,uAmp)+c*sw*1.2*uAmp*uAmp; c*=gl_FrontFacing?1.:.15; c=mix(c,uFogColor,smoothstep(uFogRange.x*1.2,uFogRange.y,vD)); gl_FragColor=vec4(c,1.); }` });
     Object.keys(U).forEach(q => { m.uniforms[q] = U[q]; }); m.uniforms.uRange = { value: range }; const im = new T.InstancedMesh(g, m, L.length), o = new T.Object3D();
     L.forEach((q, i) => { o.position.set(q.x, q.y, -q.z); o.rotation.set(0, q.ry, 0); o.scale.set(q.w, q.h, 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); a.set(q.uv, i * 4); }); g.setAttribute('aUv', new T.InstancedBufferAttribute(a, 4)); im.frustumCulled = false; scene.add(im); });
   // Lamps (all districts)
