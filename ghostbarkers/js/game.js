@@ -18,10 +18,10 @@ const PERKS = { power: '#ff7a2f', twin: '#1fc7a8', chain: '#4a7dff', magnet: '#e
 const PICON = { double: 'star', zoomer: 'paw' }, PNUM = { double: '\u00d72', heart: '+1' }; // a few upgrades also show a number
 
 // ---------- Save ----------
-const save = { best: 0, bones: 0, dog: 'corgi', seen: false, muted: false, won: false, missions: [], mlv: {} };
+const save = { best: 0, bones: 0, dog: 'corgi', seen: false, muted: false, won: false, level: 1, lvl: 1, missions: [], mlv: {} };   // level: furthest one opened, lvl: the one picked
 try { Object.assign(save, JSON.parse(localStorage.getItem(K.SAVE_KEY) || '{}')); } catch (e) {}
 const store = () => { try { localStorage.setItem(K.SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
-delete save.outfit;
+delete save.outfit; if (save.won && save.level < 2) save.level = save.lvl = 2;
 if (!K.DOGS.some(d => d.id === save.dog)) save.dog = 'corgi';
 
 // ---------- World ----------
@@ -100,7 +100,7 @@ function hud() {
   set('z', Math.round((G.zoomT > 0 ? G.zoomT / K.ZOOM_TIME : G.zoom / 100) * 60), v => { $('#zoom u').style.transform = `scaleX(${v / 60})`; });
   const full = G.zoom >= 100 && G.zoomT <= 0; set('zf', full, v => $('#zoom').classList.toggle('full', v)); if (board.on && G.score > rivalS) { const r = board.rival(G.score), e = $('#rival'); e.className = r ? 'on' : ''; delete shown.rn; if (r) { e.innerHTML = board.chip(r); if (rivalS > 0) { void e.offsetWidth; e.className = 'on hop'; snd.gate(); } } rivalS = r ? r.s : Infinity; }
   set('rn', rivalS > 0 && G.score > rivalS * 0.6, v => $('#rival').classList.toggle('near', v));   // the next player up only appears once they can be caught
-  set('bn', G.bones, v => { $('#bones b').textContent = v.toLocaleString(); if (v) $('#bones').animate([{ transform: 'scale(1.22)' }, { transform: 'none' }], 160); }); set('lp', G.lap, v => { $('#lap').innerHTML = v ? svg('retry') + (v + 1) : ''; });
+  set('bn', G.bones, v => { $('#bones b').textContent = v.toLocaleString(); if (v) $('#bones').animate([{ transform: 'scale(1.22)' }, { transform: 'none' }], 160); }); set('lp', G.lap, v => { $('#lap').innerHTML = v ? svg(SHOWN[G.place][0][0][0]) + (v + 1) : ''; });
   set('ub', G.bones > 0, v => $('#bones').classList.toggle('wait', !v)); set('uz', G.zoom > 0 || G.zoomT > 0 || !(G.tut >= 0), v => $('#zoom').classList.toggle('wait', !v));   // counters show up once there is something to count
   if (hintKey && project(G.x, 0, 0, scr)) set('hx', Math.round(scr.x - innerWidth / 2), v => $('#hint').style.setProperty('--x', v + 'px'));
   set('tr', Math.round(clamp(G.dist / K.BOSS_AT, 0, 1) * 200), v => { $('#track u').style.width = v / 2 + '%'; });
@@ -190,7 +190,7 @@ function trapBoss(B, dt, Z) {
     meow.root.visible = false; meow.root.rotation.z = 0; U.uSuck.value.w = 0; meow.shadow(true); snd.clank(); snd.boom(); snd.win(); G.shake = 1.4; E.fx.flash.setRGB(0.6, 0.6, 0.5); buzz([80, 40, 140]);
     for (let i = 0; i < 60; i++) fxp.emit(rand(-0.6, 0.6), rand(0.6, 1.2), TRAP_Z, rand(-9, 9), rand(3, 15), rand(-3, 12), rand(0.25, 0.7), rand(0.8, 1.6), pick([0xfffaf0, 0xfff0dc, 0xf2b46a, 0xffd3e0]), 1, 1, 17); for (let i = 0; i < 16; i++) fxp.emit(rand(-0.8, 0.8), 0.8, TRAP_Z, rand(-3, 3), rand(1, 6), rand(-1, 3), rand(1.4, 2.8), rand(0.8, 1.6), 0xdfe8ff, 2);
     for (let i = 0; i < 40; i++) addEnt({ kind: 'bone', x: rand(-0.6, 0.6), y: rand(1, 2), z: TRAP_Z, fly: rand(0.4, 1.4), vx: rand(-7, 7), vy: rand(5, 14) }); dec.ring(0, 0.1, TRAP_Z, 0xffe0b0, 30, 0.9);
-    G.mode = 'won'; G.wonT = 0; G.tsTarget = 1; snd.stop(); G.inv = 99; body.classList.remove('boss'); body.classList.add('won'); banner(['crown', '#ffd257']); mission('cat');
+    G.mode = 'won'; G.wonT = 0; G.tsTarget = 1; snd.stop(); G.inv = 99; body.classList.remove('boss'); body.classList.add('won'); banner(['crown', '#ffd257']); mission('cat'); if (!G.sim) openNext();
   }
 }
 // Where the trap is: flying out, on the street, then hopping back to sit by the dog, still rattling
@@ -351,11 +351,27 @@ function visuals(raw, dt, ds) {
   G.shown = G.score - G.shown < 2 ? G.score : damp(G.shown, G.score, 14, raw); if (playing || G.mode === 'won') hud(); updPops(raw);
 }
 
+// ---------- Levels ----------
+// Three places. The next one opens when the giant cat is beaten in the one before (owner, 2026-12-23).
+// ?round=2 or ?round=3 opens them for testing, but not on the real site.
+const TRY = location.hostname === 'play.lalacorgi.com' ? 0 : clamp(+new URLSearchParams(location.search).get('round') || 0, 0, K.LEVELS);
+if (TRY) save.lvl = TRY;
+const opened = () => Math.max(save.level, TRY), level = () => clamp(save.lvl, 1, opened());
+let justOpened = 0;
+function openNext() { save.won = true; const n = Math.min(K.LEVELS, placeOf(G.lap) + 2); if (n > save.level) { save.level = n; justOpened = n; } save.lvl = Math.min(n, opened()); store(); levelRows(); }
+function levelRows() { $$('.levels').forEach(e => { e.innerHTML = Array.from({ length: K.LEVELS }, (_, i) => { const n = i + 1, ok = n <= opened(); return `<button data-lv="${n}" class="l${n}${ok ? '' : ' shut'}${n === level() ? ' on' : ''}${n === justOpened ? ' new' : ''}" aria-pressed="${n === level()}" aria-label="Level ${n}${ok ? '' : ', locked. Beat the giant cat in level ' + i + ' first'}">${svg(SHOWN[i][0][0][0])}<b>${n}</b>${ok ? '' : `<s>${svg('lock')}</s>`}</button>`; }).join(''); }); }
+function pickLevel(n, b) {
+  if (n > opened()) { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); snd.init(); snd.swish(); toast('lock', `<b>${opened()}</b>${svg('cat')}<span>${word('win')}</span>`); return; }
+  if (G.mode === 'end') { if (G.result.win && n === placeOf(G.lap) + 2) return nextLap(); save.lvl = n; store(); return startRun(); }   // on the results card a level starts right away
+  save.lvl = n; justOpened = 0; store(); levelRows(); snd.init(); snd.bark(); G.cheer = 0.9; menuPlace();
+}
+// The menu shows the place that is picked
+function menuPlace() { setPlace(level() - 1); city.setMood(moodF = 0); }
+
 // ---------- Run flow ----------
 let board, rivalS = -1;
 const setMode = c => { ['menu', 'play', 'end', 'boss', 'locked', 'won', 'paused', 'rev', 'lapnext'].forEach(k => k !== 'play' && body.classList.remove(k)); body.classList.toggle('play', c === 'play'); c && body.classList.add(c); };
-const ROUND = clamp(+new URLSearchParams(location.search).get('round') || 1, 1, 3);   // ?round=2 or 3 in the address starts there, to try a place without beating the boss first
-function startRun() { snd.init(); resetRun(); if (ROUND > 1 && !G.sim) { G.lap = ROUND - 1; G.tut = -1; G.nextRow = 60; setPlace(placeOf(G.lap)); city.setMood(moodF = 0); } G.mode = 'play'; G.speed = 12; G.wasWin = false; setMode('play'); if (!G.sim) board.begin(); rivalS = -1; hint(''); snd.zoom = false; snd.level = 1; snd.bpm = 114; snd.start(); snd.muffle(false); snd.soon(() => snd.bark()); meow.root.visible = true; for (const k in shown) delete shown[k]; if (G.sim) return; dec.ring(0, 0.07, 0, 0xffe2a8, 7, 0.5); if (G.lap) roundSign(); }
+function startRun() { snd.init(); resetRun(); if (level() > 1 && !G.sim) { G.lap = level() - 1; G.tut = -1; G.nextRow = 60; setPlace(placeOf(G.lap)); city.setMood(moodF = 0); } G.mode = 'play'; G.speed = 12; G.wasWin = false; setMode('play'); if (!G.sim) board.begin(); rivalS = -1; hint(''); snd.zoom = false; snd.level = 1; snd.bpm = 114; snd.start(); snd.muffle(false); snd.soon(() => snd.bark()); meow.root.visible = true; for (const k in shown) delete shown[k]; if (G.sim) return; dec.ring(0, 0.07, 0, 0xffe2a8, 7, 0.5); if (G.lap) roundSign(); }
 // Second chance: spend bones to get back up. Not offered if you can't afford it.
 function offerRevive() {
   const cost = K.REVIVE_COST[G.revives], have = save.bones + G.bones - G.banked; if (G.sim || !cost || have < cost || G.dist + G.lap * K.BOSS_AT < 120) return false;
@@ -373,15 +389,15 @@ function nextLap() {
 }
 function finish(win) {
   if (G.over) return; G.over = true; G.jump = G.y = 0; body.classList.remove('rev'); if (win) G.clearedAll = true; G.mode = 'end'; G.wasWin = win; snd.beam(false); const score = Math.round(G.score), stars = win || G.clearedAll ? 3 : G.dist < K.DISTRICTS[0].length ? 1 : 2, old = save.best; G.result = { win, score, stars, district: G.boss ? 3 : G.district, dist: G.dist };
-  if (G.sim) return; save.best = Math.max(old, score); save.bones += G.bones - G.banked; G.banked = G.bones; if (win) save.won = true; store(); setMode('end'); body.classList.add('locked'); setTimeout(() => body.classList.remove('locked'), 650);
-  board.submit(score); save.missions = save.missions.filter(m => !m.done); fillMissions(); store(); body.classList.toggle('lapnext', win); const np = placeOf(G.lap + 1); $('#again').innerHTML = win ? svg('next') + `<b>${G.lap + 2}</b>${svg(SHOWN[np][0][0][0])}` : svg('retry'); if (win) setTimeout(() => openPlace(city, np), 1300);   // build the next place while the stars land
+  if (G.sim) return; save.best = Math.max(old, score); save.bones += G.bones - G.banked; G.banked = G.bones; if (!win) save.lvl = Math.min(placeOf(G.lap) + 1, opened()); store(); levelRows(); setMode('end'); body.classList.add('locked'); setTimeout(() => body.classList.remove('locked'), 650);
+  board.submit(score); save.missions = save.missions.filter(m => !m.done); fillMissions(); store(); body.classList.toggle('lapnext', win); const np = placeOf(G.lap + 1); $('#again').innerHTML = win ? svg('next') + `<b>${G.lap + 2}</b>${svg(SHOWN[np][0][0][0])}` : svg('retry') + (opened() > 1 ? `<b>${level()}</b>` : ''); if (win) setTimeout(() => openPlace(city, np), 1300);   // build the next place while the stars land
   $$('#stars b').forEach((b, i) => { b.className = ''; if (i < stars) setTimeout(() => { b.className = 'on'; snd.bone(i * 2); }, 260 + i * 220); });
   const eb = $('#ebest'), nb = score > old; eb.className = nb ? 'nb' : ''; eb.innerHTML = nb ? svg('crown') : `${svg('crown')}<i><u style="transform:scaleX(${clamp(score / old, 0, 1)})"></u></i>${old.toLocaleString()}`;
   const t0 = performance.now(), sc = $('#escore'); (function roll() { const k = Math.min(1, (performance.now() - t0) / 800); sc.textContent = Math.round(score * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1 && G.mode === 'end') requestAnimationFrame(roll); })();
   $('#eg').textContent = G.busts; $('#ec').textContent = G.maxCombo; $('#eb').textContent = '+' + G.bones;
-  $('#tee').src = K.SHIRT_IMG; const won3 = stars === 3; body.classList.toggle('won', won3); const off = word('off').replace('#', K.DISCOUNT_LABEL.replace(/[^0-9]/g, '')); $('#ctext').innerHTML = `<span>${word('tee')}</span><b>${off}${won3 ? '' : svg('lock')}</b>${won3 ? '' : `<i>${svg('cat')}${word('win')}</i>`}`; $('#copy').innerHTML = K.DISCOUNT_CODE + svg('copy');
+  $('#tee').src = K.SHIRT_IMG; const won3 = stars === 3 || G.lap > 0; body.classList.toggle('won', won3); const off = word('off').replace('#', K.DISCOUNT_LABEL.replace(/[^0-9]/g, '')); $('#ctext').innerHTML = `<span>${word('tee')}</span><b>${off}${won3 ? '' : svg('lock')}</b>${won3 ? '' : `<i>${svg('cat')}${word('win')}</i>`}`; $('#copy').innerHTML = K.DISCOUNT_CODE + svg('copy');
 }
-function toMenu() { snd.stop(); resetRun(); G.mode = 'menu'; G.paused = false; G.x = 0; setMode('menu'); chips('#mis'); hint(''); }
+function toMenu() { snd.stop(); resetRun(); G.mode = 'menu'; G.paused = false; G.x = 0; menuPlace(); levelRows(); setMode('menu'); chips('#mis'); hint(''); }
 function pause(on) { if (on && G.mode !== 'play' && G.mode !== 'won') return; if (on === G.paused) return; G.paused = on; body.classList.toggle('paused', on); if (on) chips('#pmis'); snd.muffle(on); if (on) snd.beam(false); else { snd.init(); if (G.mode === 'play') { G.count = 1.35; delete shown.ct; } } if (on) { G.count = 0; $('#count').textContent = ''; } }
 // After a pause: 3, 2, 1, so nobody lands straight in front of a taxi
 function countdown(s) { G.count = Math.max(0, G.count - s); set('ct', Math.ceil(G.count / 0.45), v => { const e = $('#count'); e.textContent = v || ''; if (v) { e.animate([{ transform: 'scale(1.7)', opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.35 }, { transform: 'scale(.9)', opacity: 0.6 }], 440); snd.bone(6 - v * 2); } }); }
@@ -392,6 +408,7 @@ function pickDog(id, tapped) {
 }
 const nextDog = n => pickDog(K.DOGS[(K.DOGS.findIndex(d => d.id === save.dog) + n + K.DOGS.length) % K.DOGS.length].id, true);
 const dogRows = () => $$('.dogs').forEach(r => { r.innerHTML = K.DOGS.map(d => `<button data-dog="${d.id}" aria-label="${d.name}"><img alt="" src="img/${d.id}.jpg"></button>`).join(''); r.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { b.blur(); pickDog(b.dataset.dog, true); } }); });
+const levelTaps = () => $$('.levels').forEach(r => r.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { b.blur(); pickLevel(+b.dataset.lv, b); } }));
 
 // Share: a picture of your run for Stories, plus the link
 async function shareCard() {
@@ -425,12 +442,13 @@ async function boot() {
   boneMesh = new T.InstancedMesh(props.bone(), TOY, 120); boneMesh.count = 0; boneMesh.frustumCulled = false; boneMesh.castShadow = true; E.scene.add(boneMesh); E.noMirror.push(...dec.lanes, ...dec.rings.map(r => r.m));
   if (matchMedia('(pointer: coarse)').matches) E.setTier(1); G.engine = E;
   document.documentElement.lang = LANG; document.documentElement.classList.toggle('kb', KEYS); document.documentElement.classList.toggle('rtl', RTL); $('#zoom p').textContent = word('tap');
-  $$('[data-i]').forEach(e => { e.innerHTML = svg(e.dataset.i) + e.innerHTML; }); fillMissions(); store(); chips('#mis'); resetRun(); board = G.board = new Board(save, store); board.wake(); dogRows(); pickDog(save.dog); controls(); Object.assign(G, { dog, pickDog, update, startRun, move, doJump: jump, tap, finish, toMenu, save, snd, takePerk, startBoss, launch, nextLap, revive, mission, pop, banner, shareCard, addGhost, placeRow, addProp, setPlace, city, K });
+  $$('[data-i]').forEach(e => { e.innerHTML = svg(e.dataset.i) + e.innerHTML; }); fillMissions(); store(); chips('#mis'); resetRun(); board = G.board = new Board(save, store); board.wake(); dogRows(); levelRows(); levelTaps(); pickDog(save.dog); controls(); Object.assign(G, { dog, pickDog, update, startRun, move, doJump: jump, tap, finish, toMenu, save, snd, takePerk, startBoss, launch, nextLap, revive, mission, pop, banner, shareCard, addGhost, placeRow, addProp, setPlace, city, K });
   // Build every shader up front so nothing stutters mid-run
   const warmUp = () => { const warm = [...Object.keys(GHOSTS).map(k => makeGhost(k)), ...['cab', 'cone', 'fence', 'mallow', 'heart', 'pad'].map(makeProp), makeTag('#fff', () => {})]; warm.forEach((m, i) => { m.position.set((i % 5) - 2, 1, -8); E.scene.add(m); }); trap.root.visible = true; trap.animate(0, { open: 1 }); funnel.set(0, 1, -8, 0.5); beams[0].set(v3.set(0, 1, 0), v3b.set(0, 1, -5)); arcs[0].b.set(v3, v3b); dec.ring(0, 0, 0, 0xffffff); dec.lane(0, 0, 0, -4, 0.1); boneMesh.count = 1; E.render(); warm.forEach(m => { E.scene.remove(m); m.userData.pool && m.userData.pool.push(m); }); dec.lane(0, 0, 0, 1, 0); dec.rings.forEach(r => { r.t = 1; }); arcs[0].b.hide(); beams[0].hide(); trap.root.visible = false; funnel.set(0, 0, 0, 0); };
   const q = new URLSearchParams(location.search).get('q'); if (q !== null) { E.fixed = true; E.setTier(clamp(+q || 0, 0, 2)); }   // ?q=0, 1 or 2 fixes the picture quality
   update(0.016); warmUp(); if (!E.fixed) { const t = E.tier; E.calibrate(); if (E.tier !== t) warmUp(); } snd.init(false);
   const onTier = E.onTier; E.onTier = t => { onTier(t); if (G.mode === 'menu') setTimeout(() => { if (G.mode === 'menu') { warmUp(); E.render(); } }, 0); };
+  if (level() > 1) { menuPlace(); update(0.016); E.render(); }
   $('#load').classList.add('off'); setTimeout(() => $('#load').remove(), 600); G.ready = true;
   // ?fps in the address shows frames per second, the slowest frame of each second, and the picture quality in use
   let fps = null; if (new URLSearchParams(location.search).has('fps')) { const e = document.createElement('div'); e.id = 'fps'; document.body.append(e); let t = 0, n = 0, w = 0; fps = ms => { t += ms; n++; w = Math.max(w, ms); if (t >= 1000) { e.textContent = `${Math.round(n * 1000 / t)} fps \u00b7 ${Math.round(w)} ms \u00b7 q${E.tier} \u00b7 ${E.dpr.toFixed(2)}x`; t = n = w = 0; } }; }

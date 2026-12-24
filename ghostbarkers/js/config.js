@@ -7,8 +7,9 @@ export const DISCOUNT_CODE = 'GHOSTPAW15';   // TODO: replace with a real store 
 export const DISCOUNT_LABEL = '15% OFF';     // TODO: match what the code gives
 
 // The shirt shown on the results card.
-// "The Squad", cinematic version, cropped to the print. Square, 400 x 400, see-through background.
-export const SHIRT_IMG = 'img/shirt.webp';
+// "The Squad", cinematic version, cropped to the print. Square, 480 x 480, see-through background.
+// A new picture needs a new file name, because browsers keep the old one for hours.
+export const SHIRT_IMG = 'img/squad-shirt.webp';
 
 // 'classic' = the tune from the first game, 'funk' = original street-funk track
 export const MUSIC = 'classic';
@@ -28,6 +29,7 @@ export const DISTRICTS = [
 ];
 export const PARK_START = DISTRICTS[0].length + DISTRICTS[1].length;
 export const BOSS_AT = PARK_START + DISTRICTS[2].length;
+export const LEVELS = 3;           // places to open one after the other
 export const BOSS_HP = 50;        // seconds of plain beam to melt Meowmallow
 export const BOSS_SPEED = 33;
 export const GATES_AT = [150, 330, 575, 860, 1210, 1560]; // where the "pick a treat" gates stand
