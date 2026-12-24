@@ -1,0 +1,3 @@
+# Always ask whether a newer copy exists, so an update reaches players at once
+/ghostbarkers/*
+  Cache-Control: no-cache

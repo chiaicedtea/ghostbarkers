@@ -12,7 +12,7 @@
 <meta property="og:url" content="https://play.lalacorgi.com/ghostbarkers/">
 <meta property="og:image" content="https://play.lalacorgi.com/assets/ghostbarkers-share.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body class="menu">
 <div id="stage"></div>
@@ -72,6 +72,35 @@
 </div>
 <div id="toast"></div>
 <div id="load"><div class="paw"></div></div>
-<script type="module" src="js/game.js"></script>
+<!-- Browsers keep files for hours. The number after ?v= makes them fetch a whole new set, so old and new files never mix. Raise it everywhere in this page with every update. -->
+<script type="importmap">{ "imports": {
+  "./js/audio.js": "./js/audio.js?v=21",
+  "./js/board.js": "./js/board.js?v=21",
+  "./js/city.js": "./js/city.js?v=21",
+  "./js/config.js": "./js/config.js?v=21",
+  "./js/engine.js": "./js/engine.js?v=21",
+  "./js/fx.js": "./js/fx.js?v=21",
+  "./js/game.js": "./js/game.js?v=21",
+  "./js/icons.js": "./js/icons.js?v=21",
+  "./js/mesher.js": "./js/mesher.js?v=21",
+  "./js/models.js": "./js/models.js?v=21",
+  "./js/patterns.js": "./js/patterns.js?v=21",
+  "./js/tune.js": "./js/tune.js?v=21",
+  "./js/words.js": "./js/words.js?v=21"
+} }</script>
+<script>
+// If the game can't start although 3D works, the saved files are the likely cause: fetch them all again, once, and restart
+window.startFailed = function (e) {
+  var ok = false, l = document.getElementById('load'); try { ok = !!document.createElement('canvas').getContext('webgl2'); } catch (q) {}
+  if (window.GB && GB.ready) return; console.error(e);
+  if (!ok) { if (l) l.innerHTML = '<p>This game needs 3D graphics (WebGL 2).<br>Please try another browser.</p>'; return; }
+  var again = true; try { again = Date.now() - (+sessionStorage.gbRetry || 0) < 60000; sessionStorage.gbRetry = Date.now(); } catch (q) {}
+  var fresh = function () { var m = JSON.parse(document.querySelector('script[type=importmap]').textContent).imports, f = ['style.css?v=21', 'vendor/three.min.js']; for (var k in m) f.push(k, m[k]); return Promise.all(f.map(function (u) { return fetch(u, { cache: 'reload' }).catch(function () {}); })).then(function () { location.reload(); }); };
+  if (!again) return fresh();
+  if (l) { l.innerHTML = '<button aria-label="Try again" style="font-size:44px;padding:14px 26px;border:0;border-radius:20px;background:#ff8a2b;color:#14103a">&#8635;</button>'; l.querySelector('button').onclick = fresh; }
+};
+addEventListener('error', function (e) { if (!(window.GB && GB.ready) && (e.message || (e.target && e.target.id === 'main'))) startFailed(e.error || e.message || 'file missing'); }, true);
+</script>
+<script type="module" id="main" src="js/game.js?v=21"></script>
 </body>
 </html>
