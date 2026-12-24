@@ -228,7 +228,7 @@ function update(raw) {
     if (G.tut >= 0) tutorial();
     stepEnts(dt, ds); choosing(); if (G.mode === 'play') fire(dt); if (G.boss) bossUpdate(dt);
   } else if (G.mode === 'dying') { G.dieT += dt; G.y = 0; stepEnts(dt, 0, true); if (G.dieT > 0.9) { if (!offerRevive()) finish(false); } }
-  else if (G.mode === 'revive') { G.revT -= raw; $('#rring').style.strokeDashoffset = 283 * (1 - G.revT / 5); if (G.revT <= 0) finish(false); }
+  else if (G.mode === 'revive') { G.revT -= raw; $('#rring').style.strokeDashoffset = 283 * (1 - G.revT / K.REVIVE_TIME); if (G.revT <= 0) finish(false); }
   else if (G.mode === 'won') { G.wonT += dt; G.y = 0; G.x = damp(G.x, 0, 4, dt); G.speed = damp(G.speed, 0, 3, dt); ds = G.speed * dt; G.dist += ds; stepEnts(dt, ds); if (G.wonT > 0.9 && Math.random() < 0.22) { const c = pick([0xff5a9a, 0xffd257, 0x5effdc, 0x8a7bff]); fxp.burst(rand(-7, 7), rand(5, 10), rand(-16, -6), c, 34, 9, 0.55, 0, 6); snd.noise(0.2, 0.12, 'bandpass', 900); } if (G.wonT > 3.1) finish(true); }
   G.ds = ds; if (G.sim) return; visuals(raw, dt, ds);
 }
@@ -375,10 +375,11 @@ function startRun() { snd.init(); resetRun(); if (level() > 1 && !G.sim) { G.lap
 // Second chance: spend bones to get back up. Not offered if you can't afford it.
 function offerRevive() {
   const cost = K.REVIVE_COST[G.revives], have = save.bones + G.bones - G.banked; if (G.sim || !cost || have < cost || G.dist + G.lap * K.BOSS_AT < 120) return false;
-  G.mode = 'revive'; G.revT = 5; body.classList.add('rev'); $('#rcost').innerHTML = svg('bone') + cost; $('#rhave').innerHTML = svg('bone') + have.toLocaleString(); return true;
+  G.mode = 'revive'; G.revT = K.REVIVE_TIME; body.classList.add('rev'); $('#rask').textContent = word('more'); $('#rbuy').innerHTML = `<span>${word('buy')}</span><b>${svg('bone')}${cost}</b>`; $('#rhave').innerHTML = svg('bone') + have.toLocaleString(); return true;
 }
 function revive() {
-  if (G.mode !== 'revive') return; save.bones -= K.REVIVE_COST[G.revives]; G.revives++; store(); body.classList.remove('rev'); G.mode = 'play'; G.hearts = 1; G.inv = 2.6; G.zoom = 100; G.speed = 10; snd.start(); snd.gate(); snd.bark(2); ents.forEach(e => { if (!e.dead && (e.kind === 'block' || e.kind === 'ghost') && e.z > -34) { fxp.burst(e.x, 1, e.z, 0xffe2a8, 10, 7, 0.4); drop(e); } }); E.fx.flash.setRGB(0.9, 0.5, 0.6); dec.ring(G.x, 0.08, 0, 0xff5a86, 16, 0.7); banner(['heart', '#ff3d68']); $('#hint').className = ''; hintKey = ''; hint('tap'); setTimeout(() => { if (hintKey === 'tap') hint(''); }, 2500);
+  if (G.mode !== 'revive' || G.revT > K.REVIVE_TIME - 0.4) return;   // a Zoomies tap that comes late must not spend bones
+  save.bones -= K.REVIVE_COST[G.revives]; G.revives++; store(); body.classList.remove('rev'); G.mode = 'play'; G.hearts = 1; G.inv = 2.6; G.zoom = 100; G.speed = 10; snd.start(); snd.gate(); snd.bark(2); ents.forEach(e => { if (!e.dead && (e.kind === 'block' || e.kind === 'ghost') && e.z > -34) { fxp.burst(e.x, 1, e.z, 0xffe2a8, 10, 7, 0.4); drop(e); } }); E.fx.flash.setRGB(0.9, 0.5, 0.6); dec.ring(G.x, 0.08, 0, 0xff5a86, 16, 0.7); banner(['heart', '#ff3d68']); $('#hint').className = ''; hintKey = ''; hint('tap'); setTimeout(() => { if (hintKey === 'tap') hint(''); }, 2500);
 }
 // The number of the round and where it is
 function roundSign() { banner(G.lap + 1, SHOWN[G.place][0][0]); }
@@ -387,9 +388,11 @@ function nextLap() {
   const keep = { score: G.score, shown: G.score, bones: G.bones, banked: G.banked, busts: G.busts, maxCombo: G.maxCombo, perks: G.perks, hearts: Math.min(5, G.hearts + 1), lap: G.lap + 1, revives: G.revives, clearedAll: true, crowned: true, zoom: 100 };
   resetRun(); Object.assign(G, keep, { mode: 'play', speed: 14, wasWin: false, nextRow: 60 }); setPlace(placeOf(G.lap)); setMode('play'); snd.zoom = false; snd.level = 1; snd.start(); snd.bark(4); for (const k in shown) delete shown[k]; E.fx.flash.setRGB(2, 1.8, 1.5); moodF = 0; if (!G.sim) { city.setMood(0); roundSign(); }
 }
+// Results card after losing: how close the saved bones are to buying a heart next time
+function saveRow(win) { const c = K.REVIVE_COST[0], b = save.bones; $('#save').hidden = win; $('#save span').textContent = word('save'); $('#save u').style.transform = `scaleX(${clamp(b / c, 0, 1)})`; $('#save b').innerHTML = svg('bone') + (b < c ? `${b}/${c}` : b.toLocaleString()); $('#save').classList.toggle('full', b >= c); }
 function finish(win) {
   if (G.over) return; G.over = true; G.jump = G.y = 0; body.classList.remove('rev'); if (win) G.clearedAll = true; G.mode = 'end'; G.wasWin = win; snd.beam(false); const score = Math.round(G.score), stars = win || G.clearedAll ? 3 : G.dist < K.DISTRICTS[0].length ? 1 : 2, old = save.best; G.result = { win, score, stars, district: G.boss ? 3 : G.district, dist: G.dist };
-  if (G.sim) return; save.best = Math.max(old, score); save.bones += G.bones - G.banked; G.banked = G.bones; if (!win) save.lvl = Math.min(placeOf(G.lap) + 1, opened()); store(); levelRows(); setMode('end'); body.classList.add('locked'); setTimeout(() => body.classList.remove('locked'), 650);
+  if (G.sim) return; save.best = Math.max(old, score); save.bones += G.bones - G.banked; G.banked = G.bones; if (!win) save.lvl = Math.min(placeOf(G.lap) + 1, opened()); store(); levelRows(); saveRow(win); setMode('end'); body.classList.add('locked'); setTimeout(() => body.classList.remove('locked'), 650);
   board.submit(score); save.missions = save.missions.filter(m => !m.done); fillMissions(); store(); body.classList.toggle('lapnext', win); const np = placeOf(G.lap + 1); $('#again').innerHTML = win ? svg('next') + `<b>${G.lap + 2}</b>${svg(SHOWN[np][0][0][0])}` : svg('retry') + (opened() > 1 ? `<b>${level()}</b>` : ''); if (win) setTimeout(() => openPlace(city, np), 1300);   // build the next place while the stars land
   $$('#stars b').forEach((b, i) => { b.className = ''; if (i < stars) setTimeout(() => { b.className = 'on'; snd.bone(i * 2); }, 260 + i * 220); });
   const eb = $('#ebest'), nb = score > old; eb.className = nb ? 'nb' : ''; eb.innerHTML = nb ? svg('crown') : `${svg('crown')}<i><u style="transform:scaleX(${clamp(score / old, 0, 1)})"></u></i>${old.toLocaleString()}`;
