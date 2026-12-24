@@ -2,6 +2,7 @@
 // .  empty     b  bones          B  bones in an arc (jump for them)
 // C  taxi      k  cone           F  fence          A  fence with bones over it
 // g  ghost (kind depends on the district)          D  Dasher     S  Splitter
+// M  the round's own moving obstacle: scooter in Chinatown, bumper car in Coney Island
 // Taxis must be dodged. Cones, fences and rolling marshmallows can be jumped.
 // Every row keeps at least one way through.
 export const PATTERNS = {
@@ -20,4 +21,9 @@ export const PATTERNS = {
     ['S.D', '.b.', 'kAk'], ['CgC', '.b.', 'FFF', '...', 'g.g'], ['.D.', 'b.b', 'C.C', '.S.'], ['ggg', '...', 'CbC', '.b.'],
     ['C.C', '.k.', '.B.', 'CgC'], ['kDk', '.b.', '.CC', 'b..'], ['CC.', '..b', 'FAF', 'g..'], ['g.D', 'bC.', 'b.S', 'CC.', '..b'],
   ],
+};
+// Rounds 2 and 3 mix these in. A scooter races straight at you, a bumper car slides into the free lane beside it.
+export const MOVERS = {
+  1: [['.M.', 'b.b', '...', 'g.g'], ['M..', '.b.', '..M', '...'], ['C.M', '.b.', 'g..', 'M.C'], ['M.M', '.b.', '...', 'gkg'], ['.Mk', 'b..', '.g.', 'b..'], ['S..', '..M', 'b..', '...']],
+  2: [['M..', '...', '..M', '.b.'], ['.M.', '...', 'g.g', '.b.'], ['kM.', '...', 'b.b', '.g.'], ['C.M', '...', '.b.', 'g.g'], ['M..', '.b.', 'S.g', '...'], ['..M', '...', 'M..', 'b..']],
 };

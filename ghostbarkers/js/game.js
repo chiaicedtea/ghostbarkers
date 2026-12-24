@@ -6,7 +6,8 @@ import { buildDog, buildMeow, buildTrap, makeGhost, makeProp, props, GHOSTS, TOY
 import { buildCity } from './city.js';
 import { Particles, Beam, Decals, Funnel, makeTag } from './fx.js';
 import { Sound } from './audio.js';
-import { PATTERNS } from './patterns.js';
+import { PATTERNS, MOVERS } from './patterns.js';
+import { openPlace, placeOf } from './places.js';
 import { svg, path } from './icons.js';
 import { Board } from './board.js';
 import { word, LANG, RTL } from './words.js';
@@ -31,18 +32,21 @@ window.GB = G;
 
 function resetRun() {
   clearEnts();
-  Object.assign(G, { dist: 0, speed: 0, lane: 1, x: 0, vx: 0, jump: 0, y: 0, hearts: K.HEARTS, inv: 0, slow: 0, combo: 0, comboT: 0, maxCombo: 0, score: 0, shown: 0, bones: 0, busts: 0, zoom: 0, zoomT: 0, perks: {}, nextRow: save.seen ? 46 : 1e9, queue: [], district: -1, gates: [...K.GATES_AT], laneT: -9, fromLane: 1, run: 0, boss: null, boneRun: 0, boneT: 0, gold: 0, hitstop: 0, ts: 1, tsTarget: 1, shake: 0, over: false, lastPat: null, zoomHint: false, beamK: 0, fired: false, pads: [...K.PADS_AT], lap: 0, revives: 0, banked: 0, jumpD: 0.64, jumpH: 2.15, clearedAll: false, crowned: false, stepT: 0 });
-  picks(null);
+  Object.assign(G, { dist: 0, speed: 0, lane: 1, x: 0, vx: 0, jump: 0, y: 0, hearts: K.HEARTS, inv: 0, slow: 0, combo: 0, comboT: 0, maxCombo: 0, score: 0, shown: 0, bones: 0, busts: 0, zoom: 0, zoomT: 0, perks: {}, nextRow: save.seen ? 46 : 1e9, queue: [], district: -1, gates: [...K.GATES_AT], laneT: -9, fromLane: 1, run: 0, boss: null, boneRun: 0, boneT: 0, gold: 0, hitstop: 0, ts: 1, tsTarget: 1, shake: 0, over: false, lastPat: null, zoomHint: false, beamK: 0, fired: false, pads: [...K.PADS_AT], lap: 0, revives: 0, banked: 0, jumpD: 0.64, jumpH: 2.15, clearedAll: false, crowned: false, stepT: 0, movers: 0 });
+  picks(null); setPlace(0);
   G.goldAt = [rand(330, 470), rand(900, 1080), rand(1350, 1500)];
   if (!save.seen) { G.tut = 0; [[44, '.C.'], [84, 'FFF'], [122, 'g.b'], [134, 'g.b']].forEach(([d, r]) => placeRow(r, d)); G.nextRow = 176; } else G.tut = -1;
 }
+// Which part of town: Manhattan first, then Chinatown, then Coney Island, then around again
+function setPlace(p) { G.place = p; if (G.sim || !city) return; openPlace(city, p); if (city.place !== p) city.setPlace(p); meow && meow.wear(p); }
 const ents = G.ents = [];
 function addEnt(e) { ents.push(e); return e; }
 function drop(e) { e.dead = true; if (e.mesh) { E.scene.remove(e.mesh); if (e.mesh.userData.pool) { e.mesh.userData.pool.push(e.mesh); } else if (e.kind === 'gate') { const m = e.mesh.children[0].material; m.uniforms.map.value.dispose(); m.dispose(); } e.mesh = null; } }
 function clearEnts() { ents.forEach(e => e.dead || drop(e)); ents.length = 0; dec && dec.lanes.forEach((_, i) => dec.lane(i, 0, 0, 1, 0)); }
 const GH = { boo: [0.32, 100], weaver: [0.42, 150], splitter: [0.52, 180], mini: [0.14, 60], dasher: [0.5, 250], gold: [1.15, 1000] };
 function addGhost(kind, lane, z) { const m = makeGhost(kind); E.scene.add(m); const [hp, pts] = GH[kind], h = hp * K.DISTRICTS[clamp(G.district, 0, 2)].ghostHp * (1 + 0.15 * (G.lap || 0)); m.position.set(K.LANES[lane], 0.75, z); return addEnt({ kind: 'ghost', type: kind, lane, x: K.LANES[lane], z, y: 0.75, hp: h, max: h, pts, mesh: m, ph: Math.random() * 6, hop: rand(0.5, 1.1), st: 0, t: 0 }); }
-function addProp(name, lane, z) { const m = makeProp(name); m.position.set(K.LANES[lane], 0, z); if (name === 'cone') m.rotation.y = rand(-0.4, 0.4); E.scene.add(m); return addEnt({ kind: 'block', type: name, lane, x: K.LANES[lane], z, mesh: m, half: name === 'cab' ? 2.1 : name === 'mallow' ? 0.6 : 0.4, clear: name === 'cab' ? 99 : name === 'mallow' ? 0.85 : name === 'fence' ? 0.8 : 0.7 }); }
+const SIZE = { cab: [2.1, 99], mallow: [0.6, 0.85], fence: [0.4, 0.8], cone: [0.4, 0.7], scooter: [0.7, 1.15], bumper: [0.8, 0.95], wave: [0.3, 0.6] };   // half length, and how high to jump to clear it
+function addProp(name, lane, z) { const m = makeProp(name === 'cab' && G.place === 2 ? 'van' : name); m.position.set(K.LANES[lane], 0, z); if (name === 'cone') m.rotation.y = rand(-0.4, 0.4); E.scene.add(m); return addEnt({ kind: 'block', type: name, lane, x: K.LANES[lane], z, mesh: m, half: SIZE[name][0], clear: SIZE[name][1], st: 0 }); }
 const lapK = () => 1 + (G.lap || 0) * K.LAP_SPEED;
 const addBone = (lane, z, y = 0.85) => addEnt({ kind: 'bone', x: K.LANES[lane], y, z });
 function boneArc(lane, z) { for (let i = -2; i <= 2; i++) addBone(lane, z + i * 1.9, 2.75 - i * i * 0.33); }
@@ -51,6 +55,7 @@ function placeRow(row, d) {
   [...row].forEach((c, l) => {
     if (c === 'C') addProp('cab', l, z); else if (c === 'k') addProp('cone', l, z); else if (c === 'F') addProp('fence', l, z); else if (c === 'A') { addProp('fence', l, z); boneArc(l, z); } else if (c === 'B') boneArc(l, z);
     else if (c === 'b') for (let i = 0; i < 4; i++) addBone(l, z - i * 2.4 + 3.6);
+    else if (c === 'M') { const e = addProp(G.place === 2 ? 'bumper' : 'scooter', l, z); e.from = l; e.to = [l + 1, l - 1].find(q => q >= 0 && q < 3 && row[q] === '.') ?? l; e.ph = Math.random(); }
     else if (c === 'D') addGhost('dasher', l, z); else if (c === 'S') addGhost('splitter', l, z);
     else if (c === 'g') { const D = G.district, r = Math.random(); addGhost(D < 1 ? (r < 0.82 ? 'boo' : 'weaver') : D === 1 ? (r < 0.55 ? 'boo' : r < 0.85 ? 'weaver' : 'splitter') : (r < 0.4 ? 'boo' : r < 0.72 ? 'weaver' : r < 0.9 ? 'splitter' : 'dasher'), l, z); }
   });
@@ -61,7 +66,7 @@ function spawnAhead() {
     const g = G.gates[0]; if (g && G.nextRow > g - 38) { placeGates(g); G.gates.shift(); G.nextRow = Math.max(G.nextRow, g + 18); G.queue = []; continue; }
     const pd = G.pads[0]; if (pd && G.nextRow > pd - 8) { G.pads.shift(); G.queue = []; const l = Math.floor(Math.random() * 3), di = districtAt(pd); for (let q = 0; q < 3; q++) if (q === l) { const m = makeProp('pad'); m.position.set(K.LANES[l], 0, -(G.nextRow - G.dist)); E.scene.add(m); addEnt({ kind: 'pad', x: K.LANES[l], lane: l, z: -(G.nextRow - G.dist), mesh: m }); for (let i = 1; i < 4; i++) addBone(l, -(G.nextRow - G.dist) + i * 2.4); } else if (di) addProp(di > 1 ? 'cab' : 'cone', q, -(G.nextRow - G.dist)); G.nextRow += 16; continue; }
     const di = districtAt(G.nextRow), D = K.DISTRICTS[di];
-    if (!G.queue.length) { let p; do p = pick(PATTERNS[Math.min(3, pick(D.tiers) + (G.lap ? 1 : 0))]); while (p === G.lastPat); G.lastPat = p; const flip = Math.random() < 0.5; G.queue = p.map(r => (flip ? [...r].reverse().join('') : r)); if (di < 2) G.queue.push('...'); }
+    if (!G.queue.length) { let p; const own = MOVERS[G.place], fresh = own && G.movers < 1; do p = own && (fresh || Math.random() < 0.3) ? (G.movers++, fresh ? own[0] : pick(own)) : pick(PATTERNS[Math.min(3, pick(D.tiers) + (G.lap ? 1 : 0))]); while (p === G.lastPat); G.lastPat = p; const flip = Math.random() < 0.5; G.queue = p.map(r => (flip ? [...r].reverse().join('') : r)); if (di < 2) G.queue.push('...'); }
     const keep = G.district; G.district = di; placeRow(G.queue.shift(), G.nextRow); G.district = keep; G.nextRow += D.gap;
   }
 }
@@ -152,16 +157,20 @@ function startBoss() {
 }
 function bossUpdate(dt) {
   const B = G.boss; B.t += dt; const Z = -27;
+  if (B.ko && B.leap) { B.leap = null; B.y = 0; }
   if (B.ko) return trapBoss(B, dt, Z);
   // Someone who has never won and isn't aiming at the cat gets an arrow towards it
   if (!save.won && B.t > 1.5) { B.off = B.lane === G.lane || B.warn || ents.some(e => !e.dead && e.type === 'mallow' && e.lane === B.lane && e.z < 0) ? 0 : (B.off || 0) + dt; hint(B.off > 1 ? (B.lane > G.lane ? 'gor' : 'gol') : ''); }
-  if (B.t < 1) { B.y = 34 * Math.pow(1 - B.t, 2); if (B.t + dt >= 1) { snd.boom(); G.shake = 1.4; dec.ring(0, 0.1, Z, 0xffffff, 24, 0.7); for (let i = 0; i < 30; i++) fxp.emit(rand(-3, 3), 0.4, Z, rand(-12, 12), rand(1, 5), rand(0, 12), rand(2, 4), rand(0.6, 1), 0x9aa8d8, 2); } } else B.y = 0;
+  if (B.t < 1) { B.y = 34 * Math.pow(1 - B.t, 2); if (B.t + dt >= 1) { snd.boom(); G.shake = 1.4; dec.ring(0, 0.1, Z, 0xffffff, 24, 0.7); for (let i = 0; i < 30; i++) fxp.emit(rand(-3, 3), 0.4, Z, rand(-12, 12), rand(1, 5), rand(0, 12), rand(2, 4), rand(0.6, 1), 0x9aa8d8, 2); } } else if (!B.leap) B.y = 0;
   const rage = B.hp < B.max * 0.5; if ((B.moveT -= dt) <= 0) { const o = [0, 1, 2].filter(l => l !== B.lane); B.lane = pick(o); B.moveT = rage ? rand(1.7, 2.4) : rand(2.3, 3.2); } B.x = damp(B.x, K.LANES[B.lane] * 0.95, 3.2, dt);
-  if (B.warn) { B.warn.t -= dt; const k = 0.5 + 0.5 * (1 - B.warn.t / B.warn.d); [0, 1, 2].forEach(l => dec.lane(l, K.LANES[l], 2, Z, B.warn.lanes.includes(l) ? k : 0, B.warn.jump ? 0xffc21f : 0xff3a20)); B.slam = damp(B.slam, 1, 9, dt);
-    if (B.warn.t <= 0) { B.warn.lanes.forEach(l => { const m = addProp('mallow', l, Z + 3); m.vz = rage ? 9 : 5; m.spin = true; }); snd.smash(); G.shake = Math.max(G.shake, 0.35); dec.ring(B.x, 0.1, Z + 3, 0xffffff, 10, 0.4); B.warn = null; B.atk = rage ? 0.28 : 0.58; } }
-  else { B.slam = damp(B.slam, 0, 12, dt); if ((B.atk -= dt) <= 0) { B.n++; const r = B.n % 4; if (r === 3) { const l = Math.floor(Math.random() * 3); [l, (l + 1) % 3].forEach((q, i) => addGhost(i && rage ? 'weaver' : 'boo', q, Z - 6)); for (let i = 0; i < 5; i++) addBone((l + 2) % 3, Z - 4 - i * 2.4); B.atk = 1.2; snd.meow(8); } else { const all = r === 0 || (rage && Math.random() < 0.25), l = G.lane; const lanes = all ? [0, 1, 2] : rage || B.n > 4 ? [l, pick([0, 1, 2].filter(q => q !== l))] : [l]; const d = rage ? 0.48 : 0.68; B.warn = { lanes, t: d, d, jump: all }; snd.warn(); if (all) pop('', 0, 3.4, -4, '#ffd257', 62, 'up'); } } }
+  // Coney Island: the cat leaps, and its landing sends a wave down all three lanes
+  if (B.leap) { const t = B.leap.t += dt, D = 1.0, k = clamp(t / D, 0, 1); B.y = 4 * k * (1 - k) * 6; B.slam = damp(B.slam, k < 1 ? 1 : 0, 8, dt); [0, 1, 2].forEach(l => dec.lane(l, K.LANES[l], 2, Z, k < 1 ? 0.4 + k * 0.5 : 0, 0x3ac8ff));
+    if (k >= 1) { B.y = 0; B.leap = null; const go = back => [0, 1, 2].forEach(l => { const m = addProp('wave', l, Z + 3 - back); m.vz = 6; }); go(0); if (rage) go((G.speed + 6) * 0.95); snd.boom(); G.shake = 1.1; dec.ring(B.x, 0.1, Z + 2, 0x8ae8ff, 26, 0.6); if (!G.sim) for (let i = 0; i < 26; i++) fxp.emit(rand(-4, 4), 0.4, Z + 2, rand(-7, 7), rand(3, 10), rand(2, 9), rand(0.3, 0.8), rand(0.5, 0.9), 0xbff2ff, 1, 1, 16); B.atk = rage ? 1.7 : 1.0; } }
+  else if (B.warn) { B.warn.t -= dt; const k = 0.5 + 0.5 * (1 - B.warn.t / B.warn.d); [0, 1, 2].forEach(l => dec.lane(l, K.LANES[l], 2, Z, B.warn.lanes.includes(l) || B.warn.to === l ? k : 0, B.warn.jump || B.warn.to === l ? 0xffc21f : 0xff3a20)); B.slam = damp(B.slam, 1, 9, dt);
+    if (B.warn.t <= 0) { B.warn.lanes.forEach(l => { const m = addProp('mallow', l, Z + 3); m.vz = rage ? 9 : 5; m.spin = true; if (B.warn.to !== undefined) { m.hop = true; m.from = l; m.to = B.warn.to; } }); snd.smash(); G.shake = Math.max(G.shake, 0.35); dec.ring(B.x, 0.1, Z + 3, 0xffffff, 10, 0.4); B.warn = null; B.atk = rage ? 0.28 : 0.58; } }
+  else { B.slam = damp(B.slam, 0, 12, dt); if ((B.atk -= dt) <= 0) { B.n++; const r = B.n % 4; if (r === 2 && G.place === 2) { B.leap = { t: 0 }; snd.warn(); snd.meow(6); pop('', 0, 3.4, -4, '#8ae8ff', 62, 'up'); } else if (r === 2 && G.place === 1) { const to = G.lane, l = to === 1 ? pick([0, 2]) : 1, d = rage ? 0.6 : 0.8; B.warn = { lanes: [l], to, t: d, d }; snd.warn(); } else if (r === 3) { const l = Math.floor(Math.random() * 3); [l, (l + 1) % 3].forEach((q, i) => addGhost(i && rage ? 'weaver' : 'boo', q, Z - 6)); for (let i = 0; i < 5; i++) addBone((l + 2) % 3, Z - 4 - i * 2.4); B.atk = 1.2; snd.meow(8); } else { const all = r === 0 || (rage && Math.random() < 0.25), l = G.lane; const lanes = all ? [0, 1, 2] : rage || B.n > 4 ? [l, pick([0, 1, 2].filter(q => q !== l))] : [l]; const d = rage ? 0.48 : 0.68; B.warn = { lanes, t: d, d, jump: all }; snd.warn(); if (all) pop('', 0, 3.4, -4, '#ffd257', 62, 'up'); } } }
   // A rolling marshmallow keeps its lane lit until it has passed
-  if (!B.warn) [0, 1, 2].forEach(l => { let z = 0; ents.forEach(e => { if (!e.dead && e.type === 'mallow' && e.lane === l && e.z < -1.5) z = Math.min(z, e.z); }); dec.lane(l, K.LANES[l], 1.5, z, z ? 0.75 : 0, 0xff5a20); });
+  if (!B.warn && !B.leap) [0, 1, 2].forEach(l => { let z = 0; ents.forEach(e => { if (!e.dead && e.type === 'mallow' && (e.lane === l || e.to === l) && e.z < -1.5) z = Math.min(z, e.z); }); dec.lane(l, K.LANES[l], 1.5, z, z ? 0.75 : 0, 0xff5a20); });
   if (!B.half && B.hp < B.max * 0.5) { B.half = true; const h = makeProp('heart'); E.scene.add(h); addEnt({ kind: 'heart', x: K.LANES[pick([0, 2])], y: 1, z: Z - 4, mesh: h }); snd.meow(4); banner(['cat', '#e8963c'], ['flame', '#ff7a2f']); }
   meow.u.uToast.value = damp(meow.u.uToast.value, 0.95 * (1 - B.hp / B.max), 4, dt); meow.u.uHit.value = damp(meow.u.uHit.value, 0, 10, dt); meow.root.position.set(B.x, B.y, Z); B.ph = (B.ph || 0) - dt * 1.15; meow.animate(G.t, { mood: 'fight', slam: B.slam, dir: clamp((G.x - B.x) * 0.2, -1, 1), walk: 0.9, ph: B.ph });
 }
@@ -195,12 +204,15 @@ function showTrap(raw) {
 function bossHit(d) { const B = G.boss; if (!B || B.ko || B.t < 1) return; B.hp -= d; meow.u.uHit.value = Math.min(0.5, meow.u.uHit.value + d * 2.2); G.score += d * 60 * mult(); G.siz = (G.siz || 0) - d; if (G.siz <= 0) { G.siz = 0.09; snd.sizzle(); } if (G.comboT > 0) G.comboT = Math.max(G.comboT, 1); if (B.hp <= 0) { B.ko = true; B.koT = 0; B.warn = null; G.tsTarget = 0.35; snd.meow(-3); G.inv = 99; G.score += 5000 + G.hearts * 1000; dec.lanes.forEach((_, i) => dec.lane(i, 0, 0, 1, 0)); pop('+' + (5000 + G.hearts * 1000).toLocaleString(), 0, 4, -8, '#ffd257', 46); } }
 
 // ---------- One step of the game ----------
+const SHOWN = [[[['city', '#ffcf8a']], [['sign', '#ff7ac0'], ['ghost', '#ff6fb5']], [['tree', '#6fe39a'], ['ghost', '#ff5a3c'], ['warn', '#ffd257']]],   // the pictures that announce each district
+  [[['lantern', '#ff5a3a']], [['bowl', '#ffb83a'], ['ghost', '#ff6fb5']], [['bridge', '#8ad0ff'], ['ghost', '#ff5a3c'], ['warn', '#ffd257']]],
+  [[['wheel', '#ff7ad0']], [['star', '#ffd23a'], ['ghost', '#ff6fb5']], [['wave', '#4ad8ff'], ['ghost', '#ff5a3c'], ['warn', '#ffd257']]]];
 const muz = new T.Vector3(), tgt = new T.Vector3();
 function update(raw) {
   G.t += raw; U.uTime.value += raw;
   if (G.hitstop > 0) { G.hitstop -= raw; raw *= 0.08; } G.ts = damp(G.ts, G.tsTarget, 12, raw || 0.001); const dt = raw * G.ts; let ds = 0;
   if (G.mode === 'play') {
-    const di = districtAt(G.dist); if (di !== G.district && !G.boss) { G.district = di; if (!(G.tut >= 0)) banner(...[[['city', '#ffcf8a']], [['sign', '#ff7ac0'], ['ghost', '#ff6fb5']], [['tree', '#6fe39a'], ['ghost', '#ff5a3c'], ['warn', '#ffd257']]][di]); snd.level = di + 1; snd.bpm = 114 + di * 5; if (di) snd.bark(); if (di === 1) { roam.x = 0; roam.wait = 2.4; roam.yaw = 0; snd.meow(-5); G.shake = Math.max(G.shake, 0.4); } }   // the giant cat shows itself for the first time, facing the player
+    const di = districtAt(G.dist); if (di !== G.district && !G.boss) { G.district = di; if (!(G.tut >= 0) && (di || !G.lap)) banner(...SHOWN[G.place][di]); snd.level = di + 1; snd.bpm = 114 + di * 5; if (di) snd.bark(); if (di === 1) { roam.x = 0; roam.wait = 2.4; roam.yaw = 0; snd.meow(-5); G.shake = Math.max(G.shake, 0.4); } }   // the giant cat shows itself for the first time, facing the player
     if (!G.boss && G.dist >= K.BOSS_AT) startBoss();
     const base = lapK() * (G.boss ? (G.boss.ko ? 0 : K.BOSS_SPEED) : K.DISTRICTS[di].speed + 4 * ((G.dist - (di ? (di > 1 ? K.PARK_START : K.DISTRICTS[0].length) : 0)) / K.DISTRICTS[di].length)); G.slow = Math.max(0, G.slow - dt * 0.9);
     G.speed = damp(G.speed, base * (G.zoomT > 0 && !G.boss ? 1.6 : 1) * (1 - G.slow * 0.55), 3.2, dt); ds = G.speed * dt; G.dist += ds; G.score += ds;
@@ -257,12 +269,25 @@ function stepEnts(dt, ds, frozen) {
       e.x = damp(e.x, K.LANES[e.lane], 7, dt); e.hit = damp(e.hit || 0, 0, 12, dt); const m = e.mesh, s = GHOSTS[e.type].scale * (1 + (e.hit > 0.1 ? 0.12 * Math.sin(G.t * 60) * e.hit : 0)); m.scale.setScalar(s); m.position.set(e.x + (e.hit > 0.2 ? rand(-0.08, 0.08) : 0), e.y + Math.sin(G.t * 3.2 + e.ph) * 0.14, e.z); m.rotation.y = clamp((G.x - e.x) * 0.12, -0.5, 0.5); m.rotation.z = (K.LANES[e.lane] - e.x) * 0.16; m.rotation.x = e.st === 2 ? 0.5 : 0; m.material.uniforms.uHit.value = e.hit;
       if (frozen) continue; if (e.z > -1.0 && e.z < 1.0 && Math.abs(e.x - G.x) < (G.zoomT > 0 ? 2.7 : 1.2) && (e.type !== 'gold')) { if (G.zoomT > 0) bust(e); else if (G.y < 1.35) hurt(e); } if (!e.dead && e.z > 6) drop(e); continue;
     }
-    if (e.kind === 'block') { const m = e.mesh; m.position.z = e.z; if (e.spin) { m.rotation.x += dt * 11; m.position.y = 0.62 + Math.abs(Math.sin(e.z * 0.35)) * 0.12; }
+    if (e.kind === 'block') { const m = e.mesh; if (!frozen) roll(e, dt); m.position.z = e.z; if (e.spin) { m.rotation.x += dt * 11; m.position.y = 0.62 + (e.lift || 0) + Math.abs(Math.sin(e.z * 0.35)) * 0.12; }
       if (frozen) continue; const dx = Math.abs(e.x - G.x); if (Math.abs(e.z) < e.half + 0.45) { if (dx < (G.zoomT > 0 ? 2.7 : G.lane !== e.lane ? 1.0 : 1.35) && !e.ok) { if (G.zoomT > 0) { smash(e); continue; } if (G.y < e.clear) { if (G.inv <= 0) hurt(e); e.ok = true; if (e.dead) continue; } else if (!e.leap) { e.leap = true; charge(2); } } }
-      if (!e.passed && e.z > e.half) { e.passed = true; if (e.type === 'cab' && !e.ok && G.fromLane === e.lane && G.lane !== e.lane && G.t - G.laneT < 0.42) { addCombo(); mission('taxi'); const v = points(120); charge(K.ZOOM_PER_CLOSE); snd.close(); pop('+' + v, G.x, 2.8, 0, '#9fe8ff', 32, 'taxi'); G.hitstop = 0.03; } }
+      if (!e.passed && e.z > e.half) { e.passed = true; if ((e.type === 'cab' || e.type === 'scooter') && !e.ok && G.fromLane === e.lane && G.lane !== e.lane && G.t - G.laneT < 0.42) { addCombo(); if (e.type === 'cab') mission('taxi'); const v = points(120); charge(K.ZOOM_PER_CLOSE); snd.close(); pop('+' + v, G.x, 2.8, 0, '#9fe8ff', 32, e.type === 'cab' && G.place !== 2 ? 'taxi' : 'star'); G.hitstop = 0.03; } }
       if (e.z > 5.8) drop(e); }
   }
   if (ents.length > 40 || !frozen) for (let i = ents.length - 1; i >= 0; i--) if (ents[i].dead) ents.splice(i, 1);
+}
+// Obstacles that move by themselves
+function roll(e, dt) {
+  if (e.type === 'scooter') {   // waits, honks, then races down its lane. It stays put if a taxi is in the way.
+    if (e.st === 0 && e.z > -64) { const blocked = ents.some(o => !o.dead && o.type === 'cab' && o.lane === e.lane && o.z > e.z && o.z < 3); e.st = blocked ? 9 : 1; if (!blocked) { e.t = 0; snd.warn(); } }
+    if (e.st === 1) { e.t += dt; e.vz = damp(e.vz || 0, 13, 5, dt); e.mesh.rotation.z = Math.sin(G.t * 21) * 0.05; if (!G.sim && Math.random() < 0.3) fxp.emit(e.x, 1.7, e.z - 0.5, rand(-0.4, 0.4), rand(1, 2), -2, rand(0.5, 1), 0.6, 0xfff0e0, 2); }
+  } else if (e.type === 'bumper' && e.to !== e.from) {   // slides back and forth, then keeps to one lane for the last stretch
+    const A = K.LANES[e.from], B = K.LANES[e.to]; if (e.z < -21) { e.ph = (e.ph + dt / 2.3) % 1; const u = clamp(Math.abs(e.ph * 2 - 1) * 1.7 - 0.35, 0, 1), k = u * u * (3 - 2 * u); e.goal = k < 0.5 ? e.to : e.from; e.x = B + (A - B) * k; }
+    else e.x = damp(e.x, K.LANES[e.goal ?? e.from], 11, dt);
+    const was = e.mesh.position.x; e.mesh.position.x = e.x; e.mesh.rotation.y = damp(e.mesh.rotation.y, clamp((e.x - was) / Math.max(dt, 1e-3) * 0.09, -0.6, 0.6), 9, dt); e.lane = Math.abs(e.x - A) < Math.abs(e.x - B) ? e.from : e.to; if (!G.sim && e.z > -60 && Math.random() < 0.2) fxp.emit(e.x, 0.2, e.z + 0.9, rand(-3, 3), rand(1, 4), rand(0, 3), rand(0.15, 0.3), 0.3, 0xffd257, 0, 2, 12);
+  } else if (e.hop) {   // a curveball from the giant cat: hops into the second lit lane on its way
+    const k = clamp((e.z + 17) / 9, 0, 1), q = k * k * (3 - 2 * k); e.x = K.LANES[e.from] + (K.LANES[e.to] - K.LANES[e.from]) * q; e.lift = Math.sin(k * Math.PI) * 1.5; if (k > 0.5) e.lane = e.to; e.mesh.position.x = e.x;
+  }
 }
 function fire(dt) {
   if (G.y > 3.2) { beams.forEach(b => b.hide()); snd.beam(false); return; }
@@ -312,11 +337,13 @@ function visuals(raw, dt, ds) {
   if (G.zoomT > 0) city.key.color.lerp(new T.Color(0xffd9a0), 0.4);
   // Meowmallow stays out of sight in Midtown, rises over the horizon as Times Square begins, then comes closer until the fight
   if (!G.boss) { const n = clamp((G.dist - D1) / (K.BOSS_AT - D1), 0, 1), rise = clamp((G.dist - D1) / 60, 0, 1), up = menu ? 1 : Math.max(rise * rise * (3 - 2 * rise), G.lap ? 0 : 1 - G.run / 0.9), z = (menu ? -140 : -150 + n * 62) + roam.z; prowl(dt, menu); meow.root.visible = up > 0 && G.mode !== 'won' && !(ended && G.wasWin); meow.root.scale.setScalar(MEOW_SC); meow.root.position.set(-U.uBend.value.x * z * z * 0.5 + roam.x, z * z * U.uBend.value.y - (menu ? 17 : 11) - 36 * (1 - up), z); meow.root.rotation.set(0, roam.yaw, 0); meow.haze(menu ? 0.5 : 0.58 - n * 0.38); meow.u.uToast.value = 0; meow.animate(G.t, { walk: roam.w, ph: roam.ph, dir: roam.look }); }
+  // Fireworks over the sea at the end of Coney Island
+  if (G.place === 2 && playing && G.dist > K.PARK_START && Math.random() < dt * 1.3) fxp.burst(rand(-26, 26), rand(15, 24), rand(-75, -50), pick([0xff5ac8, 0xffd257, 0x4ad8ff, 0x7dffa0]), 30, 13, 0.9, 0, 5);
   showTrap(raw);
   // bones
   let n = 0; for (const e of ents) if (!e.dead && e.kind === 'bone' && n < 120) { Q.setFromEuler(Eu.set(0.25, G.t * 3.4 + e.z * 0.22, 0.5)); M.compose(v3.set(e.x, e.y + Math.sin(G.t * 4 + e.z) * 0.06, e.z), Q, one); boneMesh.setMatrixAt(n++, M); } boneMesh.count = n; boneMesh.instanceMatrix.needsUpdate = true;
   if (!playing) beams.forEach(b => b.hide()), U.uFlash.value.w *= 0.8, city.blast.intensity *= 0.8; arcs.forEach(a => { a.life -= raw; a.life > 0 ? (a.b.u.uK.value = a.life * 9) : a.b.hide(); });
-  let li = 3; ents.forEach(e => { if (!e.dead && e.type === 'dasher' && e.st > 0 && li < 6) dec.lane(li++, K.LANES[e.lane], 2, e.z, e.st === 1 ? 0.5 + e.t * 0.6 : 0.7); }); for (; li < 6; li++) dec.lane(li, 0, 0, 1, 0);
+  let li = 3; ents.forEach(e => { if (!e.dead && li < 6 && ((e.type === 'dasher' && e.st > 0) || (e.type === 'scooter' && e.st === 1 && e.z < -1))) dec.lane(li++, K.LANES[e.lane], 2, e.z, e.st === 1 ? Math.min(0.9, 0.5 + e.t * 0.6) : 0.7); }); for (; li < 6; li++) dec.lane(li, 0, 0, 1, 0);
   // floating ecto motes
   if (Math.random() < 0.35) fxp.emit(rand(-12, 12), rand(0.3, 7), rand(-45, -6), rand(-0.4, 0.4), rand(0.2, 0.8), 0, rand(0.12, 0.3), rand(1.5, 3), Math.random() < 0.5 ? U.uGlowA.value.getHex() : U.uGlowB.value.getHex(), 0, 1.4);
   if (!G.sim && Math.random() < dt * 9) { const s = Math.random() < 0.5 ? -1 : 1; fxp.emit(s * rand(4.4, 6.2), 0.2, rand(-46, -9), -s * rand(0, 0.35), rand(0.9, 1.9), 0, rand(1.6, 3.4), rand(1.8, 3), 0x7c88a6, 2); }   // steam from the gutters
@@ -327,7 +354,8 @@ function visuals(raw, dt, ds) {
 // ---------- Run flow ----------
 let board, rivalS = -1;
 const setMode = c => { ['menu', 'play', 'end', 'boss', 'locked', 'won', 'paused', 'rev', 'lapnext'].forEach(k => k !== 'play' && body.classList.remove(k)); body.classList.toggle('play', c === 'play'); c && body.classList.add(c); };
-function startRun() { snd.init(); resetRun(); G.mode = 'play'; G.speed = 12; G.wasWin = false; setMode('play'); if (!G.sim) board.begin(); rivalS = -1; hint(''); snd.zoom = false; snd.level = 1; snd.bpm = 114; snd.start(); snd.muffle(false); snd.soon(() => snd.bark()); meow.root.visible = true; for (const k in shown) delete shown[k]; if (G.sim) return; dec.ring(0, 0.07, 0, 0xffe2a8, 7, 0.5); }
+const ROUND = clamp(+new URLSearchParams(location.search).get('round') || 1, 1, 3);   // ?round=2 or 3 in the address starts there, to try a place without beating the boss first
+function startRun() { snd.init(); resetRun(); if (ROUND > 1 && !G.sim) { G.lap = ROUND - 1; G.tut = -1; G.nextRow = 60; setPlace(placeOf(G.lap)); city.setMood(moodF = 0); } G.mode = 'play'; G.speed = 12; G.wasWin = false; setMode('play'); if (!G.sim) board.begin(); rivalS = -1; hint(''); snd.zoom = false; snd.level = 1; snd.bpm = 114; snd.start(); snd.muffle(false); snd.soon(() => snd.bark()); meow.root.visible = true; for (const k in shown) delete shown[k]; if (G.sim) return; dec.ring(0, 0.07, 0, 0xffe2a8, 7, 0.5); if (G.lap) roundSign(); }
 // Second chance: spend bones to get back up. Not offered if you can't afford it.
 function offerRevive() {
   const cost = K.REVIVE_COST[G.revives], have = save.bones + G.bones - G.banked; if (G.sim || !cost || have < cost || G.dist + G.lap * K.BOSS_AT < 120) return false;
@@ -336,15 +364,17 @@ function offerRevive() {
 function revive() {
   if (G.mode !== 'revive') return; save.bones -= K.REVIVE_COST[G.revives]; G.revives++; store(); body.classList.remove('rev'); G.mode = 'play'; G.hearts = 1; G.inv = 2.6; G.zoom = 100; G.speed = 10; snd.start(); snd.gate(); snd.bark(2); ents.forEach(e => { if (!e.dead && (e.kind === 'block' || e.kind === 'ghost') && e.z > -34) { fxp.burst(e.x, 1, e.z, 0xffe2a8, 10, 7, 0.4); drop(e); } }); E.fx.flash.setRGB(0.9, 0.5, 0.6); dec.ring(G.x, 0.08, 0, 0xff5a86, 16, 0.7); banner(['heart', '#ff3d68']); $('#hint').className = ''; hintKey = ''; hint('tap'); setTimeout(() => { if (hintKey === 'tap') hint(''); }, 2500);
 }
-// Boss beaten: go again, faster, and keep the score
+// The number of the round and where it is
+function roundSign() { banner(G.lap + 1, SHOWN[G.place][0][0]); }
+// Boss beaten: on to the next part of town, faster, and keep the score
 function nextLap() {
   const keep = { score: G.score, shown: G.score, bones: G.bones, banked: G.banked, busts: G.busts, maxCombo: G.maxCombo, perks: G.perks, hearts: Math.min(5, G.hearts + 1), lap: G.lap + 1, revives: G.revives, clearedAll: true, crowned: true, zoom: 100 };
-  resetRun(); Object.assign(G, keep, { mode: 'play', speed: 14, wasWin: false, nextRow: 60 }); setMode('play'); snd.zoom = false; snd.level = 1; snd.start(); snd.bark(4); for (const k in shown) delete shown[k]; E.fx.flash.setRGB(2, 1.8, 1.5); moodF = 0; banner(['retry', '#5effdc'], G.lap + 1);
+  resetRun(); Object.assign(G, keep, { mode: 'play', speed: 14, wasWin: false, nextRow: 60 }); setPlace(placeOf(G.lap)); setMode('play'); snd.zoom = false; snd.level = 1; snd.start(); snd.bark(4); for (const k in shown) delete shown[k]; E.fx.flash.setRGB(2, 1.8, 1.5); moodF = 0; if (!G.sim) { city.setMood(0); roundSign(); }
 }
 function finish(win) {
   if (G.over) return; G.over = true; G.jump = G.y = 0; body.classList.remove('rev'); if (win) G.clearedAll = true; G.mode = 'end'; G.wasWin = win; snd.beam(false); const score = Math.round(G.score), stars = win || G.clearedAll ? 3 : G.dist < K.DISTRICTS[0].length ? 1 : 2, old = save.best; G.result = { win, score, stars, district: G.boss ? 3 : G.district, dist: G.dist };
   if (G.sim) return; save.best = Math.max(old, score); save.bones += G.bones - G.banked; G.banked = G.bones; if (win) save.won = true; store(); setMode('end'); body.classList.add('locked'); setTimeout(() => body.classList.remove('locked'), 650);
-  board.submit(score); save.missions = save.missions.filter(m => !m.done); fillMissions(); store(); body.classList.toggle('lapnext', win); $('#again').innerHTML = win ? svg('next') + `<b>${G.lap + 2}</b>` : svg('retry');
+  board.submit(score); save.missions = save.missions.filter(m => !m.done); fillMissions(); store(); body.classList.toggle('lapnext', win); const np = placeOf(G.lap + 1); $('#again').innerHTML = win ? svg('next') + `<b>${G.lap + 2}</b>${svg(SHOWN[np][0][0][0])}` : svg('retry'); if (win) setTimeout(() => openPlace(city, np), 1300);   // build the next place while the stars land
   $$('#stars b').forEach((b, i) => { b.className = ''; if (i < stars) setTimeout(() => { b.className = 'on'; snd.bone(i * 2); }, 260 + i * 220); });
   const eb = $('#ebest'), nb = score > old; eb.className = nb ? 'nb' : ''; eb.innerHTML = nb ? svg('crown') : `${svg('crown')}<i><u style="transform:scaleX(${clamp(score / old, 0, 1)})"></u></i>${old.toLocaleString()}`;
   const t0 = performance.now(), sc = $('#escore'); (function roll() { const k = Math.min(1, (performance.now() - t0) / 800); sc.textContent = Math.round(score * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1 && G.mode === 'end') requestAnimationFrame(roll); })();
@@ -395,7 +425,7 @@ async function boot() {
   boneMesh = new T.InstancedMesh(props.bone(), TOY, 120); boneMesh.count = 0; boneMesh.frustumCulled = false; boneMesh.castShadow = true; E.scene.add(boneMesh); E.noMirror.push(...dec.lanes, ...dec.rings.map(r => r.m));
   if (matchMedia('(pointer: coarse)').matches) E.setTier(1); G.engine = E;
   document.documentElement.lang = LANG; document.documentElement.classList.toggle('kb', KEYS); document.documentElement.classList.toggle('rtl', RTL); $('#zoom p').textContent = word('tap');
-  $$('[data-i]').forEach(e => { e.innerHTML = svg(e.dataset.i) + e.innerHTML; }); fillMissions(); store(); chips('#mis'); resetRun(); board = G.board = new Board(save, store); board.wake(); dogRows(); pickDog(save.dog); controls(); Object.assign(G, { dog, pickDog, update, startRun, move, doJump: jump, tap, finish, toMenu, save, snd, takePerk, startBoss, launch, nextLap, revive, mission, pop, banner, shareCard, addGhost, placeRow, K });
+  $$('[data-i]').forEach(e => { e.innerHTML = svg(e.dataset.i) + e.innerHTML; }); fillMissions(); store(); chips('#mis'); resetRun(); board = G.board = new Board(save, store); board.wake(); dogRows(); pickDog(save.dog); controls(); Object.assign(G, { dog, pickDog, update, startRun, move, doJump: jump, tap, finish, toMenu, save, snd, takePerk, startBoss, launch, nextLap, revive, mission, pop, banner, shareCard, addGhost, placeRow, addProp, setPlace, city, K });
   // Build every shader up front so nothing stutters mid-run
   const warmUp = () => { const warm = [...Object.keys(GHOSTS).map(k => makeGhost(k)), ...['cab', 'cone', 'fence', 'mallow', 'heart', 'pad'].map(makeProp), makeTag('#fff', () => {})]; warm.forEach((m, i) => { m.position.set((i % 5) - 2, 1, -8); E.scene.add(m); }); trap.root.visible = true; trap.animate(0, { open: 1 }); funnel.set(0, 1, -8, 0.5); beams[0].set(v3.set(0, 1, 0), v3b.set(0, 1, -5)); arcs[0].b.set(v3, v3b); dec.ring(0, 0, 0, 0xffffff); dec.lane(0, 0, 0, -4, 0.1); boneMesh.count = 1; E.render(); warm.forEach(m => { E.scene.remove(m); m.userData.pool && m.userData.pool.push(m); }); dec.lane(0, 0, 0, 1, 0); dec.rings.forEach(r => { r.t = 1; }); arcs[0].b.hide(); beams[0].hide(); trap.root.visible = false; funnel.set(0, 0, 0, 0); };
   const q = new URLSearchParams(location.search).get('q'); if (q !== null) { E.fixed = true; E.setTier(clamp(+q || 0, 0, 2)); }   // ?q=0, 1 or 2 fixes the picture quality

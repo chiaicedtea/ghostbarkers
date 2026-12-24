@@ -9,15 +9,23 @@ const D1 = DISTRICTS[0].length, D2 = PARK_START, FAR = 1e6;
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const R = (a, b) => a + rnd() * (b - a);
 
-export const THEMES = [
+export const THEMES = [[
   { fog: 0x161a38, top: 0x05070f, mid: 0x1b1f46, low: 0xc9582c, a: 0x34e0c0, b: 0xff8a35, key: 0x9db4ea, sky: 0x5a67a8, gnd: 0x2c1e2a },
   { fog: 0x2a1040, top: 0x0a0418, mid: 0x36124f, low: 0xd8356f, a: 0xff3585, b: 0x2fb2e6, key: 0xb9a4ea, sky: 0x8258ba, gnd: 0x361430 },
   { fog: 0x0b2630, top: 0x030a12, mid: 0x0a2c3a, low: 0x35c987, a: 0x4fe88c, b: 0x7a5ae0, key: 0x98dce8, sky: 0x4a9a94, gnd: 0x142632 },
-];
+], [   // Chinatown at dusk, its night market, then the Brooklyn Bridge
+  { fog: 0x32131f, top: 0x0b0614, mid: 0x3d1430, low: 0xe8582c, a: 0xff5236, b: 0xffb83a, key: 0xf0c0a8, sky: 0x8a5a78, gnd: 0x3a1c1c },
+  { fog: 0x2a1a14, top: 0x0a0710, mid: 0x3a2020, low: 0xf0902c, a: 0xffae34, b: 0x2fd6a0, key: 0xf2cc9a, sky: 0x86684c, gnd: 0x33201a },
+  { fog: 0x1b2c5c, top: 0x070b26, mid: 0x25427e, low: 0xff9458, a: 0x6ac4ff, b: 0xffb45a, key: 0xb8ccff, sky: 0x5a78c0, gnd: 0x262a48 },
+], [   // Coney Island at sundown, the rides, then the pier over the sea
+  { fog: 0x46205e, top: 0x170c40, mid: 0x74307c, low: 0xff8450, a: 0xff62c8, b: 0xffd23a, key: 0xffccd8, sky: 0x9a68b8, gnd: 0x4a2a3c },
+  { fog: 0x26285e, top: 0x0b0d34, mid: 0x3a3284, low: 0xff5a94, a: 0x3adcff, b: 0xff6aa8, key: 0xc4c4ff, sky: 0x6868c0, gnd: 0x33284c },
+  { fog: 0x0c2a50, top: 0x040a20, mid: 0x144272, low: 0x3ac4d4, a: 0x4ad8ff, b: 0xff8ac0, key: 0xa8dcf4, sky: 0x468ab0, gnd: 0x1c2c40 },
+]];
 
 // ---------- Neon sign artwork ----------
 // Pictures only, no words, because players come from all over the world. The one exception is the studio's own name. Each drawing fits a 200 x 200 square around 0, 0.
-const PIC = {
+export const PIC = {
   pizza: (x, L, F) => { F('#ffb347', p => { p.moveTo(-82, -52); p.quadraticCurveTo(0, -104, 82, -52); p.lineTo(0, 92); p.closePath(); }); F('#ffe08a', p => { p.moveTo(-62, -40); p.quadraticCurveTo(0, -76, 62, -40); p.lineTo(0, 74); p.closePath(); }); [[-22, -30, 15], [24, -26, 14], [2, 16, 14]].forEach(([a, b, r]) => F('#ff4a3a', p => p.arc(a, b, r, 0, 7))); },
   doghouse: (x, L, F) => { F('#ffcf8a', p => p.rect(-60, -18, 120, 100)); F('#ff4f5e', p => { p.moveTo(-90, -12); p.lineTo(0, -92); p.lineTo(90, -12); p.lineTo(74, 6); p.lineTo(0, -58); p.lineTo(-74, 6); p.closePath(); }); F('#2a1420', p => { p.moveTo(-30, 82); p.lineTo(-30, 28); p.arc(0, 28, 30, Math.PI, 0); p.lineTo(30, 82); p.closePath(); }); bone(F, 0, -22, 0.36, '#fff6e6'); },
   hotdog: (x, L, F) => { x.save(); x.rotate(-0.35); F('#ffc26b', p => p.roundRect(-84, -40, 168, 80, 40)); F('#e8452e', p => p.roundRect(-98, -20, 196, 40, 20)); L('#ffe14a', 9, p => { p.moveTo(-78, 4); for (let i = 0; i < 6; i++) p.quadraticCurveTo(-65 + i * 26, i % 2 ? 22 : -22, -52 + i * 26, 0); }); x.restore(); },
@@ -36,11 +44,11 @@ const PIC = {
   marsh: (x, L, F) => { L('#c98a4a', 12, p => { p.moveTo(-86, 90); p.lineTo(74, -78); }); x.save(); x.rotate(-0.8); F('#fffaf0', p => p.roundRect(-44, -36, 88, 72, 26)); F('#f2b46a', p => p.roundRect(6, -36, 38, 72, 24), 0); x.restore(); },
 };
 const bone = (F, a, b, k, c) => F(c, p => { const q = (x, y) => [a + x * k, b + y * k]; p.moveTo(...q(-52, -16)); p.lineTo(...q(52, -16)); p.arc(...q(66, -26), 24 * k, 2.6, 0.9); p.arc(...q(66, 26), 24 * k, -0.9, -2.6); p.lineTo(...q(-52, 16)); p.arc(...q(-66, 26), 24 * k, -0.5, 4.04); p.arc(...q(-66, -26), 24 * k, 2.24, 0.5); p.closePath(); });
-function signAtlas() {
+function signAtlas(WIDE, TALL) {
   const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const x = c.getContext('2d'); x.lineJoin = x.lineCap = 'round';
   // One or more pictures per board: wide boards hold up to three, tall ones up to two
-  const wide = [[['dog', 'bone', 'dog'], '#ffe14a', '#c21f58'], [['paw', 'dog', 'paw'], '#ffffff', '#f0661c'], [['bone', 'bone'], '#39ffd0', '#101a4a'], [['paw', 'paw', 'paw'], '#ff5ab0', '#2a0a4a'], [['camera', 'paw'], '#ffffff', '#7a1a6a'], [['hotdog', 'hotdog'], '#ffd23a', '#8a1410'], [['ghost', 'dog', 'ghost'], '#8affea', '#0a3a4a'], [['marsh', 'cat', 'marsh'], '#ffffff', '#5a3aff']];
-  const tall = [[['cone', 'bone'], '#ff5a7a'], [['doghouse', 'paw'], '#4affd9'], [['pizza', 'pizza'], '#ffb03a'], [['dog', 'bone'], '#ffe14a'], [['cup', 'bagel'], '#5ab4ff'], [['note', 'note'], '#ff6ad0'], [['bagel', 'cup'], '#ffd27a'], [['apple', 'shirt'], '#7dffa0']];
+  const wide = WIDE || [[['dog', 'bone', 'dog'], '#ffe14a', '#c21f58'], [['paw', 'dog', 'paw'], '#ffffff', '#f0661c'], [['bone', 'bone'], '#39ffd0', '#101a4a'], [['paw', 'paw', 'paw'], '#ff5ab0', '#2a0a4a'], [['camera', 'paw'], '#ffffff', '#7a1a6a'], [['hotdog', 'hotdog'], '#ffd23a', '#8a1410'], [['ghost', 'dog', 'ghost'], '#8affea', '#0a3a4a'], [['marsh', 'cat', 'marsh'], '#ffffff', '#5a3aff']];
+  const tall = TALL || [[['cone', 'bone'], '#ff5a7a'], [['doghouse', 'paw'], '#4affd9'], [['pizza', 'pizza'], '#ffb03a'], [['dog', 'bone'], '#ffe14a'], [['cup', 'bagel'], '#5ab4ff'], [['note', 'note'], '#ff6ad0'], [['bagel', 'cup'], '#ffd27a'], [['apple', 'shirt'], '#7dffa0']];
   const draw = (n, X, Y, s, fg) => { x.save(); x.translate(X, Y); x.scale(s, s);
     const F = (col, f, line = 12) => { x.beginPath(); f(x); if (line) { x.strokeStyle = 'rgba(8,5,24,.85)'; x.lineWidth = line; x.stroke(); } x.fillStyle = col; x.fill(); }, L = (col, w, f) => { x.beginPath(); f(x); x.strokeStyle = col; x.lineWidth = w; x.stroke(); };
     PIC[n](x, L, F, fg); x.restore(); };
@@ -64,12 +72,12 @@ function brandAtlas() {
 }
 
 // Shop fronts: eight lit windows with things for sale and dogs looking out. Pictures only.
-function shopAtlas() {
+function shopAtlas(SHOPS) {
   const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const x = c.getContext('2d'); x.lineJoin = x.lineCap = 'round';
   const F = (col, f, line = 12) => { x.beginPath(); f(x); if (line) { x.strokeStyle = 'rgba(8,5,24,.8)'; x.lineWidth = line; x.stroke(); } x.fillStyle = col; x.fill(); }, L = (col, w, f) => { x.beginPath(); f(x); x.strokeStyle = col; x.lineWidth = w; x.stroke(); };
   const pic = (n, X, Y, k, col = '#ffd257') => { x.save(); x.translate(X, Y); x.scale(k, k); PIC[n](x, L, F, col); x.restore(); };
   // sign picture, window goods, frame colour, light inside, neon colour
-  const shops = [['pizza', ['pizza', 'pizza', 'apple'], '#5a1420', '#ffb45a', '#ff5a4a'], ['bone', ['bone', 'bone', 'bone'], '#143a4a', '#ffd9a0', '#3affd8'], ['cone', ['cone', 'cone', 'cone'], '#6a1f4a', '#ffc0d8', '#ff7ac0'], ['note', ['note', 'camera', 'note'], '#2a1a5a', '#b9a0ff', '#a07aff'],
+  const shops = SHOPS || [['pizza', ['pizza', 'pizza', 'apple'], '#5a1420', '#ffb45a', '#ff5a4a'], ['bone', ['bone', 'bone', 'bone'], '#143a4a', '#ffd9a0', '#3affd8'], ['cone', ['cone', 'cone', 'cone'], '#6a1f4a', '#ffc0d8', '#ff7ac0'], ['note', ['note', 'camera', 'note'], '#2a1a5a', '#b9a0ff', '#a07aff'],
     ['cup', ['bagel', 'cup', 'bagel'], '#3a2414', '#ffc070', '#ffb347'], ['shirt', ['shirt', 'shirt', 'shirt'], '#1a2450', '#d8e6ff', '#5ab4ff'], ['hotdog', ['hotdog', 'apple', 'hotdog'], '#6a2a10', '#ffcf6a', '#ffe14a'], ['paw', ['dog', 'cat', 'dog'], '#0f4a3a', '#ffe0b0', '#7dffa0']];
   shops.forEach(([sign, goods, frame, light, neon], i) => {
     x.save(); x.translate((i % 4) * 512, (i >> 2) * 512); x.beginPath(); x.rect(0, 0, 512, 512); x.clip(); x.fillStyle = frame; x.fillRect(0, 0, 512, 512);
@@ -117,36 +125,41 @@ function roadMesh() {
   const w = xs.length; for (let j = 0; j < N; j++) for (let i = 0; i < w - 1; i++) { const a = j * w + i; idx.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n), 3)); g.setIndex(idx);
   const m = new T.MeshStandardMaterial({ roughness: 0.6, metalness: 0, envMapIntensity: 0.5 });
-  m.onBeforeCompile = sh => { patchBend(sh); ['uMirror', 'uRes', 'uTime', 'uGlowA', 'uGlowB', 'uFlash'].forEach(k => { sh.uniforms[k] = U[k]; });
-    sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW=position;');
-    sh.fragmentShader = `varying vec3 vW; uniform sampler2D uMirror; uniform vec2 uRes; uniform float uTime,uScroll; uniform vec3 uGlowA,uGlowB; uniform vec4 uFlash; uniform sampler2D uNoise; float gWet; vec2 gRip; float rn(vec3 p){ vec2 q=p.xy+p.z*vec2(37.3,17.9),f=fract(q); return texture2D(uNoise,(floor(q)+f*f*(3.-2.*f)+.5)/128.).r; }\n` + NOISE + sh.fragmentShader
+  m.onBeforeCompile = sh => { patchBend(sh); ['uMirror', 'uRes', 'uTime', 'uGlowA', 'uGlowB', 'uFlash', 'uPlace'].forEach(k => { sh.uniforms[k] = U[k]; });
+    // Rounds 2 and 3 end over water: past the walkway the ground drops straight down to it
+    sh.vertexShader = 'varying vec3 vW; uniform float uPlace;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      if(uPlace>.5&&uScroll-position.z>${D2.toFixed(1)}){ float x=abs(position.x),d=uPlace>1.5?-3.5:-11.; if(x>29.){ transformed.x=sign(position.x)*(x>31.?240.:9.7); transformed.y=d; } } vW=vec3(transformed.x,position.y,position.z);`);
+    sh.fragmentShader = `varying vec3 vW; uniform float uPlace; uniform sampler2D uMirror; uniform vec2 uRes; uniform float uTime,uScroll; uniform vec3 uGlowA,uGlowB; uniform vec4 uFlash; uniform sampler2D uNoise; float gWet,gSea; vec2 gRip; float rn(vec3 p){ vec2 q=p.xy+p.z*vec2(37.3,17.9),f=fract(q); return texture2D(uNoise,(floor(q)+f*f*(3.-2.*f)+.5)/128.).r; }\n` + NOISE + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float S=uScroll-vW.z; vec2 P=vec2(vW.x,S); float ax=abs(vW.x); float park=step(${D2.toFixed(1)},S), sq=step(${D1.toFixed(1)},S)*(1.-park);
+        float S=uScroll-vW.z; vec2 P=vec2(vW.x,S); float ax=abs(vW.x); float last=step(${D2.toFixed(1)},S), sq=step(${D1.toFixed(1)},S)*(1.-last), park=last*step(uPlace,.5), wood=step(1.5,uPlace); gSea=(last*step(.5,uPlace)*step(9.65,ax)+(1.-last)*wood*smoothstep(33.,35.,ax+sin(S*.13)*1.5)); if(gSea>.5) gSea=1.; else gSea=0.;
         float fw=fwidth(P.y)+.0001; float det=1./(1.+fw*14.);
         float n1=rn(vec3(P*.33,1.)), n2=rn(vec3(P*1.6,2.)), n3=rn(vec3(P*24.,3.));
         vec3 col; gWet=0.; gRip=vec2(0.);
         if(ax<4.55){
           col=vec3(.030,.032,.048)*(.75+.35*n2+.4*(n3-.5)*det);
+          if(wood>.5){ float bx=vW.x/.47,bi=floor(bx),by=S/4.2+h31(vec3(bi,2.,7.)); float fx=abs(fract(bx)-.5),gap=smoothstep(.46-fwidth(bx),.5,fx)+smoothstep(.485,.5,abs(fract(by)-.5))*det; col=mix(vec3(.11,.060,.040),vec3(.19,.115,.072),h31(vec3(bi,floor(by),3.)))*(.8+.3*n2)*(1.-.75*min(gap,1.)); }
           gWet=smoothstep(.36,.70,n1*.75+n2*.25)*.75+.25;
           float worn=smoothstep(.22,.6,rn(vec3(P*2.7,5.)))*.75+.25;
           float dash=smoothstep(.075,.055,abs(ax-1.175))*step(fract(S/6.),.5); col=mix(col,vec3(.72,.74,.80),dash*worn*.8);
           float edge=smoothstep(.07,.05,abs(ax-4.05)); col=mix(col,vec3(.85,.55,.10),edge*worn*.85);
-          float cw=mod(S,70.); float bar=step(2.,cw)*step(cw,5.4)*step(.5,fract(vW.x/1.0+.25))*step(ax,3.8); col=mix(col,vec3(.80,.82,.88),bar*worn*.8);
-          float mh=length(vec2(vW.x-1.2,mod(S,46.)-20.)); float ring=smoothstep(.52,.50,mh); col=mix(col,vec3(.05,.05,.07)+.05*step(.5,fract(mh*7.)),ring); gWet*=1.-dash*.35-bar*.35;
+          float cw=mod(S,70.); float bar=step(2.,cw)*step(cw,5.4)*step(.5,fract(vW.x/1.0+.25))*step(ax,3.8)*(1.-wood)*(1.-last*step(.5,uPlace)); col=mix(col,vec3(.80,.82,.88),bar*worn*.8);
+          float mh=length(vec2(vW.x-1.2,mod(S,46.)-20.)); float ring=smoothstep(.52,.50,mh)*(1.-wood)*(1.-last*step(.5,uPlace)); col=mix(col,vec3(.05,.05,.07)+.05*step(.5,fract(mh*7.)),ring); gWet*=1.-dash*.35-bar*.35;
         } else {
           vec2 t=vec2(vW.x/1.6,S/1.6); vec2 f=abs(fract(t)-.5); float jn=smoothstep(.46,.49,max(f.x,f.y)); float tn=h31(vec3(floor(t),4.));
           col=mix(vec3(.085,.085,.12),vec3(.12,.115,.16),tn)*(.8+.4*n2)*(1.-jn*.5*det); gWet=.18+.3*smoothstep(.5,.8,n1);
-          vec3 grass=mix(vec3(.012,.055,.030),vec3(.03,.12,.05),n2)*(.6+.8*rn(vec3(P*9.,6.))*det+.3); float path=smoothstep(7.4,7.7,ax+n2*.5); col=mix(col,grass,park*path); gWet*=1.-park*path; if(ax<4.75) col=vec3(.17,.17,.21);
+          vec3 grass=mix(vec3(.012,.055,.030),vec3(.03,.12,.05),n2)*(.6+.8*rn(vec3(P*9.,6.))*det+.3); float path=smoothstep(7.4,7.7,ax+n2*.5); col=mix(col,grass,park*path); gWet*=1.-park*path; if(ax<4.75) col=mix(vec3(.17,.17,.21),mix(vec3(.75,.10,.12),vec3(.8,.76,.68),step(.5,fract(S/2.4))),wood);
+          else if(wood>.5&&gSea<.5){ float sand=smoothstep(9.4,9.8,ax+n2*.4); float bi=floor(vW.x/.6); vec3 pl=mix(vec3(.09,.052,.038),vec3(.15,.092,.060),h31(vec3(bi,floor(S/5.+bi*.37),3.)))*(1.-.6*smoothstep(.44,.5,abs(fract(vW.x/.6)-.5))*det); col=mix(pl,vec3(.24,.17,.12)*(.75+.5*n2),sand); gWet=mix(.25,.0,sand); }
+          if(gSea>.5){ float w1=rn(vec3(P*vec2(.16,.45)+uTime*vec2(.12,.35),1.)),w2=rn(vec3(P*vec2(.5,1.3)-uTime*vec2(.3,.2),4.)); col=mix(vec3(.006,.022,.050),vec3(.02,.075,.12),w1); col+=mix(uGlowA,uGlowB,w2)*smoothstep(.62,.95,w1*.5+w2*.55)*.22*det; gWet=.8; }
         }
         // light from street lamps and neon washing over the ground
         float lz=mod(S,28.)-14.; float lp=exp(-(lz*lz*.03+pow(ax-5.2,2.)*.10)); vec3 wash=mix(vec3(1.,.62,.28),vec3(.75,.9,1.),park)*lp*1.5;
         float nz=rn(vec3(S*.09,vW.x>0.?3.:8.,2.)); wash+=mix(uGlowA,uGlowB,smoothstep(.35,.65,nz))*exp(-max(9.-ax,0.)*.30)*(.35+.9*sq)*(1.-park*.75);
-        wash+=uFlash.rgb*uFlash.a*exp(-pow((vW.x-uBendFlash)*.75,2.))*smoothstep(2.,-3.,vW.z)*exp(vW.z*.05);
+        wash*=1.-gSea*.9; wash+=uFlash.rgb*uFlash.a*exp(-pow((vW.x-uBendFlash)*.75,2.))*smoothstep(2.,-3.,vW.z)*exp(vW.z*.05);
         diffuseColor.rgb=col;`.replace('uBendFlash', 'uFlashX'))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.92,.30,gWet);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=(col+.012)*wash*3.2;')
       .replace('#include <opaque_fragment>', `{ vec2 suv=gl_FragCoord.xy/uRes; float t=uTime;
-          vec2 rp=vec2(rn(vec3(P*3.,t*.7))-.5,rn(vec3(P*3.+9.,t*.7))-.5)*.018*(1.-gWet*.55); // ripples, plus raindrop rings
+          vec2 rp=vec2(rn(vec3(P*3.,t*.7))-.5,rn(vec3(P*3.+9.,t*.7))-.5)*.018*(1.-gWet*.55)*(1.+gSea*2.5); // ripples, plus raindrop rings
           vec2 c=P*1.1; vec2 ci=floor(c); float tt=t*1.3+h31(vec3(ci,1.))*9.; vec2 o=vec2(h31(vec3(ci,floor(tt))),h31(vec3(ci,floor(tt)+50.)))*.6+.2; vec2 dv=fract(c)-o; float dr=length(dv), k=fract(tt); float ring=sin((dr-k*.45)*42.)*smoothstep(.09,0.,abs(dr-k*.45))*(1.-k); rp+=dv/max(dr,.01)*ring*.007*det*step(ax,4.55);
           float lod=mix(4.2,.6,gWet); vec3 refl=textureLod(uMirror,suv+rp,lod).rgb*.6+textureLod(uMirror,suv+rp*1.6+vec2(0.,.006),lod+1.3).rgb*.4;
           float fr=pow(1.-saturate(normalize(vViewPosition).y*.0+dot(normal,normalize(vViewPosition))),3.); refl=min(refl,vec3(5.));
@@ -158,7 +171,7 @@ function roadMesh() {
 }
 
 // Buildings: one shader draws walls, ledges, shops and lit rooms you can look into
-function buildingMaterial(range, park) {
+function buildingMaterial(range, park) {   // park: far away, so no shops
   const m = new T.ShaderMaterial({ uniforms: { uRange: { value: range }, uShops: { value: null } }, defines: { PARK: park ? 1 : 0 },
     vertexShader: `attribute vec4 aB; varying vec3 vL,vSz,vNo,vEye,vWp; varying float vD,vSd,vDist; uniform vec2 uRange; ${BEND_GLSL}
       void main(){ vec4 q=instanceMatrix*vec4(position,1.); float iz=instanceMatrix[3].z,nz=wrapZ(iz),s=uScroll-nz; q.z+=nz-iz; vSz=aB.xyz; vSd=aB.w; vL=(position+vec3(.5,0.,.5))*aB.xyz; vNo=normal; vDist=s;
@@ -193,7 +206,7 @@ function buildingMaterial(range, park) {
           vec3 tx=textureGrad(uShops,(cell+clamp(vec2(fract(st.x),st.y),.006,.994))*vec2(.25,.5),dx*vec2(.25,.5),dy*vec2(.25,.5)).rgb; float l=max(tx.r,max(tx.g,tx.b)); c=tx*lit*1.1+tx*(.35+1.55*smoothstep(.18,.75,l)); }
         float top=smoothstep(H-1.0,H-.9,p.y); c=mix(c,wall*lit*2.,top*.6);
         c=mix(c,mix(uFogColor,uFogColor*1.35+neon*.05,exp(-p.y*.05)),fog); gl_FragColor=vec4(c,1.); }` });
-  Object.keys(U).forEach(k => { m.uniforms[k] = U[k]; }); m.uniforms.uRange = { value: range }; m.uniforms.uShops = { value: park ? null : shopAtlas() }; return m;
+  Object.keys(U).forEach(k => { m.uniforms[k] = U[k]; }); m.uniforms.uRange = { value: range }; m.uniforms.uShops = { value: null }; return m;
 }
 function boxes(list, mat) {
   const g = new T.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); const b = new Float32Array(list.length * 4), im = new T.InstancedMesh(g, mat, list.length), M = new T.Matrix4();
@@ -201,33 +214,39 @@ function boxes(list, mat) {
 }
 // Street furniture and trees: simple painted light, a fraction of the cost of the material the dogs use
 const LIT = { uSky: { value: new T.Color() }, uGnd: { value: new T.Color() }, uKey: { value: new T.Color() } };
-function propMaterial(range) {
-  const m = new T.ShaderMaterial({ vertexShader: `attribute vec3 aSurf,color; varying vec3 vC,vN; varying vec2 vS; varying float vD; uniform vec2 uRange; ${BEND_GLSL}
-      void main(){ vec4 q=instanceMatrix*vec4(position,1.); float iz=instanceMatrix[3].z,nz=wrapZ(iz),s=uScroll-nz; q.z+=nz-iz; if(s<uRange.x||s>uRange.y) q=vec4(0.,-9999.,0.,1.); vC=color; vS=vec2(aSurf.z,aSurf.y); vN=mat3(instanceMatrix)*normal; vN.y*=sign(modelMatrix[1][1]); vec4 w=modelMatrix*q; w.xyz=bendWorld(w.xyz); vec4 mv=viewMatrix*w; vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
+// spin: the whole shape turns around its own middle, for a big wheel
+function propMaterial(range, spin = 0) {
+  const m = new T.ShaderMaterial({ defines: spin ? { SPIN: spin.toFixed(3) } : {}, vertexShader: `uniform float uTime; attribute vec3 aSurf,color; varying vec3 vC,vN; varying vec2 vS; varying float vD; uniform vec2 uRange; ${BEND_GLSL}
+      void main(){ vec3 lp=position,ln=normal;
+        #ifdef SPIN
+        float sa=uTime*SPIN,sc=cos(sa),ss=sin(sa); mat2 sm=mat2(sc,ss,-ss,sc); lp.xy=sm*lp.xy; ln.xy=sm*ln.xy;
+        #endif
+        vec4 q=instanceMatrix*vec4(lp,1.); float iz=instanceMatrix[3].z,nz=wrapZ(iz),s=uScroll-nz; q.z+=nz-iz; if(s<uRange.x||s>uRange.y) q=vec4(0.,-9999.,0.,1.); vC=color; vS=vec2(aSurf.z,aSurf.y); vN=mat3(instanceMatrix)*ln; vN.y*=sign(modelMatrix[1][1]); vec4 w=modelMatrix*q; w.xyz=bendWorld(w.xyz); vec4 mv=viewMatrix*w; vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
     fragmentShader: `varying vec3 vC,vN; varying vec2 vS; varying float vD; uniform vec3 uSky,uGnd,uKey,uFogColor,uGlowA; uniform vec2 uFogRange;
       void main(){ vec3 N=normalize(vN); vec3 l=mix(uGnd,uSky,N.y*.5+.5)*.48+vec3(.13,.13,.19)*(1.+N.y*.4)+uKey*max(dot(N,vec3(-.371,.796,.478)),0.)*.76+uGlowA*max(dot(N,vec3(.566,.424,-.707)),0.)*.5;
         vec3 c=vC*l*(1.-.45*vS.y)+vS.y*vec3(.05,.06,.10)*(N.y*.5+.6)+vC*vS.x; gl_FragColor=vec4(mix(c,uFogColor,smoothstep(uFogRange.x,uFogRange.y,vD)),1.); }` });
   Object.keys(U).forEach(k => { m.uniforms[k] = U[k]; }); Object.assign(m.uniforms, LIT, { uRange: { value: range } }); return m;
 }
-function scatter(geo, range, list) { const mat = propMaterial(range); mat.userData.range = range; const m = new T.InstancedMesh(geo, mat, list.length), o = new T.Object3D(); list.forEach((q, i) => { o.position.set(q.x, q.y || 0, -q.z); o.rotation.set(0, q.r || 0, 0); o.scale.setScalar(q.s || 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; return m; }
+function scatter(geo, range, list, spin) { const mat = propMaterial(range, spin); mat.userData.range = range; const m = new T.InstancedMesh(geo, mat, list.length), o = new T.Object3D(); list.forEach((q, i) => { o.position.set(q.x, q.y || 0, -q.z); o.rotation.set(0, q.r || 0, 0); o.scale.setScalar(q.s || 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; return m; }
 
 export function buildCity(scene, engine) {
-  const C = {}, plain = m => { scene.add(m); engine.noMirror.push(m); };   // plain: left out of the street's reflection
+  const C = { place: 0 }, plain = m => { scene.add(m); engine.noMirror.push(m); return m; };   // plain: left out of the street's reflection
   const v2 = (a, b) => new T.Vector2(a, b), NYC = v2(-FAR, D2 + 6), PARK = v2(D2 - 2, FAR);
   C.sky = skyMesh(); scene.add(C.sky); C.road = roadMesh(); scene.add(C.road); engine.noMirror.push(C.road);
+  const only = (m, ...w) => { m.userData.places = w; return m; };   // which rounds a set of scenery belongs to
   // Street walls with setbacks like real New York towers
   const near = [], tanks = [], far = [];
   for (const s of [-1, 1]) for (let z = 0; z < LOOP - 4;) { const w = Math.min(R(11, 19), LOOP - z), h = R(20, 46), d = 14, S = rnd() * .999; near.push({ x: s * (9.7 + d / 2), z: z + w / 2, w: d, d: w - .25, h, s: S }); if (rnd() < .75) { const h2 = R(8, 24); near.push({ x: s * (12.2 + d / 2), z: z + w / 2, w: d - 2, d: w - 3.4, h: h2, y: h, s: S }); tanks.push({ x: s * 14.5, z: z + w / 2, y: h + h2, s: R(1.1, 1.6) }); } else tanks.push({ x: s * 12.5, z: z + w * .4, y: h, s: R(1.0, 1.5) }); z += w; }
   for (const s of [-1, 1]) for (let z = 0; z < LOOP; z += R(15, 24)) far.push({ x: s * R(46, 66), z, w: R(14, 22), d: R(12, 18), h: R(30, 78), s: rnd() * .999 });
-  scene.add(boxes(near, buildingMaterial(NYC, false)), boxes(far, buildingMaterial(PARK, true)));
+  const walls = boxes(near, buildingMaterial(NYC, false)), shops = [shopAtlas()], fars = boxes(far, buildingMaterial(PARK, true)); walls.material.uniforms.uShops.value = shops[0]; only(walls, 0, 1); only(fars, 0); scene.add(walls, fars);
   const tank = new Parts().add(G.cyl(1.1, 1.1, 1.9, 16), 0x6b4630, { at: [0, 2.2, 0], rough: .9 }).add(G.cone(1.25, .8, 16), 0x3a2a30, { at: [0, 3.5, 0], rough: .8 }); [[-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7]].forEach(([x, z]) => tank.add(G.cyl(.07, .07, 1.4, 6), 0x2a2a38, { at: [x, .6, z] })); tank.add(G.ball(8, 6), 0xff3040, { at: [0, 4.05, 0], sc: .11, glow: 5 });
-  plain(scatter(tank.build(), NYC, tanks));
+  only(plain(scatter(tank.build(), NYC, tanks)), 0, 1);
   // Striped awnings over most shops, with warm light under them, and little trees by the doors
   const aw = [[0xe8343c, 0xfff2dc], [0x18a090, 0xfff2dc], [0xf08a20, 0x4a1c4a]].map(([a, b]) => { const P = new Parts(); for (let i = 0; i < 8; i++) { const z = (i - 3.5) * .5, col = i % 2 ? b : a; P.add(new T.BoxGeometry(1.35, .06, .5), col, { at: [-.6, 3.62, z], rot: [0, 0, .42], glow: .16 }).add(G.cyl(.25, .25, .05, 8), col, { at: [-1.2, 3.33, z], rot: [0, 0, Math.PI / 2], glow: .16 }); } return P.add(new T.BoxGeometry(.9, .03, 3.7), 0xffb060, { at: [-.5, 3.3, 0], glow: 1.5 }).build(); }), awn = [[], [], []], pots = [];
   near.forEach(q => { if (q.y) return; const n = Math.max(1, Math.floor(q.d / 5)), sw = q.d / n, s = q.x > 0 ? 1 : -1; for (let i = 0; i < n; i++) { const z = q.z - q.d / 2 + sw * (i + .5); if (rnd() < .7) awn[Math.floor(rnd() * 3)].push({ x: s * 9.75, z, r: s > 0 ? 0 : Math.PI, s: sw / 5.2, y: .55 * (1 - sw / 5.2) * 3.4 }); if (rnd() < .4) pots.push({ x: s * 9.1, z: z + sw * .5, y: .2, s: R(.8, 1.15) }); } });
-  aw.forEach((g, i) => scene.add(scatter(g, NYC, awn[i])));
+  aw.forEach((g, i) => scene.add(only(scatter(g, NYC, awn[i]), 0, 1)));
   const pot = new Parts().add(G.cyl(.3, .22, .5, 8), 0x8a3c2a, { at: [0, .25, 0], rough: .8 }).add(G.cyl(.04, .05, .7, 6), 0x5a3a24, { at: [0, .8, 0] }).add(new T.IcosahedronGeometry(.42, 1), 0x2c9a58, { at: [0, 1.3, 0], rough: .9, glow: .08 }).add(new T.IcosahedronGeometry(.26, 1), 0x38b868, { at: [0, 1.85, 0], rough: .9, glow: .08 }); [[.36, 1.35, .2], [-.3, 1.2, .3], [.1, 1.9, .24], [-.2, 1.5, -.32], [.3, 1.1, -.25]].forEach(p => pot.add(G.ball(6, 4), 0xffe2a0, { at: p, sc: .05, glow: 6 }));
-  plain(scatter(pot.build(), NYC, pots));
+  only(plain(scatter(pot.build(), NYC, pots)), 0, 1);
   // Neon signs
   const atlas = signAtlas(), signGeo = new T.PlaneGeometry(1, 1), signs = [], uvw = i => [(i % 2) * .25, 1 - ((i >> 1) + 1) * .25, .25, .25], uvt = i => [.5 + (i % 4) * .125, 1 - ((i >> 2) + 1) * .5, .125, .5];
   const add = (range, x, y, z, w, h, ry, uv) => signs.push({ range, x, y, z, w, h, ry, uv });
@@ -238,52 +257,58 @@ export function buildCity(scene, engine) {
   for (let z = 122; z < LOOP; z += 95) signs.push({ range: 0, x: 0, y: 13.6, z, w: 10, h: 5, ry: 0, uv: LA, brand: true });   // Midtown only: in Times Square the giant cat stands here
   let k = 0; for (const s of [-1, 1]) { for (let z = 8; z < LOOP; z += 23) add(0, s * 8.5, R(6.5, 10), z + R(0, 8) + (s > 0 ? 9 : 0), 1.9, 3.8, 0, uvt(k++ % 8)); for (let z = 12; z < LOOP; z += 46) add(0, s * 8.9, R(5.2, 6), z + (s > 0 ? 20 : 0), 3.4, 1.7, -s * .35, uvw(k++ % 8));
     for (let z = 4; z < LOOP; z += 13) { const b = rnd() < .5; add(1, s * (b ? 8.0 : 8.6), R(7, 22), z + (s > 0 ? 6 : 0), b ? 6.4 : 2.5, b ? 3.2 : 5, b ? -s * .5 : 0, b ? uvw(k++ % 8) : uvt(k++ % 8)); } for (let z = 0; z < LOOP; z += 20) add(1, s * 9.4, R(12, 20), z + 5, 11, 5.5, -s * Math.PI / 2 * .8, uvw(k++ % 8)); }
-  [[v2(-FAR, D1), 0], [v2(D1 - 30, D2), 1], [v2(-FAR, D1), 0, true], [v2(D1 - 30, D2), 1, true]].forEach(([range, idx, own]) => { const L = signs.filter(q => q.range === idx && !!q.brand === !!own), g = signGeo.clone(), a = new Float32Array(L.length * 4), m = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { map: { value: own ? brand : atlas }, uAmp: { value: own ? .52 : 1 } },
+  C.boards = (L, range, map, own) => { const g = signGeo.clone(), a = new Float32Array(L.length * 4), m = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { map: { value: own ? brand : map }, uAmp: { value: own ? .52 : 1 } },
       vertexShader: `attribute vec4 aUv; varying vec2 vU,vQ; varying float vD,vI; uniform vec2 uRange; ${BEND_GLSL} void main(){ vQ=uv; vU=aUv.xy+uv*aUv.zw; vec4 q=instanceMatrix*vec4(position,1.); float iz=instanceMatrix[3].z,nz=wrapZ(iz),s=uScroll-nz; q.z+=nz-iz; vI=iz; if(s<uRange.x||s>uRange.y) q=vec4(0.,-9999.,0.,1.); vec4 w=modelMatrix*q; w.xyz=bendWorld(w.xyz); vec4 mv=viewMatrix*w; vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
       fragmentShader: `varying vec2 vU,vQ; varying float vD,vI; uniform sampler2D map; uniform vec3 uFogColor; uniform vec2 uFogRange; uniform float uTime,uAmp; void main(){ vec3 c=texture2D(map,vU).rgb; float fl=.88+.12*sin(uTime*3.+vI*2.)-.5*step(.985,sin(uTime*1.7+vI*7.)*sin(uTime*23.+vI)); float sw=smoothstep(.12,0.,abs(fract(vQ.x*.6+vQ.y*.2-uTime*.22+vI*.1)-.5)); c=c*c*3.3*uAmp*mix(1.,fl,uAmp)+c*sw*1.2*uAmp*uAmp; c*=gl_FrontFacing?1.:.15; c=mix(c,uFogColor,smoothstep(uFogRange.x*1.2,uFogRange.y,vD)); gl_FragColor=vec4(c,1.); }` });
     Object.keys(U).forEach(q => { m.uniforms[q] = U[q]; }); m.uniforms.uRange = { value: range }; const im = new T.InstancedMesh(g, m, L.length), o = new T.Object3D();
-    L.forEach((q, i) => { o.position.set(q.x, q.y, -q.z); o.rotation.set(0, q.ry, 0); o.scale.set(q.w, q.h, 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); a.set(q.uv, i * 4); }); g.setAttribute('aUv', new T.InstancedBufferAttribute(a, 4)); im.frustumCulled = false; scene.add(im); });
+    L.forEach((q, i) => { o.position.set(q.x, q.y, -q.z); o.rotation.set(0, q.ry, 0); o.scale.set(q.w, q.h, 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); a.set(q.uv, i * 4); }); g.setAttribute('aUv', new T.InstancedBufferAttribute(a, 4)); im.frustumCulled = false; scene.add(im); return im; };
+  [[v2(-FAR, D1), 0], [v2(D1 - 30, D2), 1], [v2(-FAR, D1), 0, true], [v2(D1 - 30, D2), 1, true]].forEach(([range, idx, own]) => only(C.boards(signs.filter(q => q.range === idx && !!q.brand === !!own), range, atlas, own), ...(own ? [0, 1] : [0])));
+  Object.assign(C, { LA, LB, uvw, uvt });
   // Lamps (all districts)
-  const every = (step, off, x, extra = {}) => { const L = []; for (let z = off; z < LOOP - 1; z += step) for (const s of [-1, 1]) L.push({ x: s * x, z: z + (s > 0 ? (extra.stag || 0) : 0), r: s > 0 ? Math.PI : 0, ...(extra.f ? extra.f(s) : {}) }); return L; };
+  const every = C.every = (step, off, x, extra = {}) => { const L = []; for (let z = off; z < LOOP - 1; z += step) for (const s of [-1, 1]) L.push({ x: s * x, z: z + (s > 0 ? (extra.stag || 0) : 0), r: s > 0 ? Math.PI : 0, ...(extra.f ? extra.f(s) : {}) }); return L; };
   const lamp = new Parts().add(G.cyl(.06, .10, 5.4, 10), 0x232a45, { at: [0, 2.7, 0], metal: .7, rough: .35 }).add(G.cyl(.2, .26, .5, 12), 0x232a45, { at: [0, .25, 0], metal: .7, rough: .4 }).add(G.tor(.55, .05, Math.PI, 14, 8), 0x232a45, { at: [.55, 5.35, 0], metal: .7, rough: .35 }).add(G.cone(.34, .28, 16), 0x232a45, { at: [1.1, 5.32, 0], metal: .6, rough: .4 }).add(G.ball(14, 10), 0xffc27a, { at: [1.1, 5.14, 0], sc: [.24, .2, .24], glow: 7 });
-  scene.add(scatter(lamp.build(), NYC, every(28, 14, 5.3)));
+  scene.add(only(scatter(lamp.build(), NYC, every(28, 14, 5.3)), 0, 1));
   const plamp = new Parts().add(G.cyl(.05, .09, 3.2, 10), 0x1a2c2a, { at: [0, 1.6, 0], metal: .6, rough: .4 }).add(G.cyl(.17, .22, .4, 10), 0x1a2c2a, { at: [0, .2, 0], metal: .6 }).add(G.ball(10, 8), 0xd8f2ff, { at: [0, 3.45, 0], sc: [.27, .34, .27], glow: 5 }).add(G.cone(.2, .2, 12), 0x1a2c2a, { at: [0, 3.85, 0] });
   scene.add(scatter(plamp.build(), PARK, every(28, 14, 5.3)));
   // Street life
   const hyd = new Parts().add(G.cyl(.17, .2, .62, 16), 0xe0302a, { at: [0, .38, 0], rough: .35 }).add(G.ball(), 0xe0302a, { at: [0, .7, 0], sc: [.19, .15, .19], rough: .35 }).add(G.cyl(.09, .09, .5, 12), 0xf2c14a, { at: [0, .5, 0], rot: [0, 0, Math.PI / 2], metal: .6, rough: .3 }).add(G.cyl(.26, .26, .08, 16), 0xb0221e, { at: [0, .05, 0] });
-  plain(scatter(hyd.build(), NYC, every(47, 6, 5.15, { stag: 20 }).map(q => ({ ...q, y: .2 }))));
+  only(plain(scatter(hyd.build(), NYC, every(47, 6, 5.15, { stag: 20 }).map(q => ({ ...q, y: .2 })))), 0, 1);
   const cart = new Parts().add(G.box(1.1, .95, 1.9, .1), 0xe8edf5, { at: [0, .85, 0], metal: .7, rough: .25 }).add(G.box(1.14, .3, 1.94, .05), 0xe03028, { at: [0, .95, 0], rough: .4 }).add(G.cyl(.04, .04, 1.7, 8), 0xdddddd, { at: [0, 2, 0], metal: .8 }); for (let i = 0; i < 8; i++) cart.add(new T.ConeGeometry(1.45, .62, 3, 1, true, i * Math.PI / 4, Math.PI / 4), i % 2 ? 0xffd23a : 0xe03028, { at: [0, 2.95, 0], glow: .25 }); cart.add(G.cyl(.32, .32, 1.2, 18), 0x1a1a22, { at: [0, .32, .55], rot: [0, 0, Math.PI / 2] }).add(G.cyl(.32, .32, 1.2, 18), 0x1a1a22, { at: [0, .32, -.55], rot: [0, 0, Math.PI / 2] }).add(G.cap(.1, .5), 0xc9572a, { at: [-.2, 1.42, .3], rot: [Math.PI / 2, 0, 0], glow: .3 }).add(G.ball(12, 8), 0xfff0c0, { at: [0, 2.5, 0], sc: .12, glow: 6 });
-  scene.add(scatter(cart.build(), NYC, [{ x: -6.8, z: 34, y: .2 }, { x: 6.9, z: 96, y: .2, r: Math.PI }, { x: -6.8, z: 176, y: .2 }, { x: 6.9, z: 238, y: .2, r: Math.PI }]));
+  C.cart = cart.build(); scene.add(only(scatter(C.cart, NYC, [{ x: -6.8, z: 34, y: .2 }, { x: 6.9, z: 96, y: .2, r: Math.PI }, { x: -6.8, z: 176, y: .2 }, { x: 6.9, z: 238, y: .2, r: Math.PI }]), 0));
   const tl = new Parts().add(G.cyl(.07, .11, 6.2, 10), 0x2b3350, { at: [0, 3.1, 0], metal: .6, rough: .4 }).add(G.cyl(.05, .05, 1.3, 8), 0x2b3350, { at: [.55, 6, 0], rot: [0, 0, Math.PI / 2], metal: .6, rough: .4 }).add(G.box(.42, 1.15, .36, .08), 0xf2b01e, { at: [1.0, 5.7, 0], rough: .4 }); [[0xff3a30, .5, .36], [0xffb020, .5, 0], [0x3dff8a, 7, -.36]].forEach(([c, g, y]) => tl.add(G.cyl(.13, .13, .06, 16), c, { at: [1.0, 5.7 + y, .19], rot: [Math.PI / 2, 0, 0], glow: g })); tl.add(G.box(.9, .3, .06, .02), 0x0f7a45, { at: [.1, 6.35, .06], glow: .5 });
-  scene.add(scatter(tl.build(), NYC, [{ x: -5.0, z: 1 }, { x: -5.0, z: 71 }, { x: -5.0, z: 141 }, { x: -5.0, z: 211 }]));
+  scene.add(only(scatter(tl.build(), NYC, [{ x: -5.0, z: 1 }, { x: -5.0, z: 71 }, { x: -5.0, z: 141 }, { x: -5.0, z: 211 }]), 0));
   const bag = new Parts().add(G.ball(12, 9), 0x15161f, { at: [0, .3, 0], sc: [.42, .36, .4], rough: .3 }).add(G.ball(12, 9), 0x1d1f2b, { at: [.5, .24, .15], sc: [.34, .29, .33], rough: .3 }).add(G.box(.7, .5, .5, .03), 0xa87a48, { at: [.1, .25, -.6], rough: .9 });
-  plain(scatter(bag.build(), NYC, every(39, 20, 6.2, { stag: 13 }).map(q => ({ ...q, y: .2 }))));
+  only(plain(scatter(bag.build(), NYC, every(39, 20, 6.2, { stag: 13 }).map(q => ({ ...q, y: .2 })))), 0);
   // Park
   const makeTree = leaf => { const tree = new Parts().add(G.cyl(.16, .3, 2.6, 8), 0x4a3324, { at: [0, 1.3, 0], rough: .95 }); [[0, 3.5, 0, 1.55, 0x1f8a55], [.95, 3.0, .3, 1.1, 0x187048], [-.9, 3.1, -.25, 1.15, 0x2a9c5a], [.2, 4.5, -.2, 1.1, 0x35b566], [-.3, 3.3, .9, 1.0, 0x23804c], [.4, 3.6, -.95, 1.0, 0x1b7a4e]].forEach(([x, y, z, r, c], i) => { if (leaf) c = leaf[i]; const g = new T.IcosahedronGeometry(1, 2), P = g.attributes.position, N = g.attributes.normal, v = new T.Vector3(); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const n = Math.sin(v.x * 7 + x * 9) * Math.sin(v.y * 8 + y) * Math.sin(v.z * 7.5 + z * 5); P.setXYZ(i, v.x * (1 + n * .16), v.y * (1 + n * .16), v.z * (1 + n * .16)); N.setXYZ(i, v.x + n * .3, v.y + n * .2, v.z - n * .3); } tree.add(g, c, { at: [x, y, z], sc: r, rough: .85, glow: leaf ? .16 : .05 }); }); for (let i = 0; i < 16; i++) { const a = i * 2.4, y = 2.5 + (i % 6) * .42, q = 1.95 - Math.abs(y - 3.3) * .62; tree.add(new T.IcosahedronGeometry(1, 0), i % 3 ? 0xffe2a0 : 0xfff6e0, { at: [Math.cos(a) * q, y, Math.sin(a) * q], sc: .055, glow: 6 }); } return tree.build(); };
   const tr = [], bl = []; for (const s of [-1, 1]) for (const [x, st] of [[8.6, 14], [14.5, 14], [23, 19]]) for (let z = R(0, 6); z < LOOP - 3; z += st) (rnd() < (x < 9 ? .42 : .28) ? bl : tr).push({ x: s * (x + R(-.8, .8)), z, r: R(0, 6), s: R(.9, 1.35), y: .15 });
   // Green trees, and blossom trees in pink that glow under the lamps
-  C.trees = [scatter(makeTree(), PARK, tr), scatter(makeTree([0xff8fc0, 0xf56aa8, 0xffa8d0, 0xffc4e0, 0xe85a9a, 0xff7ab4]), PARK, bl)]; scene.add(...C.trees); engine.noMirror.push(...C.trees);
+  C.trees = [scatter(makeTree(), PARK, tr), scatter(makeTree([0xff8fc0, 0xf56aa8, 0xffa8d0, 0xffc4e0, 0xe85a9a, 0xff7ab4]), PARK, bl)]; C.trees.forEach(m => only(m, 0)); scene.add(...C.trees); engine.noMirror.push(...C.trees);
   // Lanterns hung over the road, a dog statue on a rock, flower beds. No lanterns in the boss fight, so the cat stays clear.
   const lan = new Parts(), LC = [0xffc46a, 0xff7ab4, 0x6affd8, 0xffe08a, 0xa890ff]; for (let i = 0; i <= 14; i++) { const u = i / 14, X = (u - .5) * 14, Y = 10.6 - 4 * u * (1 - u) * 1.7; if (i < 14) { const u2 = (i + 1) / 14, Y2 = 10.6 - 4 * u2 * (1 - u2) * 1.7; lan.add(new T.BoxGeometry(1.02, .035, .035), 0x141a22, { at: [X + .5, (Y + Y2) / 2, 0], rot: [0, 0, Math.atan2(Y2 - Y, 1)] }); } if (i && i < 14) lan.add(G.ball(8, 6), LC[i % 5], { at: [X, Y - .34, 0], sc: [.24, .29, .24], glow: 2.6 }); }
-  [-7, 7].forEach(X => lan.add(G.cyl(.07, .12, 10.6, 8), 0x1a2c2a, { at: [X, 5.3, 0], metal: .6, rough: .4 })); scene.add(scatter(lan.build(), new T.Vector2(D2 + 12, BOSS_AT - 8), Array.from({ length: 10 }, (_, i) => ({ x: 0, z: 9 + i * 28 }))));
+  [-7, 7].forEach(X => lan.add(G.cyl(.07, .12, 10.6, 8), 0x1a2c2a, { at: [X, 5.3, 0], metal: .6, rough: .4 })); scene.add(only(scatter(lan.build(), new T.Vector2(D2 + 12, BOSS_AT - 8), Array.from({ length: 10 }, (_, i) => ({ x: 0, z: 9 + i * 28 }))), 0));
   const br = { metal: .75, rough: .34 }, BZ = 0xb07a3a, st = new Parts().add(new T.IcosahedronGeometry(1, 1), 0x5a6078, { at: [0, .5, 0], sc: [1.5, .9, 1.3], rough: .95 }).add(G.ball(12, 9), BZ, { at: [0, 1.85, -.1], sc: [.42, .62, .5], ...br }).add(G.ball(12, 9), BZ, { at: [0, 2.72, .16], sc: [.42, .38, .40], ...br }).add(G.ball(10, 7), BZ, { at: [0, 2.6, .52], sc: [.2, .16, .24], ...br }).add(G.ball(8, 6), BZ, { at: [.1, 1.5, -.7], sc: [.14, .14, .4], ...br });
-  [-1, 1].forEach(q => st.add(G.cone(.17, .42, 8), BZ, { at: [q * .25, 3.15, .08], rot: [0, 0, -q * .2], ...br }).add(G.cap(.1, .8), BZ, { at: [q * .2, 1.6, .38], ...br })); st.add(G.ball(8, 6), 0xffd9a0, { at: [0, .95, 1.35], sc: .13, glow: 6 }); plain(scatter(st.build(), PARK, [{ x: -7.4, z: 40, r: .7 }, { x: 7.4, z: 132, r: -.7 }, { x: -7.4, z: 222, r: .7 }]));
+  [-1, 1].forEach(q => st.add(G.cone(.17, .42, 8), BZ, { at: [q * .25, 3.15, .08], rot: [0, 0, -q * .2], ...br }).add(G.cap(.1, .8), BZ, { at: [q * .2, 1.6, .38], ...br })); st.add(G.ball(8, 6), 0xffd9a0, { at: [0, .95, 1.35], sc: .13, glow: 6 }); only(plain(scatter(st.build(), PARK, [{ x: -7.4, z: 40, r: .7 }, { x: 7.4, z: 132, r: -.7 }, { x: -7.4, z: 222, r: .7 }])), 0);
   const bed = new Parts().add(G.box(.9, .22, 3.4, .06), 0x2a5a3a, { at: [0, .11, 0], rough: .95 }); for (let i = 0; i < 16; i++) { const c = [0xff6a9a, 0xffd257, 0xfff4f8, 0xa88aff][i % 4]; bed.add(G.ball(6, 5), c, { at: [((i * 7) % 5 - 2) * .16, .34 + (i % 3) * .06, (i - 7.5) * .21], sc: .13, glow: .5 }); }
-  plain(scatter(bed.build(), PARK, every(28, 9, 5.35, { stag: 9 }).map(q => ({ ...q, y: .2, r: 0 }))));
+  only(plain(scatter(bed.build(), PARK, every(28, 9, 5.35, { stag: 9 }).map(q => ({ ...q, y: .2, r: 0 })))), 0);
   const bench = new Parts(); [0, .16, .32].forEach(o => bench.add(G.box(.13, .05, 1.9, .02), 0x9a6338, { at: [o, .5, 0], rough: .7 })); [.68, .86].forEach(y => bench.add(G.box(.05, .13, 1.9, .02), 0x9a6338, { at: [-.1, y, 0], rough: .7 })); [-.8, .8].forEach(z => bench.add(G.box(.5, .5, .07, .02), 0x1c2b2b, { at: [.1, .25, z], metal: .5 }));
-  plain(scatter(bench.build(), PARK, every(28, 2, 6.4, { stag: 14 }).map(q => ({ ...q, y: .2 }))));
+  plain(scatter(bench.build(), PARK, every(28, 2, 6.4, { stag: 14 }).map(q => ({ ...q, y: .2 })))).userData.places = [0, 2];
   // Only send what the camera can see: nothing behind it, nothing lost in the fog, nothing from another district
-  const sets = scene.children.filter(o => o.isInstancedMesh).map(o => { const n = o.count, at = Object.values(o.geometry.attributes).filter(a => a.isInstancedBufferAttribute); return { o, n, r: o.material.userData.range || (o.material.uniforms && o.material.uniforms.uRange.value), M: o.instanceMatrix.array.slice(), at, A: at.map(a => a.array.slice()), z: o.material.isShaderMaterial ? 16 : 9 }; }).filter(q => q.r);
-  let seen = -1e9; C.cull = d => { if (Math.abs(d - seen) < 3) return; seen = d; for (const q of sets) { let k = 0; const { o, r, M } = q; if (d + 262 > r.x && d - 30 < r.y) for (let i = 0; i < q.n; i++) { const w = M[i * 16 + 14] + d, z = w - Math.floor(w / LOOP) * LOOP - (LOOP - 26), s = d - z; if (z > q.z + 3 || z < -205 || s < r.x - 3 || s > r.y + 3) continue; for (let j = 0; j < 16; j++) o.instanceMatrix.array[k * 16 + j] = M[i * 16 + j]; q.at.forEach((a, e) => { for (let j = 0; j < a.itemSize; j++) a.array[k * a.itemSize + j] = q.A[e][i * a.itemSize + j]; }); k++; }
+  const sets = [], track = L => sets.push(...L.filter(o => o.isInstancedMesh).map(o => { const n = o.count, at = Object.values(o.geometry.attributes).filter(a => a.isInstancedBufferAttribute); return { o, n, w: o.userData.places, r: o.material.userData.range || (o.material.uniforms && o.material.uniforms.uRange.value), M: o.instanceMatrix.array.slice(), at, A: at.map(a => a.array.slice()), z: o.material.isShaderMaterial ? 16 : 9 }; }).filter(q => q.r)); track(scene.children);
+  let seen = -1e9; C.cull = d => { if (Math.abs(d - seen) < 3) return; seen = d; for (const q of sets) { let k = 0; const { o, r, M } = q; if ((!q.w || q.w.includes(C.place)) && d + 262 > r.x && d - 30 < r.y) for (let i = 0; i < q.n; i++) { const w = M[i * 16 + 14] + d, z = w - Math.floor(w / LOOP) * LOOP - (LOOP - 26), s = d - z; if (z > q.z + 3 || z < -205 || s < r.x - 3 || s > r.y + 3) continue; for (let j = 0; j < 16; j++) o.instanceMatrix.array[k * 16 + j] = M[i * 16 + j]; q.at.forEach((a, e) => { for (let j = 0; j < a.itemSize; j++) a.array[k * a.itemSize + j] = q.A[e][i * a.itemSize + j]; }); k++; }
     o.count = k; o.visible = k > 0; if (k) { o.instanceMatrix.needsUpdate = true; q.at.forEach(a => { a.needsUpdate = true; }); } } };
+  // Another round, another part of town. Its scenery is only built when someone gets that far.
+  C.addPlace = (place, list, more = {}) => { list.forEach(m => { m.userData.places = [place]; if (!m.parent) scene.add(m); }); track(list); list.forEach(m => { m.count = 0; m.visible = false; }); if (more.shops) shops[place] = more.shops; };
+  C.setPlace = place => { C.place = place; U.uPlace.value = place; walls.material.uniforms.uShops.value = shops[place] || shops[0]; seen = -1e9; };
   // Lights
   C.hemi = new T.HemisphereLight(0x8a96ff, 0x3a2440, 1.5); C.key = new T.DirectionalLight(0xc0ccff, 2.4); C.key.position.set(-7, 15, 9); C.key.target.position.set(0, 0, -6);
   C.key.castShadow = true; C.key.shadow.mapSize.set(1024, 1024); Object.assign(C.key.shadow.camera, { left: -8, right: 8, top: 16, bottom: -22, near: 1, far: 60 }); C.key.shadow.bias = -.0008; C.key.shadow.normalBias = .03; C.key.shadow.radius = 3;
   C.rim = new T.DirectionalLight(0x46ffe0, 1.6); C.rim.position.set(8, 6, -10); C.fill = new T.PointLight(0xffb27a, 14, 14, 1.8); C.fill.position.set(2.5, 3.2, 4.5);
   C.blast = new T.PointLight(0x5effdc, 0, 16, 1.6); C.blast.position.set(0, 1.4, -3); scene.add(C.hemi, C.key, C.key.target, C.rim, C.fill, C.blast);
   // Blend between district moods
-  const c = {}; Object.keys(THEMES[0]).forEach(q => { c[q] = new T.Color(); }); const A = new T.Color(), B = new T.Color();
-  C.setMood = f => { f = Math.max(0, Math.min(2, f)); const i = Math.min(1, Math.floor(f)), k = f - i; Object.keys(c).forEach(q => c[q].copy(A.set(THEMES[i][q])).lerp(B.set(THEMES[i + 1][q]), k));
+  const c = {}; Object.keys(THEMES[0][0]).forEach(q => { c[q] = new T.Color(); }); const A = new T.Color(), B = new T.Color();
+  C.setMood = f => { f = Math.max(0, Math.min(2, f)); const i = Math.min(1, Math.floor(f)), k = f - i; Object.keys(c).forEach(q => c[q].copy(A.set(THEMES[C.place][i][q])).lerp(B.set(THEMES[C.place][i + 1][q]), k));
     U.uFogColor.value.copy(c.fog); U.uGlowA.value.copy(c.a); U.uGlowB.value.copy(c.b); U.uDistrict.value.set(Math.max(0, 1 - f), 1 - Math.abs(f - 1), Math.max(0, f - 1)); const s = C.sky.material.uniforms; s.cTop.value.copy(c.top); s.cMid.value.copy(c.mid); s.cLow.value.copy(c.low); C.hemi.color.copy(c.sky); C.hemi.groundColor.copy(c.gnd); C.key.color.copy(c.key); LIT.uSky.value.copy(c.sky); LIT.uGnd.value.copy(c.gnd); LIT.uKey.value.copy(c.key); C.rim.color.copy(c.a); };
   C.setMood(0); return C;
 }
+export { signAtlas, shopAtlas, scatter, boxes, buildingMaterial };
