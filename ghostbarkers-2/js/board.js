@@ -1,6 +1,7 @@
 // Live worldwide scoreboard. Players are a flag, a dog portrait and three emoji, or a name they type
 // themselves in any alphabet (optional, checked by the server). If the server part is not set up, everything here stays hidden.
 import { svg } from './icons.js';
+import { word } from './words.js';
 const EMOJI = [...'\u{1F43E}\u{1F47B}\u{1F43B}\u{1F98A}\u{1F43C}\u{1F42F}\u{1F981}\u{1F438}\u{1F427}\u{1F989}\u{1F984}\u{1F419}\u{1F42C}\u{1F98B}\u{1F41D}\u{1F422}\u{1F996}\u{1F355}\u{1F369}\u{1F366}\u{1F353}\u{1F34B}\u{1F349}\u{1F951}\u{1F32E}\u{1F363}\u{1F36A}\u{1F9C0}\u{1F680}\u{1F695}\u{1F3B8}\u{1F3A7}\u{1F3C0}\u{1F6F9}\u{1F308}\u{1F31F}\u{1F319}\u{1F525}\u{1F48E}\u{1F388}'];
 const API = '/api/scores', $ = q => document.querySelector(q), rnd = () => Array.from({ length: 3 }, () => Math.floor(Math.random() * EMOJI.length));
 const flag = c => (c ? String.fromCodePoint(...[...c].map(l => 0x1F1E6 + l.charCodeAt(0) - 65)) : '\u{1F30D}'), names = n => n.map(i => EMOJI[i] || '').join('');
@@ -29,8 +30,9 @@ export class Board {
   rival(score) { let best = null; for (const r of this.rivals) if (r.s > score && (!best || r.s < best.s)) best = r; return best; }
   chip(r) { return `<b>${flag(r.c)}</b>${who(r)}<i>${r.s.toLocaleString()}</i>`; }
   async submit(score) {
-    const e = $('#rank'); e.innerHTML = ''; e.className = ''; if (!this.on || !this.ticket || score < 1) return; e.className = 'wait'; e.innerHTML = svg('globe');
+    const e = $('#rank'), bt = $('#beat'); e.innerHTML = ''; e.className = bt.className = ''; if (!this.on || !this.ticket || score < 1) return; e.className = 'wait'; e.innerHTML = svg('globe');
     const d = await this.ask({ ticket: this.ticket, score: Math.round(score), name: this.save.name, dog: this.save.dog, nick: this.save.nick }); if (!d || !d.week) { e.innerHTML = svg('globe') + svg('trophy'); e.className = 'on'; return; }
+    if (d.beat >= 5) { bt.innerHTML = safe(word('beat')).replace('%', `<b>${d.beat}%</b>`); bt.className = 'on'; }   // share of players this run beats, kept quiet when it is not good news
     e.innerHTML = `${svg('globe')}<b>#${d.week.rank.toLocaleString()}${d.week.more ? '+' : ''}</b>${svg('fwd')}`; e.className = 'on'; this.tab = 'week'; const f = await this.ask(); if (f) this.rivals = f.top.filter(r => !r.me);
   }
   mine(me = this.me) { this.me = me; $('#mine').innerHTML = `<b>${me ? '#' + me.rank.toLocaleString() + (me.more ? '+' : '') : '\u2013'}</b><img alt="" src="img/${this.save.dog}.jpg">`; $('#myscore').textContent = me ? me.score.toLocaleString() : ''; document.querySelectorAll('.nick input').forEach(i => { i.placeholder = names(this.save.name); if (i !== document.activeElement && !i.form.classList.contains('busy') && !i.form.classList.contains('no')) i.value = this.save.nick; }); }

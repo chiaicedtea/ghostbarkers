@@ -57,6 +57,7 @@ export class Sound {
   sizzle() { this.noise(0.07, 0.10, 'bandpass', 3600 + Math.random() * 1800, 2); }
   boom() { this.tone('sine', 48, 16, 0.9, 0.8); this.noise(0.9, 0.5, 'lowpass', 2400, 1, 0, this.sfx, 90); }
   launch() { this.noise(0.9, 0.35, 'bandpass', 400, 1.2, 0, this.sfx, 6000); this.tone('sine', 50, 86, 0.5, 0.3); [74, 78, 81, 86, 90].forEach((m, i) => this.tone('triangle', m, m, 0.3, 0.13, (this.c?.currentTime || 0) + 0.12 + i * 0.07)); }
+  streak(n) { const t = this.c?.currentTime || 0; [0, 4, 7].forEach((o, i) => this.tone('square', 66 + n * 2 + o, 66 + n * 2 + o, 0.12, 0.09, t + i * 0.05, this.sfx, 2, 4200)); }
   clank() { this.tone('square', 64, 52, 0.07, 0.16, 0, this.sfx, 3, 2600); this.noise(0.09, 0.3, 'bandpass', 2600, 2); this.tone('sine', 43, 32, 0.12, 0.4); }
   suck(d) { const t = this.c?.currentTime || 0; this.noise(d, 0.42, 'bandpass', 350, 1.6, t, this.sfx, 5200); this.tone('sawtooth', 38, 74, d, 0.12, t, this.sfx, 6, 1800); [0, 0.45, 0.85].forEach((o, i) => { this.tone('sawtooth', 58 + i * 5, 72 + i * 5, 0.16, 0.22, t + o + 0.15, this.sfx, 8, 2400); this.tone('sawtooth', 72 + i * 5, 60 + i * 5, 0.3, 0.2, t + o + 0.3, this.sfx, 8, 2200); }); }
   stomp() { this.tone('sine', 40, 22, 0.14, 0.5); }

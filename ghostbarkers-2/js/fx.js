@@ -73,12 +73,13 @@ export class Decals {
   update(dt, scroll) { this.rings.forEach(r => { if (r.t >= 1) { r.m.visible = false; return; } r.t = Math.min(1, r.t + dt / r.d); r.m.position.z += scroll; const s = r.s * (0.2 + 0.8 * (1 - Math.pow(1 - r.t, 3))); r.m.scale.set(s, 1, s); r.m.material.uniforms.uT.value = r.t; }); }
 }
 
-// "Pick a treat" gate: a shimmering doorway per lane
-export function makeGate(color, icon) {
-  const g = new T.Group(), c = document.createElement('canvas'); c.width = 256; c.height = 320; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; icon(x);
-  const tex = new T.CanvasTexture(c); tex.anisotropy = 4;
-  const m = new T.Mesh(new T.PlaneGeometry(2.2, 2.75), share(new T.ShaderMaterial({ ...premul, side: T.DoubleSide, uniforms: { map: { value: tex }, uC: { value: new T.Color(color) }, uK: { value: 1 } }, vertexShader: `varying vec2 q; ${BEND_GLSL} void main(){ q=uv; vec4 w=modelMatrix*vec4(position,1.); w.xyz=bendWorld(w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: `varying vec2 q; uniform sampler2D map; uniform vec3 uC; uniform float uTime,uK; ${NOISE} void main(){ vec2 d=abs(q-.5); vec2 r=max(d-vec2(.36,.38),0.); float l=length(r*vec2(1.,1.25)); float in_=smoothstep(.13,.12,l), ed=smoothstep(.028,.0,abs(l-.115)); float n=vn(vec3(q*5.-vec2(0.,uTime*1.6),uTime)); vec4 t=texture2D(map,q);
-      vec3 c=uC*(in_*(.22+.5*n*n)+ed*3.0)+t.rgb*t.a*2.3; float a=in_*.55+t.a*.4; gl_FragColor=vec4(c*uK,min(a,1.)*uK); }` })));
-  m.position.y = 1.5; m.frustumCulled = false; m.renderOrder = 4; g.add(m); g.userData.k = m.material.uniforms.uK; return g;
+// Power-up: a small dog tag floating over its lane, so the street behind it stays in view
+export function makeTag(color, icon) {
+  const g = new T.Group(), c = document.createElement('canvas'); c.width = 256; c.height = 296; const x = c.getContext('2d'), disc = (r, f) => { x.fillStyle = f; x.beginPath(); x.arc(128, 172, r, 0, 7); x.fill(); };
+  x.lineWidth = 30; x.strokeStyle = '#1b1024'; x.beginPath(); x.arc(128, 44, 25, 0, 7); x.stroke(); x.lineWidth = 14; x.strokeStyle = '#ffd257'; x.stroke();
+  disc(122, '#1b1024'); disc(112, '#fff4e0'); disc(96, color); x.fillStyle = '#ffffff30'; x.beginPath(); x.arc(128, 172, 96, Math.PI * 0.85, Math.PI * 1.75); x.arc(150, 200, 96, Math.PI * 1.62, Math.PI * 0.98, true); x.fill(); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; icon(x);
+  const tex = new T.CanvasTexture(c); tex.anisotropy = 4; tex.colorSpace = T.SRGBColorSpace;
+  const m = new T.Mesh(new T.PlaneGeometry(1.36, 1.57), share(new T.ShaderMaterial({ ...premul, side: T.DoubleSide, uniforms: { map: { value: tex }, uK: { value: 1 } }, vertexShader: `varying vec2 q; ${BEND_GLSL} void main(){ q=uv; vec4 w=modelMatrix*vec4(position,1.); w.xyz=bendWorld(w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `varying vec2 q; uniform sampler2D map; uniform float uTime,uK; void main(){ vec4 t=texture2D(map,q); float s=smoothstep(.10,.0,abs(fract(q.x*.5+q.y*.35-uTime*.45)-.5)); gl_FragColor=vec4(t.rgb*t.a*(1.15+s*.5)*uK,t.a*uK); }` })));
+  m.position.y = 1.35; m.frustumCulled = false; m.renderOrder = 4; g.add(m); g.userData.k = m.material.uniforms.uK; g.userData.tag = m; return g;
 }

@@ -1,4 +1,4 @@
-// Live worldwide scoreboard for Ghostbarkers 2 (Cloudflare Pages Function).
+// Live worldwide scoreboard for Ghostbarkers (Cloudflare Pages Function).
 // Needs one D1 database bound to the Pages project with the variable name DB.
 // Tables are created on first use. Without the binding it answers 503 and the game hides the board.
 //
@@ -14,7 +14,7 @@ import { cleanName } from '../_names.js';
 const NAMES = 40;               // size of the emoji list in ghostbarkers-2/js/board.js
 const DOGS = ['corgi', 'pom', 'frenchie', 'dachs'];
 const MAX_PER_SECOND = 6000, HEAD_START = 6000, MAX_SCORE = 20000000, TICKET_LIFE = 6 * 3600e3;
-const TOP = 50, RANK_CAP = 1000, CACHE_MS = 6000;
+const TOP = 50, MIN_PLAYERS = 5, RANK_CAP = 1000, CACHE_MS = 6000;
 
 let ready = null, key = null;
 const cache = new Map(), hits = new Map(), enc = new TextEncoder();
@@ -36,6 +36,7 @@ async function setup(DB) {
   await DB.batch([
     DB.prepare('CREATE TABLE IF NOT EXISTS scores (board TEXT NOT NULL, player TEXT NOT NULL, score INTEGER NOT NULL, country TEXT NOT NULL, name TEXT NOT NULL, dog TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (board, player))'),
     DB.prepare('CREATE INDEX IF NOT EXISTS by_score ON scores (board, score DESC)'),
+    DB.prepare('CREATE TABLE IF NOT EXISTS spread (board TEXT NOT NULL, band INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (board, band))'),
     DB.prepare('CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)'),
     DB.prepare("INSERT OR IGNORE INTO settings (k, v) VALUES ('secret', ?)").bind(hex(crypto.getRandomValues(new Uint8Array(32)))),
   ]);
@@ -54,6 +55,14 @@ async function place(DB, board, player) {
   const mine = await DB.prepare('SELECT score FROM scores WHERE board = ? AND player = ?').bind(board, player).first(); if (!mine) return null;
   const above = await DB.prepare('SELECT COUNT(*) AS n FROM (SELECT 1 FROM scores WHERE board = ? AND score > ? LIMIT ?)').bind(board, mine.score, RANK_CAP).first();
   return { rank: above.n + 1, more: above.n >= RANK_CAP, score: mine.score };
+}
+
+// How many players have a best score in each band. Keeps "you beat 72% of players" cheap: about 200 small rows at most, however many people play.
+const band = s => Math.floor(8 * Math.log2(s + 1));
+async function beaten(DB, board, score, own) {
+  const { results } = await DB.prepare('SELECT band, n FROM spread WHERE board = ?').bind(board).all(), b = band(score); let all = 0, below = 0;
+  for (const r of results) { const n = r.n - (own !== null && r.band === band(own) ? 1 : 0); if (n <= 0) continue; all += n; below += r.band < b ? n : r.band === b ? n / 2 : 0; }
+  return all < MIN_PLAYERS ? null : Math.floor(100 * below / all);
 }
 
 async function top(DB, board) {
@@ -89,7 +98,9 @@ export async function onRequest({ request, env }) {
     if (!Number.isInteger(q.score) || q.score < 1 || q.score > MAX_SCORE || q.score > HEAD_START + age / 1000 * MAX_PER_SECOND) return json({ error: 'score' }, 422);
     const cc = (request.cf && request.cf.country) || request.headers.get('cf-ipcountry') || '', country = /^[A-Z]{2}$/.test(cc) && cc !== 'XX' ? cc : '';
     const put = DB.prepare('INSERT INTO scores (board, player, score, country, name, dog, at, nick) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT (board, player) DO UPDATE SET score = ?3, country = ?4, name = ?5, dog = ?6, at = ?7, nick = ?8 WHERE ?3 > score');
-    await DB.batch([B.all, B.week].map(b => put.bind(b, player, q.score, country, name, q.dog, now, nick || ''))); cache.clear();
-    const [week, all] = await Promise.all([place(DB, B.week, player), place(DB, B.all, player)]); return json({ week, all });
+    const was = await DB.prepare('SELECT score FROM scores WHERE board = ? AND player = ?').bind(B.all, player).first(), own = was ? was.score : null, moves = [];
+    if (own === null || q.score > own) { moves.push(DB.prepare('INSERT INTO spread (board, band, n) VALUES (?, ?, 1) ON CONFLICT (board, band) DO UPDATE SET n = n + 1').bind(B.all, band(q.score))); if (own !== null) moves.push(DB.prepare('UPDATE spread SET n = MAX(n - 1, 0) WHERE board = ? AND band = ?').bind(B.all, band(own))); }
+    await DB.batch([...[B.all, B.week].map(b => put.bind(b, player, q.score, country, name, q.dog, now, nick || '')), ...moves]); cache.clear();
+    const [week, all, beat] = await Promise.all([place(DB, B.week, player), place(DB, B.all, player), beaten(DB, B.all, q.score, Math.max(q.score, own || 0))]); return json({ week, all, beat });
   } catch (e) { console.error(e); return json({ error: 'busy' }, 503); }
 }

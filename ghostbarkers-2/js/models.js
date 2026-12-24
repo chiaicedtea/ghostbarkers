@@ -246,12 +246,15 @@ export function buildDog() {
   P.cyc = [0, 1, 2, 3].map(i => { const m = new T.Mesh(G.ball(16, 10), lamp(0xff2a10)), a = i * Math.PI / 2 + Math.PI / 4; m.position.set(Math.cos(a) * 0.215, -0.20 + Math.sin(a) * 0.215, -0.275); m.scale.set(0.062, 0.062, 0.035); P.pack.add(m); return m; });
   P.cells = Array.from({ length: 8 }, (_, i) => { const m = new T.Mesh(G.box(0.03, 0.15, 0.02, 0.008, 1), lamp(0x1a3a4a)); m.position.set(0.005 - i * 0.041, 0.31, -0.255); P.pack.add(m); return m; });
   // Hose and the big blaster wand
-  const wand = new Parts(); wand.add(ribbed([[0.36, 1.02, -0.42], [0.72, 0.96, -0.40], [0.88, 0.94, -0.05], [0.80, 1.12, 0.16]], 0.05), 0x24252d, { rough: 0.45, metal: 0.3 });
+  const wand = new Parts(), hose = new Parts(); hose.add(ribbed([[0.36, 1.02, -0.42], [0.72, 0.96, -0.40], [0.88, 0.94, -0.05], [0.80, 1.12, 0.16]], 0.05), 0x24252d, { rough: 0.45, metal: 0.3 });
   const wz = (geo, c, z, o = {}) => wand.add(geo, c, { at: [0.80, 1.16, z], rot: [Math.PI / 2, 0, 0], ...o });
   wand.add(G.box(0.17, 0.19, 0.42, 0.05, 3), ST, { at: [0.80, 1.16, 0.30], ...M7 }).add(G.cyl(0.05, 0.05, 0.16, 16), DK, { at: [0.80, 1.29, 0.30], rot: [Math.PI / 2, 0, 0], ...M7 }).add(G.box(0.02, 0.07, 0.15, 0.006, 1), 0x39d8c8, { at: [0.888, 1.17, 0.32], glow: 1.4 }).add(G.box(0.02, 0.07, 0.15, 0.006, 1), 0x39d8c8, { at: [0.712, 1.17, 0.32], glow: 1.4 }).add(G.ball(10, 8), 0xff2f3c, { at: [0.80, 1.27, 0.46], sc: 0.03, glow: 2 }).add(G.box(0.07, 0.17, 0.08, 0.02), DK, { at: [0.80, 1.03, 0.24] });
   wz(G.cyl(0.055, 0.065, 0.5, 18), SV, 0.72, M9); [0.58, 0.70, 0.82].forEach(z => wz(G.cyl(0.085, 0.085, 0.045, 20), DK, z, M7)); wz(G.cyl(0.115, 0.085, 0.13, 20), SV, 0.99, M9); wand.add(G.tor(0.10, 0.026), 0x5effdc, { at: [0.80, 1.16, 1.06], glow: 4 }); wand.add(G.ball(12, 8), 0x5effdc, { at: [0.80, 1.31, 0.42], sc: 0.03, glow: 4 });
-  ink(add(wand.build(), TOY), 0.010);
-  P.muzzle = new T.Object3D(); P.muzzle.position.set(0.80, 1.16, 0.98); body.add(P.muzzle);
+  ink(add(hose.build(), TOY), 0.010);
+  // The blaster hangs from its own pivot, so it can swell as a combo grows. A hot ring at the tip shows the streak colour.
+  const gun = P.gun = new T.Group(); gun.position.set(0.80, 1.16, 0.2); body.add(gun); { const g = wand.build(); g.translate(-0.80, -1.16, -0.2); const w = new T.Mesh(g, TOY); w.castShadow = true; w.frustumCulled = false; gun.add(w); ink(w, 0.010); }
+  P.heat = new T.Color(0x46ffd8); const hot = new T.Mesh(new T.TorusGeometry(0.15, 0.035, 10, 26), new T.MeshBasicMaterial()); hot.position.z = 0.84; hot.frustumCulled = false; gun.add(hot);
+  P.muzzle = new T.Object3D(); P.muzzle.position.set(0, 0, 0.78); gun.add(P.muzzle);
   P.power = 0; P.firing = false; const cOn = new T.Color(0x39d8ff).multiplyScalar(3), cFull = new T.Color(0x6bffb8).multiplyScalar(4), cOff = new T.Color(0x14303f), rOn = new T.Color(0xff3a14).multiplyScalar(5), rOff = new T.Color(0x5a0c06);
   P.lights = t => { const sp = P.firing ? 15 : 5, k = Math.floor(t * sp) % 4; P.cyc.forEach((m, i) => { m.material.color.copy(P.power >= 1 ? cFull : rOff).lerp(rOn, P.power >= 1 ? 0 : i === (3 - k) ? 1 : i === (3 - k + 1) % 4 ? 0.35 : 0); }); const n = P.power * 8; P.cells.forEach((m, i) => m.material.color.copy(i < n - 0.01 ? (P.power >= 1 && Math.sin(t * 14) < 0 ? cOn : P.power >= 1 ? cFull : cOn) : cOff)); };
   // Put another dog in the suit. Shapes are sculpted the first time a dog is chosen, then kept.
@@ -270,10 +273,13 @@ export function buildDog() {
   P.blink = 2;
   // pose: 'run' | 'idle' | 'happy' | 'lose' (shakes it off, then stands ready for another go)
   P.loseT = 0; P.shake = 0;
+  const joints = () => [body, head, P.tail, ...P.legs, ...P.ears];
   P.animate = (dt, t, { pose = 'run', speed = 1, air = 0, lean = 0, look = 0 }) => {
     P.blink -= dt; if (P.blink < -0.13) P.blink = 1.6 + Math.random() * 3; const shut = P.blink < 0 && pose !== 'happy';
     P.happy.visible = pose === 'happy'; P.eyes.forEach(e => { e.visible = pose !== 'happy'; e.scale.y = shut ? 0.18 : 1; }); P.loseT = pose === 'lose' ? P.loseT + dt : 0;
-    const w = t * (pose === 'run' ? 15 * speed : 2.2), run = pose === 'run';
+    // Changing pose (standing to running, say) glides over a moment instead of snapping
+    if (pose !== P.pose) { P.from = P.pose && joints().map(o => [o.quaternion.clone(), o.position.y, o.scale.clone()]); P.pose = pose; P.mix = 0; } P.mix = Math.min(1, P.mix + dt / 0.22);
+    const run = pose === 'run'; P.stride = (P.stride || 0) + dt * 15 * speed; P.wagT = (P.wagT || 0) + dt * (run ? 21 : 15); const w = run ? P.stride : t * 2.2;   // add up the stride step by step: total time x speed makes the legs jump whenever the speed changes
     if (run && air <= 0) {
       const g = Math.sin(w); body.position.y = Math.abs(Math.sin(w * 0.5 + 0.4)) * 0.17 - 0.03; body.rotation.x = Math.sin(w + 0.8) * 0.085; body.scale.set(1 - g * 0.025, 1 + g * 0.025, 1 + g * 0.035);
       P.legs.forEach((l, i) => { l.rotation.x = Math.sin(w + l.userData.ph) * 0.95 + (i < 2 ? -0.1 : 0.1); });
@@ -283,10 +289,12 @@ export function buildDog() {
     else if (pose === 'lose') { const q = P.loseT, sh = Math.sin(q * 30) * smooth(0.15, 0.3, q) * smooth(1.05, 0.65, q), rdy = smooth(1.0, 1.5, q), b = Math.sin(w); body.position.y = -0.05 * smooth(0, 0.12, q) * (1 - rdy); body.rotation.x = 0.06 * (1 - rdy); body.scale.set(1 + b * 0.008, 1 + b * 0.014, 1); P.legs.forEach(l => { l.rotation.x = 0; }); head.rotation.set(0.10 * (1 - rdy) - 0.03, look + sh * 0.30, sh * 0.22 + rdy * (0.13 + Math.sin(t * 0.8) * 0.04)); P.shake = sh; }
     else { const b = Math.sin(w); body.position.y = 0; body.rotation.x = 0; body.scale.set(1 + b * 0.008, 1 + b * 0.014, 1); P.legs.forEach(l => { l.rotation.x = 0; }); head.rotation.set(Math.sin(t * 1.1) * 0.04, look, Math.sin(t * 0.8) * 0.11); }
     body.rotation.z = lean; body.rotation.y = -lean * 0.9;
-    const wag = Math.sin(t * (run ? 21 : 15)) * (pose === 'lose' ? 0.7 * smooth(1.0, 1.5, P.loseT) : 1); P.tail.rotation.z = wag * 0.6; body.rotation.y += wag * (run ? 0.03 : 0.022); const fl = pose === 'lose' ? P.shake : 0;
+    const wag = Math.sin(P.wagT) * (pose === 'lose' ? 0.7 * smooth(1.0, 1.5, P.loseT) : 1); P.tail.rotation.z = wag * 0.6; body.rotation.y += wag * (run ? 0.03 : 0.022); const fl = pose === 'lose' ? P.shake : 0;
     const flop = run ? Math.sin(w + 2.2) * 0.17 : Math.sin(t * 1.7) * 0.03; if (D.ear === 'flop') P.ears.forEach((e, i) => { const k = i ? 1 : -1; e.rotation.x = run ? -0.25 + flop : 0.03 * Math.sin(t * 1.7); e.rotation.z = k * (D.earZ + (run ? 0.30 + 0.28 * Math.sin(w * 1.0 + 1.2) : pose === 'happy' ? 0.5 + 0.4 * Math.sin(t * 14) : 0.02 * Math.sin(t * 2)) + air * 1.0) + fl * 0.6; });
     else P.ears.forEach((e, i) => { e.rotation.x = -0.08 - (run ? 0.12 : 0) + flop - air * 0.3; e.rotation.z = (i ? -1 : 1) * D.earZ + fl * 0.35; });
     P.mouth.visible = pose === 'happy';
+    if (P.from && P.mix < 1) { const k = P.mix * P.mix * (3 - 2 * P.mix); joints().forEach((o, i) => { const [q, y, s] = P.from[i]; o.quaternion.slerpQuaternions(q, o.quaternion.clone(), k); o.position.y = y + (o.position.y - y) * k; o.scale.lerpVectors(s, o.scale.clone(), k); }); }
+    P.kick = (P.kick || 0) * Math.exp(-dt * 7); const st = P.streak || 0; gun.scale.setScalar(1 + st * 0.85 + P.kick * 0.35); hot.visible = st > 0.02; hot.scale.setScalar(1 + 0.12 * Math.sin(t * 24)); hot.material.color.copy(P.heat).multiplyScalar(1.4 + st * 2);
     P.lights(t);
   };
   return P;
@@ -307,7 +315,7 @@ const ghostMat = () => new T.ShaderMaterial({
         c=uCol*(.38+.5*up)*(.75+.5*sw)+uRim*(pow(f,2.2)*2.6+pow(f,6.)*3.); c+=vec3(1.)*pow(max(dot(N,normalize(vec3(-.4,.8,.5))),0.),22.)*.9;
         a=mix(.72,1.,f)*smoothstep(-.75,.25,vP.y+sw*.3); }
       else if(vE<1.5){ c=vC*(.55+.45*max(N.y*.5+.6,0.)); } else c=vC*2.6;
-      c=mix(c,vec3(3.2),uHit*.75); c=mix(c,uFogColor,smoothstep(uFogRange.x*1.6,uFogRange.y*1.3,vD)*.85); gl_FragColor=vec4(c,a*uAlpha); }`,
+      c=mix(c,c*1.25+uRim*(.35+.25*sin(uTime*50.)),uHit*.8); c=mix(c,uFogColor,smoothstep(uFogRange.x*1.6,uFogRange.y*1.3,vD)*.85); gl_FragColor=vec4(c,a*uAlpha); }`,
 });
 // Every ghost is a cat ghost, like the badge on the suits: ears, slit eyes, whiskers, paw pads and a curling tail.
 // ear: [root x, root y, tip x, tip y, tip z, root size, tip size]

@@ -1,10 +1,14 @@
-// Ghostbarkers 2: settings. Edit the links and rewards here.
+// Ghostbarkers: settings. Edit the links and rewards here.
 export const IG_HANDLE = 'lalacorgi.studios';
 export const IG_URL = 'https://www.instagram.com/lalacorgi.studios/';
 export const SHOP_URL = 'https://lalacorgi.com/';
 export const GAME_URL = 'https://play.lalacorgi.com/ghostbarkers-2/'; // link used by Share
 export const DISCOUNT_CODE = 'GHOSTPAW15';   // TODO: replace with a real store code
 export const DISCOUNT_LABEL = '15% OFF';     // TODO: match what the code gives
+
+// The shirt shown on the results card.
+// TODO: stand-in made from the four dog drawings. Replace img/shirt.webp with a picture of the real Squad shirt.
+export const SHIRT_IMG = 'img/shirt.webp';
 
 // 'classic' = the tune from the first game, 'funk' = original street-funk track
 export const MUSIC = 'classic';

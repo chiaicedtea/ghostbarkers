@@ -1,14 +1,15 @@
-// Ghostbarkers 2: rules, run flow and screens.
+// Ghostbarkers: rules, run flow and screens.
 import * as T from '../vendor/three.min.js';
 import * as K from './config.js';
 import { Engine, U } from './engine.js';
 import { buildDog, buildMeow, buildTrap, makeGhost, makeProp, props, GHOSTS, TOY } from './models.js';
 import { buildCity } from './city.js';
-import { Particles, Beam, Decals, Funnel, makeGate } from './fx.js';
+import { Particles, Beam, Decals, Funnel, makeTag } from './fx.js';
 import { Sound } from './audio.js';
 import { PATTERNS } from './patterns.js';
 import { svg, path } from './icons.js';
 import { Board } from './board.js';
+import { word, LANG, RTL } from './words.js';
 
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)], body = document.body;
 const rand = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], clamp = (x, a, b) => Math.max(a, Math.min(b, x)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -31,6 +32,7 @@ window.GB = G;
 function resetRun() {
   clearEnts();
   Object.assign(G, { dist: 0, speed: 0, lane: 1, x: 0, vx: 0, jump: 0, y: 0, hearts: K.HEARTS, inv: 0, slow: 0, combo: 0, comboT: 0, maxCombo: 0, score: 0, shown: 0, bones: 0, busts: 0, zoom: 0, zoomT: 0, perks: {}, nextRow: save.seen ? 46 : 1e9, queue: [], district: -1, gates: [...K.GATES_AT], laneT: -9, fromLane: 1, run: 0, boss: null, boneRun: 0, boneT: 0, gold: 0, hitstop: 0, ts: 1, tsTarget: 1, shake: 0, over: false, lastPat: null, zoomHint: false, beamK: 0, fired: false, pads: [...K.PADS_AT], lap: 0, revives: 0, banked: 0, jumpD: 0.64, jumpH: 2.15, clearedAll: false, crowned: false, stepT: 0 });
+  G.slowPick = false; picks(null);
   G.goldAt = [rand(330, 470), rand(900, 1080), rand(1350, 1500)];
   if (!save.seen) { G.tut = 0; [[44, '.C.'], [84, 'FFF'], [122, 'g.b'], [134, 'g.b']].forEach(([d, r]) => placeRow(r, d)); G.nextRow = 176; } else G.tut = -1;
 }
@@ -68,7 +70,7 @@ function placeGates(d) {
   let ids = Object.keys(PERKS).filter(p => p !== 'heart' && !(p === 'twin' && G.perks.twin) && !(p === 'magnet' && G.perks.magnet)); ids = ids.sort(() => Math.random() - 0.5).slice(0, 3);
   if (d < 200 && !ids.includes('power') && !ids.includes('twin')) ids[0] = Math.random() < 0.5 ? 'power' : 'twin'; // the first pick always offers a blaster upgrade
   if (G.hearts < K.HEARTS && Math.random() < 0.25) ids[Math.floor(Math.random() * 3)] = 'heart';
-  ids.forEach((id, l) => { const m = makeGate(PERKS[id], x => { const n = PNUM[id]; x.save(); x.translate(128 - 84, n ? 40 : 76); x.scale(7, 7); x.fill(path(PICON[id] || id), 'evenodd'); x.restore(); if (n) { x.font = '400 92px "Lilita One"'; x.fillText(n, 128, 256); } });
+  ids.forEach((id, l) => { const m = makeTag(PERKS[id], x => { const n = PNUM[id], z = n ? 4.4 : 6; x.save(); x.translate(128 - 12 * z, (n ? 140 : 172) - 12 * z); x.scale(z, z); x.fill(path(PICON[id] || id), 'evenodd'); x.restore(); if (n) { x.font = '400 66px "Lilita One"'; x.fillText(n, 128, 226); } });
     m.position.set(K.LANES[l], 0, -(d - G.dist)); E.scene.add(m); addEnt({ kind: 'gate', id, lane: l, x: K.LANES[l], z: -(d - G.dist), mesh: m }); });
 }
 
@@ -79,22 +81,23 @@ const pops = Array.from({ length: 14 }, () => { const d = document.createElement
 function pop(txt, x, y, z, col = '#fff', size = 26, ic = '') { if (G.sim) return; const p = pops[popI = (popI + 1) % pops.length]; if (!project(x, y, z, scr)) return; p.t = 0; popN = G.t - popT < 0.3 ? (popN + 1) % 4 : 0; popT = G.t; p.x = scr.x; p.y = clamp(scr.y, 190, innerHeight - 90) - popN * 34; if (ic) p.d.innerHTML = svg(ic) + txt; else p.d.textContent = txt; p.d.style.color = col; p.d.style.fontSize = size + 'px'; p.w = p.d.offsetWidth; p.x = clamp(p.x, p.w / 2 + 6, innerWidth - p.w / 2 - 6); }
 function updPops(dt) { pops.forEach(p => { if (p.t >= 1) return; p.t += dt / 0.85; const s = p.t < 0.15 ? p.t / 0.15 * 1.3 : p.t < 0.28 ? 1.3 - (p.t - 0.15) * 2.3 : 1; p.d.style.transform = `translate(${p.x - p.w / 2}px,${p.y - p.t * 54}px) scale(${s})`; p.d.style.opacity = p.t >= 1 ? 0 : Math.min(1, (1 - p.t) * 3); }); }
 // Big announcement made of pictures: banner([icon, color], ...) or plain numbers
-function banner(...a) { if (G.sim) return; const e = $('#banner'); e.classList.remove('go'); void e.offsetWidth; e.innerHTML = a.map(q => Array.isArray(q) ? `<span style="color:${q[1]}">${svg(q[0])}</span>` : `<b>${q}</b>`).join(''); e.classList.add('go'); }
+let bannerWord = ''; function banner(...a) { if (G.sim) return; const said = bannerWord; bannerWord = ''; const e = $('#banner'); e.classList.remove('go'); void e.offsetWidth; e.innerHTML = a.map(q => Array.isArray(q) ? `<span style="color:${q[1]}">${svg(q[0])}</span>` : `<b>${q}</b>`).join('') + (said ? `<p>${said}</p>` : ''); e.classList.add('go'); }
 let toastT; function toast(k, s = '') { const e = $('#toast'); e.innerHTML = svg(k) + s; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2200); }
 let hintKey = ''; function hint(k) { if (hintKey === k) return; hintKey = k; const h = $('#hint'); h.className = k ? 'on ' + k : ''; }
 const buzz = p => { try { !G.sim && navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 const shown = {}; const set = (k, v, f) => { if (shown[k] !== v) { shown[k] = v; f(v); } };
 const mult = () => Math.min(8, 1 + Math.floor(G.combo / 4));
 function hud() {
-  set('s', Math.round(G.shown), v => { $('#score').textContent = v.toLocaleString(); });
+  set('s', Math.round(G.shown), v => { const t = v.toLocaleString(), e = $('#score'); e.textContent = t; e.classList.toggle('long', t.length > 7); });
   set('h', G.hearts + '/' + Math.max(K.HEARTS, G.hearts), () => { const n = Math.max(K.HEARTS, G.hearts); $('#hearts').innerHTML = Array.from({ length: n }, (_, i) => svg('heart', i < G.hearts ? '' : 'off')).join(''); });
-  set('m', mult(), v => { $('#multx').textContent = '\u00d7' + v; }); set('mo', G.combo > 1, v => $('#mult').classList.toggle('on', v)); set('mb', Math.round(G.comboT / K.COMBO_TIME * 40), v => { $('#multbar').style.transform = `scaleX(${clamp(v / 40, 0, 1)})`; });
+  set('m', mult(), v => { $('#multx').textContent = '\u00d7' + v; $('#mult').style.setProperty('--m', v); }); set('mo', G.combo > 1, v => $('#mult').classList.toggle('on', v)); set('mb', Math.round(G.comboT / K.COMBO_TIME * 40), v => { $('#multbar').style.transform = `scaleX(${clamp(v / 40, 0, 1)})`; });
   set('z', Math.round((G.zoomT > 0 ? G.zoomT / K.ZOOM_TIME : G.zoom / 100) * 60), v => { $('#zoom u').style.transform = `scaleX(${v / 60})`; });
-  const full = G.zoom >= 100 && G.zoomT <= 0; set('zf', full, v => $('#zoom').classList.toggle('full', v)); if (board.on && G.score > rivalS) { const r = board.rival(G.score), e = $('#rival'); e.className = r ? 'on' : ''; if (r) { e.innerHTML = board.chip(r); if (rivalS > 0) { void e.offsetWidth; e.className = 'on hop'; snd.gate(); } } rivalS = r ? r.s : Infinity; }
-  set('bn', G.bones, v => { $('#bones b').textContent = v; }); set('lp', G.lap, v => { $('#lap').innerHTML = v ? svg('retry') + (v + 1) : ''; });
+  const full = G.zoom >= 100 && G.zoomT <= 0; set('zf', full, v => $('#zoom').classList.toggle('full', v)); if (board.on && G.score > rivalS) { const r = board.rival(G.score), e = $('#rival'); e.className = r ? 'on' : ''; delete shown.rn; if (r) { e.innerHTML = board.chip(r); if (rivalS > 0) { void e.offsetWidth; e.className = 'on hop'; snd.gate(); } } rivalS = r ? r.s : Infinity; }
+  set('rn', rivalS > 0 && G.score > rivalS * 0.6, v => $('#rival').classList.toggle('near', v));   // the next player up only appears once they can be caught
+  set('bn', G.bones, v => { $('#bones b').textContent = v.toLocaleString(); if (v) $('#bones').animate([{ transform: 'scale(1.22)' }, { transform: 'none' }], 160); }); set('lp', G.lap, v => { $('#lap').innerHTML = v ? svg('retry') + (v + 1) : ''; });
   set('tr', Math.round(clamp(G.dist / K.BOSS_AT, 0, 1) * 200), v => { $('#track u').style.width = v / 2 + '%'; });
   if (G.boss) set('bh', Math.round(clamp(G.boss.hp / G.boss.max, 0, 1) * 100), v => { $('#bosshp u').style.transform = `scaleX(${v / 100})`; });
-  set('pk', JSON.stringify(G.perks), () => { $('#perks').innerHTML = Object.keys(G.perks).map(p => `<span style="--c:${PERKS[p]}">${svg(PICON[p] || p)}</span>`).join(''); });
+  set('pk', JSON.stringify(G.perks), () => { $('#perks').innerHTML = Object.keys(G.perks).map(p => `<span style="--c:${PERKS[p]}">${svg(PICON[p] || p)}<b>${word(p)}</b></span>`).join(''); });
 }
 
 // ---------- Actions ----------
@@ -106,7 +109,8 @@ function jump() { if (G.mode !== 'play' || G.paused) return; if (G.jump > 0) { G
 function duck() { if (G.jumpH < 3 && G.jump > 0 && G.jump < 0.7) G.jump = 0.8; }
 function tap() { if (G.mode !== 'play' || G.paused) return; if (G.zoom >= 100 && G.zoomT <= 0) zoomies(); else if (G.t - (G.barkT || -9) > 0.35) { G.barkT = G.t; snd.bark(); if (!G.sim) { dec.ring(G.x, 0.07, -0.6, 0xffe2a8, 3.4, 0.35); } } }
 function zoomies() { G.zoom = 0; G.zoomT = K.ZOOM_TIME; G.shake = 0.5; snd.zoomies(); snd.zoom = true; buzz([30, 30, 60]); banner(['paw', '#5effdc'], ['power', '#ffd257']); mission('paw'); dec.ring(G.x, 0.08, 0, 0x5effdc, 12, 0.6); E.fx.flash.setRGB(0.25, 0.5, 0.45); if (hintKey === 'tap') hint(''); }
-function addCombo(n = 1) { const m = mult(); G.combo += n; G.comboT = K.COMBO_TIME; G.maxCombo = Math.max(G.maxCombo, G.combo); mission('flame', G.combo); if (mult() > m) pop('\u00d7' + mult(), G.x, 3.1, 0, '#ffd257', 40); }
+const HEAT = [0x46ffd8, 0x46ffd8, 0x5fd0ff, 0xffd257, 0xffb03a, 0xff8a2b, 0xff5a9a, 0xff4fd0, 0xffffff];   // blaster colour for each step of the combo
+function addCombo(n = 1) { const m = mult(); G.combo += n; G.comboT = K.COMBO_TIME; G.maxCombo = Math.max(G.maxCombo, G.combo); mission('flame', G.combo); if (mult() > m) { const x = mult(), c = HEAT[x]; pop('\u00d7' + x, G.x, 3.1, 0, '#ffd257', 34 + x * 4, 'flame'); snd.streak(x); if (!G.sim) { dec.ring(G.x, 0.08, 0, c, 3 + x, 0.45); fxp.burst(G.x + 0.8, 1.2, -0.8, c, 8 + x * 3, 5, 0.4, 0, 3); dog.kick = 1; } } }
 function points(p) { const v = Math.round(p * mult() * (1 + (G.perks.double || 0))); G.score += v; return v; }
 function charge(v) { if (G.zoomT > 0) return; const was = G.zoom; G.zoom = Math.min(100, G.zoom + v * (1 + 0.5 * (G.perks.zoomer || 0))); if (was < 100 && G.zoom >= 100) { snd.ready(); if (!save.zoomed) { hint('tap'); G.zoomHint = true; } } }
 function bust(e, chained) {
@@ -125,7 +129,7 @@ function hurt(e) {
   if (e && e.kind) { if (e.kind === 'ghost') fxp.burst(e.x, 1, e.z, GHOSTS[e.type].col, 12, 5); G.killer = e.type; if (e.type !== 'cab') drop(e); }
   if (G.hearts <= 0) { G.revived = false; G.mode = 'dying'; G.dieT = 0; G.speed = 0; G.tsTarget = 1; snd.stop(); snd.beam(false); snd.lose(); hint(''); }
 }
-function takePerk(id) { snd.gate(); buzz(30); const P = PERKS[id]; if (id === 'heart') G.hearts = Math.min(5, G.hearts + 1); else G.perks[id] = (G.perks[id] || 0) + 1; banner([PICON[id] || id, P], ...(PNUM[id] ? [PNUM[id]] : [])); dec.ring(G.x, 0.08, 0, P, 9, 0.6); fxp.burst(G.x, 1.4, 0, P, 36, 8, 0.45, 0, 2); const c = new T.Color(P); E.fx.flash.setRGB(c.r * 0.35, c.g * 0.35, c.b * 0.35); }
+function takePerk(id) { snd.gate(); buzz(30); const P = PERKS[id]; if (id === 'heart') G.hearts = Math.min(5, G.hearts + 1); else G.perks[id] = (G.perks[id] || 0) + 1; bannerWord = word(id); banner([PICON[id] || id, P], ...(PNUM[id] ? [PNUM[id]] : [])); dec.ring(G.x, 0.08, 0, P, 9, 0.6); fxp.burst(G.x, 1.4, 0, P, 36, 8, 0.45, 0, 2); const c = new T.Color(P); E.fx.flash.setRGB(c.r * 0.35, c.g * 0.35, c.b * 0.35); }
 // Steam geyser: up over the rooftops along a trail of bones
 function launch() {
   G.jump = 1e-4; G.jumpD = 1.9; G.jumpH = 6.4; G.inv = Math.max(G.inv, 2.3); snd.launch(); mission('up'); buzz([20, 20, 40]); G.shake = 0.5; banner(['up', '#5effdc']); dec.ring(G.x, 0.08, 0, 0x5effdc, 9, 0.6); for (let i = 0; i < 26; i++) fxp.emit(G.x + rand(-0.6, 0.6), rand(0, 1), rand(-0.6, 0.6), rand(-3, 3), rand(5, 20), rand(-1, 4), rand(1, 2.4), rand(0.5, 1), 0xcfe6ff, 2);
@@ -205,11 +209,23 @@ function update(raw) {
     if (G.zoomT > 0 && G.jump <= 0 && (G.stepT -= dt) <= 0) { G.stepT = 0.21; snd.stomp(); G.shake = Math.max(G.shake, 0.28); dec.ring(G.x + (G.sf = -(G.sf || 1)) * 0.6, 0.07, 0.4, 0x5effdc, 4.5, 0.35); }
     if (!G.crowned && save.best > 0 && G.score > save.best) { G.crowned = true; if (!G.sim) { banner(['crown', '#ffd257']); snd.gate(); } }
     if (G.tut >= 0) tutorial();
-    stepEnts(dt, ds); if (G.mode === 'play') fire(dt); if (G.boss) bossUpdate(dt);
+    stepEnts(dt, ds); choosing(); if (G.mode === 'play') fire(dt); if (G.boss) bossUpdate(dt);
   } else if (G.mode === 'dying') { G.dieT += dt; G.y = 0; stepEnts(dt, 0, true); if (G.dieT > 0.9) { if (!offerRevive()) finish(false); } }
   else if (G.mode === 'revive') { G.revT -= raw; $('#rring').style.strokeDashoffset = 283 * (1 - G.revT / 5); if (G.revT <= 0) finish(false); }
   else if (G.mode === 'won') { G.wonT += dt; G.y = 0; G.x = damp(G.x, 0, 4, dt); G.speed = damp(G.speed, 0, 3, dt); ds = G.speed * dt; G.dist += ds; stepEnts(dt, ds); if (G.wonT > 0.9 && Math.random() < 0.22) { const c = pick([0xff5a9a, 0xffd257, 0x5effdc, 0x8a7bff]); fxp.burst(rand(-7, 7), rand(5, 10), rand(-16, -6), c, 34, 9, 0.55, 0, 6); snd.noise(0.2, 0.12, 'bandpass', 900); } if (G.wonT > 3.1) finish(true); }
   G.ds = ds; if (G.sim) return; visuals(raw, dt, ds);
+}
+// Three power-ups ahead: time slows a little and the screen says what each one does, lit up for the lane the dog is in
+let pickKey = '';
+function picks(l) {
+  const key = l ? l.map(e => e.id).join() + G.lane : ''; if (G.sim || key === pickKey) return; pickKey = key; const e = $('#picks'); e.className = l ? 'on' : '';
+  if (l) $('#banner').classList.remove('go');
+  if (l) e.innerHTML = l.map(o => `<div class="${o.lane === G.lane ? 'me' : ''}" style="--c:${PERKS[o.id]}">${svg(PICON[o.id] || o.id)}<b>${word(o.id)}</b></div>`).join('');
+}
+function choosing() {
+  const l = ents.filter(e => e.kind === 'gate' && !e.dead && !e.used && e.z > -46 && e.z < 0).sort((a, b) => a.lane - b.lane), near = l.length === 3 && l[0].z > -30;
+  if (near && G.mode === 'play' && G.jumpH < 3) { G.slowPick = true; G.tsTarget = 0.42; } else if (G.slowPick) { G.slowPick = false; if (G.mode === 'play' && !(G.boss && G.boss.ko)) G.tsTarget = 1; }
+  picks(l.length === 3 && G.mode === 'play' ? l : null);
 }
 function tutorial() {
   const near = (k, a, b) => ents.find(e => !e.dead && e.kind === 'block' && e.type === k && e.z > a && e.z < b);
@@ -226,7 +242,7 @@ function stepEnts(dt, ds, frozen) {
       if (dist < 1.15 && !(e.fly > 0) && !frozen) { drop(e); G.bones++; mission('bone'); G.score += 10 * mult(); G.boneRun = G.t - G.boneT < 0.45 ? G.boneRun + 1 : 0; G.boneT = G.t; if (G.comboT > 0) G.comboT = Math.min(K.COMBO_TIME, G.comboT + 0.3); snd.bone(G.boneRun % 8); charge(K.ZOOM_PER_BONE); fxp.emit(e.x, e.y, e.z, 0, 1.5, 0, 1.0, 0.3, 0xffd257, 3); fxp.burst(e.x, e.y, e.z, 0xffc93c, 3, 3, 0.3); } else if (e.z > 5) drop(e); continue; }
     if (e.kind === 'heart') { e.mesh.position.set(e.x, e.y + Math.sin(G.t * 4) * 0.15, e.z); e.mesh.rotation.y = G.t * 3; if (Math.abs(e.z) < 1 && Math.abs(e.x - G.x) < 1.3) { drop(e); takePerk('heart'); } else if (e.z > 6) drop(e); continue; }
     if (e.kind === 'pad') { e.mesh.position.z = e.z; e.mesh.position.y = Math.sin(G.t * 9) * 0.03; if (!G.sim && Math.random() < 0.5 && e.z > -70) fxp.emit(e.x + rand(-0.5, 0.5), 0.2, e.z, rand(-0.5, 0.5), rand(4, 9), 0, rand(0.7, 1.5), 0.7, 0xbfe8ff, 2); if (!frozen && Math.abs(e.z) < 1.3 && Math.abs(e.x - G.x) < 1.3 && G.y < 1.6 && !e.used) { e.used = true; launch(); } if (e.z > 5) drop(e); continue; }
-    if (e.kind === 'gate') { e.mesh.position.z = e.z; if (e.z > -0.4 && !e.used) { e.used = true; const l = ents.filter(o => o.kind === 'gate' && !o.dead && Math.abs(o.z - e.z) < 1); l.forEach(o => { o.used = true; }); const best = l.reduce((a, b) => (Math.abs(b.x - G.x) < Math.abs(a.x - G.x) ? b : a)); takePerk(best.id); } if (e.used) e.mesh.userData.k.value *= Math.exp(-dt * 12); if (e.z > 5) drop(e); continue; }
+    if (e.kind === 'gate') { e.mesh.position.set(e.x, Math.sin(G.t * 3 + e.lane) * 0.08, e.z); e.mesh.userData.tag.rotation.y = Math.sin(G.t * 2.2 + e.lane * 1.3) * 0.35; if (e.z > -0.4 && !e.used) { e.used = true; const l = ents.filter(o => o.kind === 'gate' && !o.dead && Math.abs(o.z - e.z) < 1); l.forEach(o => { o.used = true; }); const best = l.reduce((a, b) => (Math.abs(b.x - G.x) < Math.abs(a.x - G.x) ? b : a)); takePerk(best.id); picks(null); } if (e.used) e.mesh.userData.k.value *= Math.exp(-dt * 12); if (e.z > 5) drop(e); continue; }
     if (e.kind === 'ghost') {
       e.t += dt; if (!frozen) {
         if (e.type === 'weaver' && e.z > -62 && e.z < -13) { if ((e.hop -= dt) <= 0) { e.hop = rand(0.75, 1.25); e.lane = clamp(e.lane + (e.lane === 1 ? pick([-1, 1]) : e.lane ? -1 : 1), 0, 2); } }
@@ -245,11 +261,11 @@ function stepEnts(dt, ds, frozen) {
 }
 function fire(dt) {
   if (G.y > 3.2) { beams.forEach(b => b.hide()); snd.beam(false); return; }
-  const z = G.zoomT > 0, dmg = (1 + 0.5 * (G.perks.power || 0)) * (z ? 1.8 : 1), all = z || G.perks.twin, B = G.boss && !G.boss.ko && G.boss.t > 1 ? G.boss : null; let any = false;
+  const z = G.zoomT > 0, st = mult() - 1, dmg = (1 + 0.5 * (G.perks.power || 0)) * (1 + 0.04 * st) * (z ? 1.8 : 1), all = z || G.perks.twin, B = G.boss && !G.boss.ko && G.boss.t > 1 ? G.boss : null; let any = false;
   [0, -1, 1].forEach((o, i) => { const bm = beams[i]; if (o && !all) return bm.hide(); const lx = o ? K.LANES[G.lane] + o * K.LANE_W : G.x; if (Math.abs(lx) > K.LANE_W * 1.3) return bm.hide(); let best = null; for (const e of ents) if (!e.dead && (e.kind === 'ghost' || (e.type === 'cab' && !z)) && e.z < -1.2 && e.z > -K.BEAM_RANGE && Math.abs(e.x - lx) < 1.12 && (!best || e.z > best.z)) best = e; if (best && best.kind !== 'ghost') { const c = best; best = null; if (!G.sim) { /* taxi blocks the shot */ } if (B && c) { return bm.hide(); } }
     const boss = !best && B && (Math.abs(B.x - lx) < 1.75 || z); if (!best && !boss) return bm.hide(); any = true; const d = dt * dmg * (o ? 0.6 : 1);
     if (boss) { bossHit(d); tgt.set(B.x + clamp(lx - B.x, -1, 1), 3.6, -24.6); } else { best.hp -= d; best.hit = Math.min(1, (best.hit || 0) + dt * 14); tgt.set(best.x, best.y + 0.6, best.z + 0.4); }
-    if (!G.sim) { dog.muzzle.getWorldPosition(muz); if (o) muz.x += o * 0.3; bm.u.uW.value = (0.72 + 0.2 * (G.perks.power || 0)) * (z ? 1.35 : 1) * (o ? 0.75 : 1); bm.u.uC1.value.set(z ? 0xffd257 : 0x46ffd8); bm.set(muz, tgt, 1); if (Math.random() < 0.8) fxp.emit(tgt.x + rand(-0.3, 0.3), tgt.y + rand(-0.3, 0.3), tgt.z, rand(-5, 5), rand(0, 6), rand(1, 7), rand(0.2, 0.45), 0.3, Math.random() < 0.5 ? 0x7dffe0 : 0xffb060, 0, 3, 9); if (!o) { U.uFlash.value.set(0.35, 1, 0.85, 1.6); city.road.flashX.value = G.x; city.blast.position.set(tgt.x, 1.6, Math.max(tgt.z + 1.4, -20)); city.blast.intensity = 26; } }
+    if (!G.sim) { dog.muzzle.getWorldPosition(muz); if (o) muz.x += o * 0.3; bm.u.uW.value = (0.72 + 0.2 * (G.perks.power || 0)) * (1 + st * 0.13) * (z ? 1.35 : 1) * (o ? 0.75 : 1); bm.u.uC1.value.set(z ? 0xffd257 : HEAT[st + 1]); bm.set(muz, tgt, 1); if (Math.random() < 0.8) fxp.emit(tgt.x + rand(-0.3, 0.3), tgt.y + rand(-0.3, 0.3), tgt.z, rand(-5, 5), rand(0, 6), rand(1, 7), rand(0.2, 0.45), 0.3, Math.random() < 0.5 ? 0x7dffe0 : 0xffb060, 0, 3, 9); if (!o) { U.uFlash.value.set(0.35, 1, 0.85, 1.6); city.road.flashX.value = G.x; city.blast.position.set(tgt.x, 1.6, Math.max(tgt.z + 1.4, -20)); city.blast.intensity = 26; } }
     if (best && best.hp <= 0) bust(best); });
   if (!any) { U.uFlash.value.w *= Math.exp(-dt * 16); if (city) city.blast.intensity *= Math.exp(-dt * 16); } snd.beam(any);
 }
@@ -261,6 +277,9 @@ const MEOW_SC = 8.5, roam = { x: 6, z: 0, yaw: -1.2, w: 0, ph: 0, tx: -9, tz: 4,
 // Where the dog has room on the menu, between the title and the dog's name, as parts of the screen height
 let gapAt = '', gapIs = [0.45, 0.35];
 function menuGap() { const key = innerWidth + 'x' + innerHeight; if (key !== gapAt) { const a = document.querySelector('h1').getBoundingClientRect(), b = document.querySelector('.dogname').getBoundingClientRect(); if (b.top) { gapAt = key; const top = a.bottom / innerHeight, end = b.top / innerHeight; gapIs = [(top + end) / 2, Math.max(0.2, end - top)]; } } return gapIs; }
+// Same idea for the results: the dog stands in the free space above the card
+let cardAt = '', cardIs = [0.2, 0.4];
+function cardGap() { const c = $('.card'), key = innerWidth + 'x' + innerHeight + 'x' + c.offsetHeight + save.dog; if (key !== cardAt && c.offsetHeight) { cardAt = key; const top = 0.03, end = Math.max(0.16, (innerHeight - c.offsetHeight - 58) / innerHeight); cardIs = [(top + end) / 2, end - top]; } return cardIs; }
 function prowl(dt, menu) {
   const R = roam, dx = R.tx - R.x, dz = R.tz - R.z; let want = 0, go = 0;
   if (R.wait > 0) { R.wait -= dt; if (R.wait <= 0) { const side = R.x > 0 ? -1 : 1; R.tx = side * rand(7, menu ? 12 : 14); R.tz = rand(-5, 5); } }
@@ -275,11 +294,11 @@ function visuals(raw, dt, ds) {
   // dog
   const face = playing ? Math.PI : G.mode === 'dying' || (ended && !G.wasWin) ? Math.PI * 0.12 : 0; heroHolder.rotation.y = damp(heroHolder.rotation.y, face, playing ? 9 : 6, raw);
   heroHolder.position.set(menu || ended ? 0 : G.x, G.y, 0); if (ended) heroHolder.position.x = G.x; const blinkOff = playing && G.inv > 0 && G.inv < 10 && G.zoomT <= 0 && Math.sin(G.t * 38) > 0.35; heroHolder.visible = !blinkOff;
-  heroHolder.scale.setScalar(damp(heroHolder.scale.x, playing && G.zoomT > 0 ? 1.95 : 1, 9, raw)); dog.power = G.zoomT > 0 ? 1 : menu ? 0.5 + 0.5 * Math.sin(G.t) : G.zoom / 100; dog.firing = beams[0].m.visible || G.zoomT > 0;
+  heroHolder.scale.setScalar(damp(heroHolder.scale.x, playing && G.zoomT > 0 ? 1.95 : 1, 9, raw)); dog.power = G.zoomT > 0 ? 1 : menu ? 0.5 + 0.5 * Math.sin(G.t) : G.zoom / 100; dog.firing = beams[0].m.visible || G.zoomT > 0; dog.streak = damp(dog.streak || 0, playing ? (mult() - 1) / 7 : 0, 7, raw); dog.heat.set(HEAT[playing ? mult() : 1]);
   dog.animate(dt, G.t, { pose: playing ? (G.boss && G.boss.ko && G.speed < 5 ? 'idle' : 'run') : G.mode === 'dying' || (ended && !G.wasWin) ? 'lose' : G.mode === 'won' || (ended && G.wasWin) || G.cheer > 0 ? 'happy' : 'idle', speed: clamp(G.speed / 26, 0.75, 1.7), air: G.jump, lean: playing ? clamp(G.vx * 0.022, -0.35, 0.35) : 0, look: menu ? Math.sin(G.t * 0.6) * 0.2 : 0 }); G.cheer = Math.max(0, (G.cheer || 0) - raw);
   if (playing && G.y < 0.05 && Math.random() < 0.35) fxp.emit(G.x + rand(-0.35, 0.35), 0.12, 0.6, rand(-1, 1), rand(0.6, 2.2), rand(2, 5), rand(0.12, 0.28), 0.35, 0xbfd0ff, 0, 0.6, 9);
   // camera
-  let f, k = 6; if (menu) { cp.set(Math.sin(G.t * 0.25) * 0.5 + 0.55, 1.45, P ? 7.4 : 6.6); cl.set(P ? 0 : 1.15, P ? 0.72 : 1.25, 0); f = P ? 40 : 30; k = 5; if (P) { const [mid, gap] = menuGap(), H = clamp(2.05 / gap, 5.2, 9); cl.y = 1.38 - (0.5 - mid) * H; f = Math.atan(H / 2 / 7.4) * 114.6; } } else if (show || G.mode === 'dying' || ended) { cp.set(G.x * 0.7 + (P ? 0 : ended ? 0.6 : 0), P && ended ? 1.9 : 1.5, P ? (ended ? 8.6 : 6.6) : 6.4); cl.set(G.x + (!P && ended ? 1.5 : 0), P && ended ? -1.25 : 1.15, 0); f = P ? 50 : 36; k = 4.5; }
+  let f, k = 6; if (menu) { cp.set(Math.sin(G.t * 0.25) * 0.5 + 0.55, 1.45, P ? 7.4 : 6.6); cl.set(P ? 0 : 1.15, P ? 0.72 : 1.25, 0); f = P ? 40 : 30; k = 5; if (P) { const [mid, gap] = menuGap(), H = clamp(2.05 / gap, 5.2, 9); cl.y = 1.38 - (0.5 - mid) * H; f = Math.atan(H / 2 / 7.4) * 114.6; } } else if (show || G.mode === 'dying' || ended) { cp.set(G.x * 0.7 + (P ? 0 : ended ? 0.6 : 0), P && ended ? 1.9 : 1.5, P ? (ended ? 8.6 : 6.6) : 6.4); cl.set(G.x + (!P && ended ? 1.5 : 0), P && ended ? -1.25 : 1.15, 0); f = P ? 50 : 36; k = 4.5; if (P && ended) { const [mid, gap] = cardGap(), H = clamp((G.wasWin ? 2.8 : 2.35) / gap, 4.6, 11); cp.set(G.x, 1.45, 7.4); cl.set(G.x, (G.wasWin ? 1.3 : 1.12) - (0.5 - mid) * H, 0); f = Math.atan(H / 2 / 7.4) * 114.6; } }
   else { cp.set(G.x * 0.55, P ? 6.7 : 6.1, P ? 8.9 : 8.8); cl.set(G.x * 0.65, P ? 1.5 : 1.7, -10); f = (P ? 61 : 52); if (G.boss) { cp.set(G.x * 0.5, P ? 7.3 : 6.9, P ? 9.2 : 9.4); cl.set(G.x * 0.6, P ? 1.7 : 2.0, -10); f += P ? 2 : 3; if (G.boss.ko) { cp.set(G.x * 0.3, 5.6, 7.6); cl.set(0, 2.7, -12); } } f += G.zoomT > 0 ? 12 : 0; if (G.zoomT > 0) { cp.y += 2.4; cp.z += 1.3; } if (G.jumpH > 3) { cp.y += G.y * 0.62; cl.y += G.y * 0.42; } k = G.run < 1 ? 6.5 : 11; }
   G.run += raw; cam.p.lerp(cp, 1 - Math.exp(-k * raw)); cam.l.lerp(cl, 1 - Math.exp(-k * raw)); cam.f = damp(cam.f, f, 5, raw); const c = E.camera; G.shake = damp(G.shake || 0, 0, 7, raw); const s = (G.shake || 0) * 0.22; c.position.set(cam.p.x + rand(-s, s), cam.p.y + rand(-s, s), cam.p.z); c.up.set(clamp(-G.vx * 0.0018, -0.05, 0.05) * (playing ? 1 : 0), 1, 0); c.lookAt(cam.l); c.fov = cam.f; c.updateProjectionMatrix();
   fxp.scale.value = E.h * E.dpr / (2 * Math.tan(cam.f * Math.PI / 360)); city.cull(G.dist); city.sky.position.set(c.position.x, 0, c.position.z);
@@ -320,15 +339,15 @@ function nextLap() {
 function finish(win) {
   if (G.over) return; G.over = true; G.jump = G.y = 0; body.classList.remove('rev'); if (win) G.clearedAll = true; G.mode = 'end'; G.wasWin = win; snd.beam(false); const score = Math.round(G.score), stars = win || G.clearedAll ? 3 : G.dist < K.DISTRICTS[0].length ? 1 : 2, old = save.best; G.result = { win, score, stars, district: G.boss ? 3 : G.district, dist: G.dist };
   if (G.sim) return; save.best = Math.max(old, score); save.bones += G.bones - G.banked; G.banked = G.bones; if (win) save.won = true; store(); setMode('end'); body.classList.add('locked'); setTimeout(() => body.classList.remove('locked'), 650);
-  board.submit(score); chips('#emis'); save.missions = save.missions.filter(m => !m.done); fillMissions(); store(); body.classList.toggle('lapnext', win); $('#again').innerHTML = win ? svg('next') + `<b>${G.lap + 2}</b>` : svg('retry');
+  board.submit(score); save.missions = save.missions.filter(m => !m.done); fillMissions(); store(); body.classList.toggle('lapnext', win); $('#again').innerHTML = win ? svg('next') + `<b>${G.lap + 2}</b>` : svg('retry');
   $$('#stars b').forEach((b, i) => { b.className = ''; if (i < stars) setTimeout(() => { b.className = 'on'; snd.bone(i * 2); }, 260 + i * 220); });
   const eb = $('#ebest'), nb = score > old; eb.className = nb ? 'nb' : ''; eb.innerHTML = nb ? svg('crown') : `${svg('crown')}<i><u style="transform:scaleX(${clamp(score / old, 0, 1)})"></u></i>${old.toLocaleString()}`;
   const t0 = performance.now(), sc = $('#escore'); (function roll() { const k = Math.min(1, (performance.now() - t0) / 800); sc.textContent = Math.round(score * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1 && G.mode === 'end') requestAnimationFrame(roll); })();
   $('#eg').textContent = G.busts; $('#ec').textContent = G.maxCombo; $('#eb').textContent = '+' + G.bones;
-  const won3 = stars === 3; body.classList.toggle('won', won3); $('#ctext').innerHTML = won3 ? `${svg('tee')}<b>${K.DISCOUNT_LABEL.replace(/[^0-9%]/g, '')}</b>` : `${svg('cat')}<span>&#10142;</span>${svg('tee')}<b>${K.DISCOUNT_LABEL.replace(/[^0-9%]/g, '')}</b>${svg('lock')}`; $('#copy').innerHTML = K.DISCOUNT_CODE + svg('copy');
+  $('#tee').src = K.SHIRT_IMG; const won3 = stars === 3; body.classList.toggle('won', won3); const off = K.DISCOUNT_LABEL.replace(/[^0-9%]/g, ''); $('#ctext').innerHTML = won3 ? `<b>${off}</b>` : `<b>${off}</b>${svg('lock')}<i>${svg('cat')}${svg('check')}</i>`; $('#copy').innerHTML = K.DISCOUNT_CODE + svg('copy');
 }
 function toMenu() { snd.stop(); resetRun(); G.mode = 'menu'; G.paused = false; G.x = 0; setMode('menu'); chips('#mis'); hint(''); }
-function pause(on) { if (on && G.mode !== 'play' && G.mode !== 'won') return; if (on === G.paused) return; G.paused = on; body.classList.toggle('paused', on); snd.muffle(on); if (on) snd.beam(false); else snd.init(); }
+function pause(on) { if (on && G.mode !== 'play' && G.mode !== 'won') return; if (on === G.paused) return; G.paused = on; body.classList.toggle('paused', on); if (on) chips('#pmis'); snd.muffle(on); if (on) snd.beam(false); else snd.init(); }
 // Pick a dog: every row of portraits (menu and results) stays in step
 function pickDog(id, tapped) {
   const d = K.DOGS.find(q => q.id === id); save.dog = id; store(); dog.wear(id); snd.voice = Math.round(12 * Math.log2(d.voice)); if (tapped) { snd.init(); snd.bark(); G.cheer = 0.9; dec.ring(G.x, 0.07, 0, 0x5effdc, 6, 0.5); }
@@ -339,10 +358,10 @@ const dogRows = () => $$('.dogs').forEach(r => { r.innerHTML = K.DOGS.map(d => `
 
 // Share: a picture of your run for Stories, plus the link
 async function shareCard() {
-  const R = G.result, stars = R.stars, W = 1080, H = 1350, keep = { dpr: E.dpr, run: G.run }, text = `\u{1F43E}\u{1F47B} ${R.score.toLocaleString()} ${'\u2B50'.repeat(R.stars)} Ghostbarkers 2 @${K.IG_HANDLE}`;
+  const R = G.result, stars = R.stars, W = 1080, H = 1350, keep = { dpr: E.dpr, run: G.run }, text = `\u{1F43E}\u{1F47B} ${R.score.toLocaleString()} ${'\u2B50'.repeat(R.stars)} Ghostbarkers @${K.IG_HANDLE}`;
   let blob = null; try { E.dpr = 1; E.resize(W, H); const c = E.camera; c.position.set(G.x + 0.5, 1.5, 6.4); c.up.set(0, 1, 0); c.lookAt(G.x, 1.25, 0); c.fov = 36; heroHolder.scale.setScalar(1); c.updateProjectionMatrix(); const s = E.fx.sat; E.fx.sat = 1.0; heroHolder.visible = true; heroHolder.position.y = 0; heroHolder.rotation.y = 0; dog.animate(0.016, 0.2, { pose: 'happy' }); E.render(); E.fx.sat = s;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); x.drawImage(E.renderer.domElement, 0, 0, W, H); let g = x.createLinearGradient(0, 0, 0, 420); g.addColorStop(0, '#14103ae0'); g.addColorStop(1, '#14103a00'); x.fillStyle = g; x.fillRect(0, 0, W, 420); g = x.createLinearGradient(0, 900, 0, H); g.addColorStop(0, '#14103a00'); g.addColorStop(1, '#14103af0'); x.fillStyle = g; x.fillRect(0, 900, W, 450);
-    x.textAlign = 'center'; const put = (s2, y, z, col, sh) => { x.font = `400 ${z}px "Lilita One"`; x.fillStyle = '#1b1440'; x.fillText(s2, W / 2, y + z * 0.1); if (sh) { x.fillStyle = sh; x.fillText(s2, W / 2, y + z * 0.05); } x.fillStyle = col; x.fillText(s2, W / 2, y); }; put('Ghostbarkers 2', 160, 128, '#fff4e0', '#ff8a2b'); put(R.score.toLocaleString(), 1170, 170, '#ffd257', '#b06a00'); x.font = '800 40px Nunito'; x.fillStyle = '#fff4e0'; x.fillText('@' + K.IG_HANDLE, W / 2, 1275); 
+    x.textAlign = 'center'; const put = (s2, y, z, col, sh) => { x.font = `400 ${z}px "Lilita One"`; x.fillStyle = '#1b1440'; x.fillText(s2, W / 2, y + z * 0.1); if (sh) { x.fillStyle = sh; x.fillText(s2, W / 2, y + z * 0.05); } x.fillStyle = col; x.fillText(s2, W / 2, y); }; put('Ghostbarkers', 160, 128, '#fff4e0', '#ff8a2b'); put(R.score.toLocaleString(), 1170, 170, '#ffd257', '#b06a00'); x.font = '800 40px Nunito'; x.fillStyle = '#fff4e0'; x.fillText('@' + K.IG_HANDLE, W / 2, 1275); 
     const p = path('star'); for (let i = 0; i < 3; i++) { x.save(); x.translate(W / 2 + (i - 1) * 120 - 48, 925 - (i === 1 ? 16 : 0)); x.scale(4, 4); x.fillStyle = i < stars ? '#ffc93c' : '#ffffff40'; x.fill(p); x.restore(); } blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); } catch (e) {} finally { E.dpr = keep.dpr; E.resize(); }
   const file = blob && new File([blob], 'ghostbarkers-score.jpg', { type: 'image/jpeg' }); G.lastCard = blob;
   try { if (navigator.share) { const d = { text, url: K.GAME_URL }; if (file && navigator.canShare && navigator.canShare({ ...d, files: [file] })) d.files = [file]; await navigator.share(d); return; } } catch (e) { if (e.name === 'AbortError') return; }
@@ -368,9 +387,10 @@ async function boot() {
   fxp = new Particles(E.scene); dec = new Decals(E.scene); beams = [0, 1, 2].map(() => new Beam(E.scene)); arcs = [0, 1, 2, 3].map(() => { const b = new Beam(E.scene, 0.9); b.u.uThin.value = 1; b.u.uC1.value.set(0x8ab8ff); b.u.uC2.value.set(0xffffff); return { b, life: 0 }; });
   boneMesh = new T.InstancedMesh(props.bone(), TOY, 120); boneMesh.count = 0; boneMesh.frustumCulled = false; boneMesh.castShadow = true; E.scene.add(boneMesh); E.noMirror.push(...dec.lanes, ...dec.rings.map(r => r.m));
   if (matchMedia('(pointer: coarse)').matches) E.setTier(1); G.engine = E;
+  document.documentElement.lang = LANG; document.documentElement.classList.toggle('rtl', RTL); $('#zoom p').textContent = word('tap');
   $$('[data-i]').forEach(e => { e.innerHTML = svg(e.dataset.i) + e.innerHTML; }); fillMissions(); store(); chips('#mis'); resetRun(); board = G.board = new Board(save, store); board.wake(); dogRows(); pickDog(save.dog); controls(); Object.assign(G, { dog, pickDog, update, startRun, move, doJump: jump, tap, finish, toMenu, save, snd, takePerk, startBoss, launch, nextLap, revive, mission, pop, banner, shareCard, addGhost, placeRow, K });
   // Build every shader up front so nothing stutters mid-run
-  const warmUp = () => { const warm = [...Object.keys(GHOSTS).map(k => makeGhost(k)), ...['cab', 'cone', 'fence', 'mallow', 'heart', 'pad'].map(makeProp), makeGate('#fff', () => {})]; warm.forEach((m, i) => { m.position.set((i % 5) - 2, 1, -8); E.scene.add(m); }); trap.root.visible = true; trap.animate(0, { open: 1 }); funnel.set(0, 1, -8, 0.5); beams[0].set(v3.set(0, 1, 0), v3b.set(0, 1, -5)); arcs[0].b.set(v3, v3b); dec.ring(0, 0, 0, 0xffffff); dec.lane(0, 0, 0, -4, 0.1); boneMesh.count = 1; E.render(); warm.forEach(m => { E.scene.remove(m); m.userData.pool && m.userData.pool.push(m); }); dec.lane(0, 0, 0, 1, 0); dec.rings.forEach(r => { r.t = 1; }); arcs[0].b.hide(); beams[0].hide(); trap.root.visible = false; funnel.set(0, 0, 0, 0); };
+  const warmUp = () => { const warm = [...Object.keys(GHOSTS).map(k => makeGhost(k)), ...['cab', 'cone', 'fence', 'mallow', 'heart', 'pad'].map(makeProp), makeTag('#fff', () => {})]; warm.forEach((m, i) => { m.position.set((i % 5) - 2, 1, -8); E.scene.add(m); }); trap.root.visible = true; trap.animate(0, { open: 1 }); funnel.set(0, 1, -8, 0.5); beams[0].set(v3.set(0, 1, 0), v3b.set(0, 1, -5)); arcs[0].b.set(v3, v3b); dec.ring(0, 0, 0, 0xffffff); dec.lane(0, 0, 0, -4, 0.1); boneMesh.count = 1; E.render(); warm.forEach(m => { E.scene.remove(m); m.userData.pool && m.userData.pool.push(m); }); dec.lane(0, 0, 0, 1, 0); dec.rings.forEach(r => { r.t = 1; }); arcs[0].b.hide(); beams[0].hide(); trap.root.visible = false; funnel.set(0, 0, 0, 0); };
   const q = new URLSearchParams(location.search).get('q'); if (q !== null) { E.fixed = true; E.setTier(clamp(+q || 0, 0, 2)); }   // ?q=0, 1 or 2 fixes the picture quality
   update(0.016); warmUp(); if (!E.fixed) { const t = E.tier; E.calibrate(); if (E.tier !== t) warmUp(); } snd.init(false);
   const onTier = E.onTier; E.onTier = t => { onTier(t); if (G.mode === 'menu') setTimeout(() => { if (G.mode === 'menu') { warmUp(); E.render(); } }, 0); };
