@@ -1,0 +1,3 @@
+# The new game was tested at this address before launch
+/ghostbarkers-2 /ghostbarkers/ 302
+/ghostbarkers-2/* /ghostbarkers/:splat 302

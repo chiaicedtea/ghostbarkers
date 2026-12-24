@@ -1,0 +1,59 @@
+// Ghostbarkers: settings. Edit the links and rewards here.
+export const IG_HANDLE = 'lalacorgi.studios';
+export const IG_URL = 'https://www.instagram.com/lalacorgi.studios/';
+export const SHOP_URL = 'https://lalacorgi.com/';
+export const GAME_URL = 'https://play.lalacorgi.com/ghostbarkers/'; // link used by Share
+export const DISCOUNT_CODE = 'GHOSTPAW15';   // TODO: replace with a real store code
+export const DISCOUNT_LABEL = '15% OFF';     // TODO: match what the code gives
+
+// The shirt shown on the results card.
+// TODO: stand-in made from the four dog drawings. Replace img/shirt.webp with a picture of the real Squad shirt.
+export const SHIRT_IMG = 'img/shirt.webp';
+
+// 'classic' = the tune from the first game, 'funk' = original street-funk track
+export const MUSIC = 'classic';
+
+// Saved in the player's browser
+export const SAVE_KEY = 'ghostbarkers2_save';
+
+export const LANE_W = 2.35;
+export const LANES = [-LANE_W, 0, LANE_W];
+
+// One run: three districts back to back, then the boss. Lengths are in meters.
+// gap = meters between obstacle rows, tiers = which pattern difficulties can appear.
+export const DISTRICTS = [
+  { name: 'MIDTOWN',      sub: 'Bust some ghosts, good pup!',   length: 500, speed: 23, gap: 13.5, tiers: [1],       ghostHp: 0.9 },
+  { name: 'TIMES SQUARE', sub: 'New: pink Splitters',           length: 640, speed: 29, gap: 12.4,   tiers: [1, 2],    ghostHp: 1.0 },
+  { name: 'CENTRAL PARK', sub: 'New: red Dashers. Watch the lane!', length: 800, speed: 38, gap: 11.5,  tiers: [2, 3], ghostHp: 1.2 },
+];
+export const PARK_START = DISTRICTS[0].length + DISTRICTS[1].length;
+export const BOSS_AT = PARK_START + DISTRICTS[2].length;
+export const BOSS_HP = 46;        // seconds of plain beam to melt Meowmallow
+export const BOSS_SPEED = 33;
+export const GATES_AT = [150, 330, 575, 860, 1210, 1560]; // where the "pick a treat" gates stand
+
+export const PADS_AT = [245, 455, 720, 980, 1330];     // steam geysers that launch the corgi into the sky
+export const LAP_SPEED = 0.10;    // each lap after beating the boss is this much faster
+export const REVIVE_COST = [50, 150, 400];  // bones for a second chance (first, second, third time in one run)
+
+// Missions: 3 are always active. goal grows every time one is finished.
+export const MISSIONS = {
+  ghost: { goal: 40, step: 25 }, bone: { goal: 150, step: 100 }, taxi: { goal: 5, step: 4 }, paw: { goal: 3, step: 2 }, up: { goal: 4, step: 3 }, flame: { goal: 20, step: 8, best: true }, cat: { goal: 1, step: 1 },
+};
+export const MISSION_BONES = 60;
+
+export const HEARTS = 3;
+export const BEAM_RANGE = 36;
+export const COMBO_TIME = 2.1;    // seconds before a combo runs out
+export const ZOOM_TIME = 4.6;     // seconds of Zoomies
+export const ZOOM_PER_BUST = 5.5;   // meter is full at 100
+export const ZOOM_PER_BONE = 0.5;
+export const ZOOM_PER_CLOSE = 6;
+
+// Playable dogs, all free from the start. Pictures are in img/<id>.jpg
+export const DOGS = [
+  { id: 'corgi',    name: 'Corgi',       voice: 1 },
+  { id: 'pom',      name: 'Pom Pom',     voice: 1.35 },
+  { id: 'frenchie', name: 'Frenchie',    voice: 0.78 },
+  { id: 'dachs',    name: 'Doxie',       voice: 0.92 },
+];
