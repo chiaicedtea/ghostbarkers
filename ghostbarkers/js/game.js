@@ -32,7 +32,7 @@ window.GB = G;
 function resetRun() {
   clearEnts();
   Object.assign(G, { dist: 0, speed: 0, lane: 1, x: 0, vx: 0, jump: 0, y: 0, hearts: K.HEARTS, inv: 0, slow: 0, combo: 0, comboT: 0, maxCombo: 0, score: 0, shown: 0, bones: 0, busts: 0, zoom: 0, zoomT: 0, perks: {}, nextRow: save.seen ? 46 : 1e9, queue: [], district: -1, gates: [...K.GATES_AT], laneT: -9, fromLane: 1, run: 0, boss: null, boneRun: 0, boneT: 0, gold: 0, hitstop: 0, ts: 1, tsTarget: 1, shake: 0, over: false, lastPat: null, zoomHint: false, beamK: 0, fired: false, pads: [...K.PADS_AT], lap: 0, revives: 0, banked: 0, jumpD: 0.64, jumpH: 2.15, clearedAll: false, crowned: false, stepT: 0 });
-  G.slowPick = false; picks(null);
+  picks(null);
   G.goldAt = [rand(330, 470), rand(900, 1080), rand(1350, 1500)];
   if (!save.seen) { G.tut = 0; [[44, '.C.'], [84, 'FFF'], [122, 'g.b'], [134, 'g.b']].forEach(([d, r]) => placeRow(r, d)); G.nextRow = 176; } else G.tut = -1;
 }
@@ -58,7 +58,7 @@ function placeRow(row, d) {
 function spawnAhead() {
   const horizon = G.dist + 118;
   while (G.nextRow < horizon && G.nextRow < K.BOSS_AT - 25) {
-    const g = G.gates[0]; if (g && G.nextRow > g - 20) { placeGates(g); G.gates.shift(); G.nextRow = Math.max(G.nextRow, g + 18); G.queue = []; continue; }
+    const g = G.gates[0]; if (g && G.nextRow > g - 38) { placeGates(g); G.gates.shift(); G.nextRow = Math.max(G.nextRow, g + 18); G.queue = []; continue; }
     const pd = G.pads[0]; if (pd && G.nextRow > pd - 8) { G.pads.shift(); G.queue = []; const l = Math.floor(Math.random() * 3), di = districtAt(pd); for (let q = 0; q < 3; q++) if (q === l) { const m = makeProp('pad'); m.position.set(K.LANES[l], 0, -(G.nextRow - G.dist)); E.scene.add(m); addEnt({ kind: 'pad', x: K.LANES[l], lane: l, z: -(G.nextRow - G.dist), mesh: m }); for (let i = 1; i < 4; i++) addBone(l, -(G.nextRow - G.dist) + i * 2.4); } else if (di) addProp(di > 1 ? 'cab' : 'cone', q, -(G.nextRow - G.dist)); G.nextRow += 16; continue; }
     const di = districtAt(G.nextRow), D = K.DISTRICTS[di];
     if (!G.queue.length) { let p; do p = pick(PATTERNS[Math.min(3, pick(D.tiers) + (G.lap ? 1 : 0))]); while (p === G.lastPat); G.lastPat = p; const flip = Math.random() < 0.5; G.queue = p.map(r => (flip ? [...r].reverse().join('') : r)); if (di < 2) G.queue.push('...'); }
@@ -227,9 +227,9 @@ function picks(l) {
   if (l) $('#banner').classList.remove('go');
   if (l) e.innerHTML = l.map(o => `<div class="${o.lane === G.lane ? 'me' : ''}" style="--c:${PERKS[o.id]}">${svg(PICON[o.id] || o.id)}<b>${word(o.id)}</b></div>`).join('');
 }
+// The run never slows down here (owner). The cards come up about 2.6 seconds ahead instead, whatever the speed.
 function choosing() {
-  const l = ents.filter(e => e.kind === 'gate' && !e.dead && !e.used && e.z > -46 && e.z < 0).sort((a, b) => a.lane - b.lane), near = l.length === 3 && l[0].z > -30;
-  if (near && G.mode === 'play' && G.jumpH < 3) { G.slowPick = true; G.tsTarget = 0.42; } else if (G.slowPick) { G.slowPick = false; if (G.mode === 'play' && !(G.boss && G.boss.ko)) G.tsTarget = 1; }
+  const far = -Math.max(46, G.speed * 2.6), l = ents.filter(e => e.kind === 'gate' && !e.dead && !e.used && e.z > far && e.z < 0).sort((a, b) => a.lane - b.lane);
   picks(l.length === 3 && G.mode === 'play' ? l : null);
 }
 function tutorial() {
