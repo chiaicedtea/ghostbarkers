@@ -13,6 +13,7 @@ export const U = {
   uGlowA: { value: new T.Color(0x3affd8) },  // district accent colors
   uGlowB: { value: new T.Color(0xff8a3c) },
   uDistrict: { value: new T.Vector3(1, 0, 0) },
+  uPlace: { value: 0 },               // which part of New York this round is in: 0 Manhattan, 1 Chinatown, 2 Coney Island
   uSuck: { value: new T.Vector4(0, 0, 0, 0) },  // ghost trap: where it is, and how far the giant cat has been pulled in (0 to 1)
   uFlash: { value: new T.Vector4(0, 0, 0, 0) }, // rgb + strength of blaster light on the street
 };
