@@ -136,3 +136,15 @@ body.won #banner{top:22%}@media(min-aspect-ratio:1/1){body.won #banner{top:9%}}
 /* Share of players beaten */
 #beat{display:none;margin:8px auto 0;font-size:18px;line-height:1.15;color:#5b4a86}#beat.on{display:block;animation:pop .45s}#beat b{font:400 32px/1 "Lilita One";color:#0b8f86;vertical-align:-.08em}
 @media(max-height:600px){#beat{margin-top:3px}#beat b{font-size:26px}}
+
+/* Counters wait until there is something to count */
+#bones,#zoom{transition:opacity .35s}#bones.wait,#zoom.wait{opacity:0}
+/* 3, 2, 1 after a pause */
+#count{position:fixed;inset:0;z-index:6;display:grid;place-items:center;pointer-events:none;font:400 calc(150px*var(--s))/1 var(--fd,"Lilita One");color:var(--gold);-webkit-text-stroke:0;text-shadow:0 8px 0 var(--ink)}
+/* Hints stay under the dog. With a keyboard they are keys, not a swiping paw */
+#hint{transform:translateX(var(--x,0px))}#hint.gol .l,#hint.gor .r{opacity:1;animation:al .6s infinite}#hint.gol .mid,#hint.gor .mid{visibility:hidden}
+.kb #hint .paw{display:none}.kb .arr{background:var(--cream,#fff4e0);color:var(--ink);border-radius:14px;padding:10px 14px;font-size:34px!important;height:auto!important;box-shadow:0 6px 0 var(--ink);filter:none;line-height:1}
+.kb #hint.tap .mid{width:190px;height:52px;border-radius:14px;background:var(--cream,#fff4e0);box-shadow:0 6px 0 var(--ink);animation:tp .5s infinite alternate;display:grid;place-items:center}.kb #hint.tap .mid:after{content:"";width:70px;height:10px;border:4px solid var(--ink);border-top:0}
+[hidden]{display:none!important}
+#fps{position:fixed;left:8px;bottom:calc(6px + var(--b));z-index:99;font:700 13px monospace;color:#fff;background:#000a;padding:3px 7px;border-radius:6px;pointer-events:none}
+#hud:has(#picks.on) #rival{opacity:0}

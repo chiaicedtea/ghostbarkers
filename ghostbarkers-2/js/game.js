@@ -83,6 +83,7 @@ function updPops(dt) { pops.forEach(p => { if (p.t >= 1) return; p.t += dt / 0.8
 // Big announcement made of pictures: banner([icon, color], ...) or plain numbers
 let bannerWord = ''; function banner(...a) { if (G.sim) return; const said = bannerWord; bannerWord = ''; const e = $('#banner'); e.classList.remove('go'); void e.offsetWidth; e.innerHTML = a.map(q => Array.isArray(q) ? `<span style="color:${q[1]}">${svg(q[0])}</span>` : `<b>${q}</b>`).join('') + (said ? `<p>${said}</p>` : ''); e.classList.add('go'); }
 let toastT; function toast(k, s = '') { const e = $('#toast'); e.innerHTML = svg(k) + s; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2200); }
+const KEYS = matchMedia('(hover: hover) and (pointer: fine)').matches, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let hintKey = ''; function hint(k) { if (hintKey === k) return; hintKey = k; const h = $('#hint'); h.className = k ? 'on ' + k : ''; }
 const buzz = p => { try { !G.sim && navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 const shown = {}; const set = (k, v, f) => { if (shown[k] !== v) { shown[k] = v; f(v); } };
@@ -95,6 +96,8 @@ function hud() {
   const full = G.zoom >= 100 && G.zoomT <= 0; set('zf', full, v => $('#zoom').classList.toggle('full', v)); if (board.on && G.score > rivalS) { const r = board.rival(G.score), e = $('#rival'); e.className = r ? 'on' : ''; delete shown.rn; if (r) { e.innerHTML = board.chip(r); if (rivalS > 0) { void e.offsetWidth; e.className = 'on hop'; snd.gate(); } } rivalS = r ? r.s : Infinity; }
   set('rn', rivalS > 0 && G.score > rivalS * 0.6, v => $('#rival').classList.toggle('near', v));   // the next player up only appears once they can be caught
   set('bn', G.bones, v => { $('#bones b').textContent = v.toLocaleString(); if (v) $('#bones').animate([{ transform: 'scale(1.22)' }, { transform: 'none' }], 160); }); set('lp', G.lap, v => { $('#lap').innerHTML = v ? svg('retry') + (v + 1) : ''; });
+  set('ub', G.bones > 0, v => $('#bones').classList.toggle('wait', !v)); set('uz', G.zoom > 0 || G.zoomT > 0 || !(G.tut >= 0), v => $('#zoom').classList.toggle('wait', !v));   // counters show up once there is something to count
+  if (hintKey && project(G.x, 0, 0, scr)) set('hx', Math.round(scr.x - innerWidth / 2), v => $('#hint').style.setProperty('--x', v + 'px'));
   set('tr', Math.round(clamp(G.dist / K.BOSS_AT, 0, 1) * 200), v => { $('#track u').style.width = v / 2 + '%'; });
   if (G.boss) set('bh', Math.round(clamp(G.boss.hp / G.boss.max, 0, 1) * 100), v => { $('#bosshp u').style.transform = `scaleX(${v / 100})`; });
   set('pk', JSON.stringify(G.perks), () => { $('#perks').innerHTML = Object.keys(G.perks).map(p => `<span style="--c:${PERKS[p]}">${svg(PICON[p] || p)}<b>${word(p)}</b></span>`).join(''); });
@@ -141,7 +144,7 @@ function newMission(skip = []) { const ks = Object.keys(K.MISSIONS).filter(k => 
 function fillMissions() { save.missions = save.missions.filter(m => K.MISSIONS[m.k]); while (save.missions.length < 3) save.missions.push(newMission(save.missions.map(m => m.k))); }
 function mission(k, v = 1) { if (G.sim) return; const m = save.missions.find(q => q.k === k); if (!m || m.done) return; m.p = K.MISSIONS[k].best ? Math.max(m.p, v) : m.p + v; if (m.p >= m.g) { m.p = m.g; m.done = true; save.mlv[k] = (save.mlv[k] || 0) + 1; G.bones += K.MISSION_BONES; snd.mission(); const e = $('#mdone'); e.innerHTML = `${svg(MI[k])}<b>${m.g}</b>${svg('check', 'ok')}<i>+${K.MISSION_BONES}${svg('bone')}</i>`; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); } }
 const MI = { ghost: 'ghost', bone: 'bone', taxi: 'taxi', paw: 'paw', up: 'up', flame: 'flame', cat: 'cat' };
-const chips = q => { $(q).innerHTML = save.missions.map(m => `<div class="chip${m.done ? ' done' : ''}">${svg(MI[m.k])}<b>${m.done ? svg('check') : `${m.p}/${m.g}`}</b><i><u style="transform:scaleX(${m.p / m.g})"></u></i></div>`).join(''); };
+const chips = q => { $('#mis').hidden = !save.seen;  $(q).innerHTML = save.missions.map(m => `<div class="chip${m.done ? ' done' : ''}">${svg(MI[m.k])}<b>${m.done ? svg('check') : `${m.p}/${m.g}`}</b><i><u style="transform:scaleX(${m.p / m.g})"></u></i></div>`).join(''); };
 
 // ---------- Boss ----------
 function startBoss() {
@@ -150,6 +153,8 @@ function startBoss() {
 function bossUpdate(dt) {
   const B = G.boss; B.t += dt; const Z = -27;
   if (B.ko) return trapBoss(B, dt, Z);
+  // Someone who has never won and isn't aiming at the cat gets an arrow towards it
+  if (!save.won && B.t > 1.5) { B.off = B.lane === G.lane || B.warn || ents.some(e => !e.dead && e.type === 'mallow' && e.lane === B.lane && e.z < 0) ? 0 : (B.off || 0) + dt; hint(B.off > 1 ? (B.lane > G.lane ? 'gor' : 'gol') : ''); }
   if (B.t < 1) { B.y = 34 * Math.pow(1 - B.t, 2); if (B.t + dt >= 1) { snd.boom(); G.shake = 1.4; dec.ring(0, 0.1, Z, 0xffffff, 24, 0.7); for (let i = 0; i < 30; i++) fxp.emit(rand(-3, 3), 0.4, Z, rand(-12, 12), rand(1, 5), rand(0, 12), rand(2, 4), rand(0.6, 1), 0x9aa8d8, 2); } } else B.y = 0;
   const rage = B.hp < B.max * 0.5; if ((B.moveT -= dt) <= 0) { const o = [0, 1, 2].filter(l => l !== B.lane); B.lane = pick(o); B.moveT = rage ? rand(1.7, 2.4) : rand(2.3, 3.2); } B.x = damp(B.x, K.LANES[B.lane] * 0.95, 3.2, dt);
   if (B.warn) { B.warn.t -= dt; const k = 0.5 + 0.5 * (1 - B.warn.t / B.warn.d); [0, 1, 2].forEach(l => dec.lane(l, K.LANES[l], 2, Z, B.warn.lanes.includes(l) ? k : 0, B.warn.jump ? 0xffc21f : 0xff3a20)); B.slam = damp(B.slam, 1, 9, dt);
@@ -164,7 +169,7 @@ function bossUpdate(dt) {
 const TRAP_Z = -11.5, TRAP = { throw: 0.25, land: 0.75, open: 0.95, suck: 1.25, shut: 2.85 };
 function trapBoss(B, dt, Z) {
   const was = B.koT, t = B.koT += dt, at = k => was < k && t >= k, S = TRAP, w = clamp((t - S.suck) / (S.shut - S.suck), 0, 1);
-  if (!was) { G.zoomT = Math.min(G.zoomT, 0.01); ents.forEach(e => { if (e.kind !== 'bone' && !e.dead) { e.kind === 'ghost' ? fxp.burst(e.x, 1, e.z, GHOSTS[e.type].col, 14) : fxp.burst(e.x, 1, e.z, 0xffffff, 8, 6, 0.4, 1, 14); drop(e); } }); B.x0 = B.x; }
+  if (!was) { hint(''); G.zoomT = Math.min(G.zoomT, 0.01); ents.forEach(e => { if (e.kind !== 'bone' && !e.dead) { e.kind === 'ghost' ? fxp.burst(e.x, 1, e.z, GHOSTS[e.type].col, 14) : fxp.burst(e.x, 1, e.z, 0xffffff, 8, 6, 0.4, 1, 14); drop(e); } }); B.x0 = B.x; }
   if (at(S.throw)) { G.tsTarget = 1; snd.bark(2); snd.swish(); B.tx = G.x; }
   if (at(S.land)) { snd.clank(); G.shake = 0.5; dec.ring(0, 0.08, TRAP_Z, 0xffd257, 6, 0.4); fxp.burst(0, 0.3, TRAP_Z, 0xffc070, 16, 6, 0.3, 0, 12); buzz(25); }
   if (at(S.open)) { snd.clank(); snd.ready(); dec.ring(0, 0.08, TRAP_Z, 0x5effdc, 12, 0.6); E.fx.flash.setRGB(0.2, 0.5, 0.45); }
@@ -195,7 +200,7 @@ function update(raw) {
   G.t += raw; U.uTime.value += raw;
   if (G.hitstop > 0) { G.hitstop -= raw; raw *= 0.08; } G.ts = damp(G.ts, G.tsTarget, 12, raw || 0.001); const dt = raw * G.ts; let ds = 0;
   if (G.mode === 'play') {
-    const di = districtAt(G.dist); if (di !== G.district && !G.boss) { G.district = di; const D = K.DISTRICTS[di]; banner(...[[['city', '#ffcf8a']], [['sign', '#ff7ac0'], ['ghost', '#ff6fb5']], [['tree', '#6fe39a'], ['ghost', '#ff5a3c'], ['warn', '#ffd257']]][di]); snd.level = di + 1; snd.bpm = 114 + di * 5; if (di) snd.bark(); if (di === 1) { roam.x = 0; roam.wait = 2.4; roam.yaw = 0; snd.meow(-5); G.shake = Math.max(G.shake, 0.4); } }   // the giant cat shows itself for the first time, facing the player
+    const di = districtAt(G.dist); if (di !== G.district && !G.boss) { G.district = di; if (!(G.tut >= 0)) banner(...[[['city', '#ffcf8a']], [['sign', '#ff7ac0'], ['ghost', '#ff6fb5']], [['tree', '#6fe39a'], ['ghost', '#ff5a3c'], ['warn', '#ffd257']]][di]); snd.level = di + 1; snd.bpm = 114 + di * 5; if (di) snd.bark(); if (di === 1) { roam.x = 0; roam.wait = 2.4; roam.yaw = 0; snd.meow(-5); G.shake = Math.max(G.shake, 0.4); } }   // the giant cat shows itself for the first time, facing the player
     if (!G.boss && G.dist >= K.BOSS_AT) startBoss();
     const base = lapK() * (G.boss ? (G.boss.ko ? 0 : K.BOSS_SPEED) : K.DISTRICTS[di].speed + 4 * ((G.dist - (di ? (di > 1 ? K.PARK_START : K.DISTRICTS[0].length) : 0)) / K.DISTRICTS[di].length)); G.slow = Math.max(0, G.slow - dt * 0.9);
     G.speed = damp(G.speed, base * (G.zoomT > 0 && !G.boss ? 1.6 : 1) * (1 - G.slow * 0.55), 3.2, dt); ds = G.speed * dt; G.dist += ds; G.score += ds;
@@ -253,7 +258,7 @@ function stepEnts(dt, ds, frozen) {
       if (frozen) continue; if (e.z > -1.0 && e.z < 1.0 && Math.abs(e.x - G.x) < (G.zoomT > 0 ? 2.7 : 1.2) && (e.type !== 'gold')) { if (G.zoomT > 0) bust(e); else if (G.y < 1.35) hurt(e); } if (!e.dead && e.z > 6) drop(e); continue;
     }
     if (e.kind === 'block') { const m = e.mesh; m.position.z = e.z; if (e.spin) { m.rotation.x += dt * 11; m.position.y = 0.62 + Math.abs(Math.sin(e.z * 0.35)) * 0.12; }
-      if (frozen) continue; const dx = Math.abs(e.x - G.x); if (Math.abs(e.z) < e.half + 0.45) { if (dx < (G.zoomT > 0 ? 2.7 : 1.35) && !e.ok) { if (G.zoomT > 0) { smash(e); continue; } if (G.y < e.clear) { if (G.inv <= 0) hurt(e); e.ok = true; if (e.dead) continue; } else if (!e.leap) { e.leap = true; charge(2); } } }
+      if (frozen) continue; const dx = Math.abs(e.x - G.x); if (Math.abs(e.z) < e.half + 0.45) { if (dx < (G.zoomT > 0 ? 2.7 : G.lane !== e.lane ? 1.0 : 1.35) && !e.ok) { if (G.zoomT > 0) { smash(e); continue; } if (G.y < e.clear) { if (G.inv <= 0) hurt(e); e.ok = true; if (e.dead) continue; } else if (!e.leap) { e.leap = true; charge(2); } } }
       if (!e.passed && e.z > e.half) { e.passed = true; if (e.type === 'cab' && !e.ok && G.fromLane === e.lane && G.lane !== e.lane && G.t - G.laneT < 0.42) { addCombo(); mission('taxi'); const v = points(120); charge(K.ZOOM_PER_CLOSE); snd.close(); pop('+' + v, G.x, 2.8, 0, '#9fe8ff', 32, 'taxi'); G.hitstop = 0.03; } }
       if (e.z > 5.8) drop(e); }
   }
@@ -300,7 +305,7 @@ function visuals(raw, dt, ds) {
   // camera
   let f, k = 6; if (menu) { cp.set(Math.sin(G.t * 0.25) * 0.5 + 0.55, 1.45, P ? 7.4 : 6.6); cl.set(P ? 0 : 1.15, P ? 0.72 : 1.25, 0); f = P ? 40 : 30; k = 5; if (P) { const [mid, gap] = menuGap(), H = clamp(2.05 / gap, 5.2, 9); cl.y = 1.38 - (0.5 - mid) * H; f = Math.atan(H / 2 / 7.4) * 114.6; } } else if (show || G.mode === 'dying' || ended) { cp.set(G.x * 0.7 + (P ? 0 : ended ? 0.6 : 0), P && ended ? 1.9 : 1.5, P ? (ended ? 8.6 : 6.6) : 6.4); cl.set(G.x + (!P && ended ? 1.5 : 0), P && ended ? -1.25 : 1.15, 0); f = P ? 50 : 36; k = 4.5; if (P && ended) { const [mid, gap] = cardGap(), H = clamp((G.wasWin ? 2.8 : 2.35) / gap, 4.6, 11); cp.set(G.x, 1.45, 7.4); cl.set(G.x, (G.wasWin ? 1.3 : 1.12) - (0.5 - mid) * H, 0); f = Math.atan(H / 2 / 7.4) * 114.6; } }
   else { cp.set(G.x * 0.55, P ? 6.7 : 6.1, P ? 8.9 : 8.8); cl.set(G.x * 0.65, P ? 1.5 : 1.7, -10); f = (P ? 61 : 52); if (G.boss) { cp.set(G.x * 0.5, P ? 7.3 : 6.9, P ? 9.2 : 9.4); cl.set(G.x * 0.6, P ? 1.7 : 2.0, -10); f += P ? 2 : 3; if (G.boss.ko) { cp.set(G.x * 0.3, 5.6, 7.6); cl.set(0, 2.7, -12); } } f += G.zoomT > 0 ? 12 : 0; if (G.zoomT > 0) { cp.y += 2.4; cp.z += 1.3; } if (G.jumpH > 3) { cp.y += G.y * 0.62; cl.y += G.y * 0.42; } k = G.run < 1 ? 6.5 : 11; }
-  G.run += raw; cam.p.lerp(cp, 1 - Math.exp(-k * raw)); cam.l.lerp(cl, 1 - Math.exp(-k * raw)); cam.f = damp(cam.f, f, 5, raw); const c = E.camera; G.shake = damp(G.shake || 0, 0, 7, raw); const s = (G.shake || 0) * 0.22; c.position.set(cam.p.x + rand(-s, s), cam.p.y + rand(-s, s), cam.p.z); c.up.set(clamp(-G.vx * 0.0018, -0.05, 0.05) * (playing ? 1 : 0), 1, 0); c.lookAt(cam.l); c.fov = cam.f; c.updateProjectionMatrix();
+  G.run += raw; cam.p.lerp(cp, 1 - Math.exp(-k * raw)); cam.l.lerp(cl, 1 - Math.exp(-k * raw)); cam.f = damp(cam.f, f, 5, raw); const c = E.camera; G.shake = damp(G.shake || 0, 0, 7, raw); const s = (G.shake || 0) * (CALM ? 0.05 : 0.22); c.position.set(cam.p.x + rand(-s, s), cam.p.y + rand(-s, s), cam.p.z); c.up.set(clamp(-G.vx * 0.0018, -0.05, 0.05) * (playing ? 1 : 0), 1, 0); c.lookAt(cam.l); c.fov = cam.f; c.updateProjectionMatrix();
   fxp.scale.value = E.h * E.dpr / (2 * Math.tan(cam.f * Math.PI / 360)); city.cull(G.dist); city.sky.position.set(c.position.x, 0, c.position.z);
   // moods and world curve
   const D1 = K.DISTRICTS[0].length; moodF = damp(moodF, menu ? 0 : clamp((G.dist - D1 + 40) / 80, 0, 1) + clamp((G.dist - K.PARK_START + 40) / 80, 0, 1), 5, raw); city.setMood(moodF); U.uBend.value.x = playing ? Math.sin(G.dist * 0.0052) * 0.00075 : damp(U.uBend.value.x, 0, 3, raw); city.fill.position.x = (heroHolder.position.x || 0) + 2.2;
@@ -347,7 +352,9 @@ function finish(win) {
   $('#tee').src = K.SHIRT_IMG; const won3 = stars === 3; body.classList.toggle('won', won3); const off = K.DISCOUNT_LABEL.replace(/[^0-9%]/g, ''); $('#ctext').innerHTML = won3 ? `<b>${off}</b>` : `<b>${off}</b>${svg('lock')}<i>${svg('cat')}${svg('check')}</i>`; $('#copy').innerHTML = K.DISCOUNT_CODE + svg('copy');
 }
 function toMenu() { snd.stop(); resetRun(); G.mode = 'menu'; G.paused = false; G.x = 0; setMode('menu'); chips('#mis'); hint(''); }
-function pause(on) { if (on && G.mode !== 'play' && G.mode !== 'won') return; if (on === G.paused) return; G.paused = on; body.classList.toggle('paused', on); if (on) chips('#pmis'); snd.muffle(on); if (on) snd.beam(false); else snd.init(); }
+function pause(on) { if (on && G.mode !== 'play' && G.mode !== 'won') return; if (on === G.paused) return; G.paused = on; body.classList.toggle('paused', on); if (on) chips('#pmis'); snd.muffle(on); if (on) snd.beam(false); else { snd.init(); if (G.mode === 'play') { G.count = 1.35; delete shown.ct; } } if (on) { G.count = 0; $('#count').textContent = ''; } }
+// After a pause: 3, 2, 1, so nobody lands straight in front of a taxi
+function countdown(s) { G.count = Math.max(0, G.count - s); set('ct', Math.ceil(G.count / 0.45), v => { const e = $('#count'); e.textContent = v || ''; if (v) { e.animate([{ transform: 'scale(1.7)', opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.35 }, { transform: 'scale(.9)', opacity: 0.6 }], 440); snd.bone(6 - v * 2); } }); }
 // Pick a dog: every row of portraits (menu and results) stays in step
 function pickDog(id, tapped) {
   const d = K.DOGS.find(q => q.id === id); save.dog = id; store(); dog.wear(id); snd.voice = Math.round(12 * Math.log2(d.voice)); if (tapped) { snd.init(); snd.bark(); G.cheer = 0.9; dec.ring(G.x, 0.07, 0, 0x5effdc, 6, 0.5); }
@@ -387,7 +394,7 @@ async function boot() {
   fxp = new Particles(E.scene); dec = new Decals(E.scene); beams = [0, 1, 2].map(() => new Beam(E.scene)); arcs = [0, 1, 2, 3].map(() => { const b = new Beam(E.scene, 0.9); b.u.uThin.value = 1; b.u.uC1.value.set(0x8ab8ff); b.u.uC2.value.set(0xffffff); return { b, life: 0 }; });
   boneMesh = new T.InstancedMesh(props.bone(), TOY, 120); boneMesh.count = 0; boneMesh.frustumCulled = false; boneMesh.castShadow = true; E.scene.add(boneMesh); E.noMirror.push(...dec.lanes, ...dec.rings.map(r => r.m));
   if (matchMedia('(pointer: coarse)').matches) E.setTier(1); G.engine = E;
-  document.documentElement.lang = LANG; document.documentElement.classList.toggle('rtl', RTL); $('#zoom p').textContent = word('tap');
+  document.documentElement.lang = LANG; document.documentElement.classList.toggle('kb', KEYS); document.documentElement.classList.toggle('rtl', RTL); $('#zoom p').textContent = word('tap');
   $$('[data-i]').forEach(e => { e.innerHTML = svg(e.dataset.i) + e.innerHTML; }); fillMissions(); store(); chips('#mis'); resetRun(); board = G.board = new Board(save, store); board.wake(); dogRows(); pickDog(save.dog); controls(); Object.assign(G, { dog, pickDog, update, startRun, move, doJump: jump, tap, finish, toMenu, save, snd, takePerk, startBoss, launch, nextLap, revive, mission, pop, banner, shareCard, addGhost, placeRow, K });
   // Build every shader up front so nothing stutters mid-run
   const warmUp = () => { const warm = [...Object.keys(GHOSTS).map(k => makeGhost(k)), ...['cab', 'cone', 'fence', 'mallow', 'heart', 'pad'].map(makeProp), makeTag('#fff', () => {})]; warm.forEach((m, i) => { m.position.set((i % 5) - 2, 1, -8); E.scene.add(m); }); trap.root.visible = true; trap.animate(0, { open: 1 }); funnel.set(0, 1, -8, 0.5); beams[0].set(v3.set(0, 1, 0), v3b.set(0, 1, -5)); arcs[0].b.set(v3, v3b); dec.ring(0, 0, 0, 0xffffff); dec.lane(0, 0, 0, -4, 0.1); boneMesh.count = 1; E.render(); warm.forEach(m => { E.scene.remove(m); m.userData.pool && m.userData.pool.push(m); }); dec.lane(0, 0, 0, 1, 0); dec.rings.forEach(r => { r.t = 1; }); arcs[0].b.hide(); beams[0].hide(); trap.root.visible = false; funnel.set(0, 0, 0, 0); };
@@ -395,6 +402,8 @@ async function boot() {
   update(0.016); warmUp(); if (!E.fixed) { const t = E.tier; E.calibrate(); if (E.tier !== t) warmUp(); } snd.init(false);
   const onTier = E.onTier; E.onTier = t => { onTier(t); if (G.mode === 'menu') setTimeout(() => { if (G.mode === 'menu') { warmUp(); E.render(); } }, 0); };
   $('#load').classList.add('off'); setTimeout(() => $('#load').remove(), 600); G.ready = true;
-  let last = performance.now(); const loop = now => { requestAnimationFrame(loop); if (G.manual) { last = now; return; } const ms = Math.max(0, now - last); last = now; if (G.paused) return; update(Math.min(ms / 1000, 0.05)); E.render(); if (G.mode === 'play' || G.mode === 'menu') E.adapt(ms); }; requestAnimationFrame(loop);
+  // ?fps in the address shows frames per second, the slowest frame of each second, and the picture quality in use
+  let fps = null; if (new URLSearchParams(location.search).has('fps')) { const e = document.createElement('div'); e.id = 'fps'; document.body.append(e); let t = 0, n = 0, w = 0; fps = ms => { t += ms; n++; w = Math.max(w, ms); if (t >= 1000) { e.textContent = `${Math.round(n * 1000 / t)} fps \u00b7 ${Math.round(w)} ms \u00b7 q${E.tier} \u00b7 ${E.dpr.toFixed(2)}x`; t = n = w = 0; } }; }
+  let last = performance.now(); const loop = now => { requestAnimationFrame(loop); if (G.manual) { last = now; return; } const ms = Math.max(0, now - last); last = now; if (G.paused) return; if (G.count > 0) { countdown(ms / 1000); E.render(); return; } if (fps) fps(ms); update(Math.min(ms / 1000, 0.05)); E.render(); if (G.mode === 'play' || G.mode === 'menu') E.adapt(ms); }; requestAnimationFrame(loop);
 }
 boot().catch(e => { console.error(e); const l = $('#load'); if (l) l.innerHTML = '<p>This game needs 3D graphics (WebGL 2).<br>Please try another browser.</p>'; });

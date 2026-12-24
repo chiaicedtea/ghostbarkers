@@ -66,7 +66,7 @@ const INK = 0x1b1024, inkMats = {};
 function makeInk(w, opts = {}) {
   const m = new T.MeshBasicMaterial({ color: INK, side: T.BackSide, ...opts });
   m.onBeforeCompile = sh => { patchBend(sh); sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed=position+normalize(normal)*${w.toFixed(4)}*clamp(-(modelViewMatrix*vec4(position,1.)).z/11.,1.,2.6);`); };
-  m.customProgramCacheKey = () => 'ink' + w; return m;
+  m.customProgramCacheKey = () => 'ink' + w; m.userData.ink = true; return m;
 }
 const inkMaterial = w => inkMats[w] ||= makeInk(w);
 

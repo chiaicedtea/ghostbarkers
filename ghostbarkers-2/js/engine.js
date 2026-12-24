@@ -140,9 +140,10 @@ export class Engine {
     if (this.locked) return;
     // If the last drop didn't help, the phone itself is capping the frame rate (battery saver): go back and leave it.
     if (this.before && avg > this.before.avg * 0.93) { this.locked = true; if (this.tier !== this.before.tier) this.setTier(this.before.tier); this.dpr = this.before.dpr; this.resize(); return; }
-    if (avg <= 21) { this.before = null; return; }
+    if (avg <= 18.6) { this.before = null; return; }
     this.before = { avg, tier: this.tier, dpr: this.dpr };
-    if (this.tier > 0) this.setTier(this.tier - 1);
+    if (this.tier === 1 && this.dpr > 1.2) { this.dpr = 1.15; this.resize(); }   // first a slightly softer picture, then fewer effects
+    else if (this.tier > 0) this.setTier(this.tier - 1);
     else if (this.dpr > 0.8) { this.dpr = Math.max(0.8, this.dpr - 0.15); this.resize(); }
   }
   pass(mat, target) { this.tri.material = mat; this.renderer.setRenderTarget(target); this.renderer.render(this.fsScene, this.fsCam); }
@@ -151,7 +152,7 @@ export class Engine {
     s.fog.color.copy(U.uFogColor.value); s.fog.near = U.uFogRange.value.x; s.fog.far = U.uFogRange.value.y;
     // 1. Mirror image of the world for the wet street
     if (this.tier > 0 || !this.mirrorCleared) {
-      const hid = this.noMirror.filter(o => o.visible); hid.forEach(o => o.visible = false);
+      const hid = this.noMirror.filter(o => o.visible); s.traverseVisible(o => { if (o.material && o.material.userData.ink) hid.push(o); }); hid.forEach(o => o.visible = false);
       s.scale.y = -1; r.setRenderTarget(this.mirror); r.setClearColor(U.uFogColor.value, 1); r.clear();
       if (this.tier > 0) { r.render(s, this.camera); }
       s.scale.y = 1; hid.forEach(o => o.visible = true); s.updateMatrixWorld(true);
