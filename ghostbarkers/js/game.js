@@ -406,4 +406,4 @@ async function boot() {
   let fps = null; if (new URLSearchParams(location.search).has('fps')) { const e = document.createElement('div'); e.id = 'fps'; document.body.append(e); let t = 0, n = 0, w = 0; fps = ms => { t += ms; n++; w = Math.max(w, ms); if (t >= 1000) { e.textContent = `${Math.round(n * 1000 / t)} fps \u00b7 ${Math.round(w)} ms \u00b7 q${E.tier} \u00b7 ${E.dpr.toFixed(2)}x`; t = n = w = 0; } }; }
   let last = performance.now(); const loop = now => { requestAnimationFrame(loop); if (G.manual) { last = now; return; } const ms = Math.max(0, now - last); last = now; if (G.paused) return; if (G.count > 0) { countdown(ms / 1000); E.render(); return; } if (fps) fps(ms); update(Math.min(ms / 1000, 0.05)); E.render(); if (G.mode === 'play' || G.mode === 'menu') E.adapt(ms); }; requestAnimationFrame(loop);
 }
-boot().catch(e => { console.error(e); const l = $('#load'); if (l) l.innerHTML = '<p>This game needs 3D graphics (WebGL 2).<br>Please try another browser.</p>'; });
+boot().catch(e => window.startFailed(e));   // see index.html
