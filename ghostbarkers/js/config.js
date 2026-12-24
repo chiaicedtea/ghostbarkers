@@ -7,7 +7,7 @@ export const DISCOUNT_CODE = 'GHOSTPAW15';   // TODO: replace with a real store 
 export const DISCOUNT_LABEL = '15% OFF';     // TODO: match what the code gives
 
 // The shirt shown on the results card.
-// TODO: stand-in made from the four dog drawings. Replace img/shirt.webp with a picture of the real Squad shirt.
+// "The Squad", cinematic version, cropped to the print. Square, 400 x 400, see-through background.
 export const SHIRT_IMG = 'img/shirt.webp';
 
 // 'classic' = the tune from the first game, 'funk' = original street-funk track
@@ -23,18 +23,18 @@ export const LANES = [-LANE_W, 0, LANE_W];
 // gap = meters between obstacle rows, tiers = which pattern difficulties can appear.
 export const DISTRICTS = [
   { name: 'MIDTOWN',      sub: 'Bust some ghosts, good pup!',   length: 500, speed: 23, gap: 13.5, tiers: [1],       ghostHp: 0.9 },
-  { name: 'TIMES SQUARE', sub: 'New: pink Splitters',           length: 640, speed: 29, gap: 12.4,   tiers: [1, 2],    ghostHp: 1.0 },
-  { name: 'CENTRAL PARK', sub: 'New: red Dashers. Watch the lane!', length: 800, speed: 38, gap: 11.5,  tiers: [2, 3], ghostHp: 1.2 },
+  { name: 'TIMES SQUARE', sub: 'New: pink Splitters',           length: 640, speed: 30, gap: 12.2,   tiers: [1, 2, 2],    ghostHp: 1.0 },
+  { name: 'CENTRAL PARK', sub: 'New: red Dashers. Watch the lane!', length: 800, speed: 38, gap: 11.2,  tiers: [2, 3], ghostHp: 1.2 },
 ];
 export const PARK_START = DISTRICTS[0].length + DISTRICTS[1].length;
 export const BOSS_AT = PARK_START + DISTRICTS[2].length;
-export const BOSS_HP = 46;        // seconds of plain beam to melt Meowmallow
+export const BOSS_HP = 50;        // seconds of plain beam to melt Meowmallow
 export const BOSS_SPEED = 33;
 export const GATES_AT = [150, 330, 575, 860, 1210, 1560]; // where the "pick a treat" gates stand
 
 export const PADS_AT = [245, 455, 720, 980, 1330];     // steam geysers that launch the corgi into the sky
 export const LAP_SPEED = 0.10;    // each lap after beating the boss is this much faster
-export const REVIVE_COST = [50, 150, 400];  // bones for a second chance (first, second, third time in one run)
+export const REVIVE_COST = [150, 400, 1000];  // bones for a second chance (first, second, third time in one run)
 
 // Missions: 3 are always active. goal grows every time one is finished.
 export const MISSIONS = {
