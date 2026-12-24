@@ -12,7 +12,7 @@
 <meta property="og:url" content="https://play.lalacorgi.com/ghostbarkers/">
 <meta property="og:image" content="https://play.lalacorgi.com/assets/ghostbarkers-share.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body class="menu">
 <div id="stage"></div>
@@ -39,6 +39,7 @@
   <div class="grow"></div>
   <div class="dogname"></div>
   <div class="dogs"></div>
+  <div class="levels"></div>
   <button id="play" class="big" data-i="play" aria-label="Play"></button>
   <div id="mis" class="chips"></div>
   <div class="row"><button class="soft net world" data-i="globe" aria-label="World scoreboard"></button><button class="soft mute"></button><a class="soft shop" data-i="tee" aria-label="Shop merch" target="_blank" rel="noopener"></a><a class="soft ig" data-i="cam" aria-label="Follow La La Corgi Studios on Instagram" target="_blank" rel="noopener"></a></div>
@@ -61,6 +62,7 @@
     <div id="beat"></div>
     <form class="nick" autocomplete="off"><img alt=""><input id="nick1" type="text" dir="auto" maxlength="24" enterkeyhint="done" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Your name on the world scoreboard, seen by everyone"><label for="nick1"><span data-i="pen"></span><u></u></label></form>
     <dl><div><dt data-i="ghost"></dt><dd id="eg"></dd></div><div><dt data-i="flame"></dt><dd id="ec"></dd></div><div><dt data-i="bone"></dt><dd id="eb"></dd></div></dl>
+    <div class="levels"></div>
     <button id="again" class="big" aria-label="Play again"></button>
     <div id="code"><a class="shop" aria-label="Get the shirt" target="_blank" rel="noopener"><img id="tee" alt=""></a><div><a class="shop" id="ctext" aria-label="Merch discount" target="_blank" rel="noopener"></a><button id="copy" aria-label="Copy discount code"></button></div><a class="shop go" data-i="fwd" aria-label="Open the merch store" target="_blank" rel="noopener"></a></div>
     <div class="row"><button class="soft" id="share" data-i="share" aria-label="Share"></button><a class="soft ig" data-i="cam" aria-label="Follow La La Corgi Studios on Instagram" target="_blank" rel="noopener"></a><button class="soft" id="home" data-i="home" aria-label="Main menu"></button></div>
@@ -74,20 +76,20 @@
 <div id="load"><div class="paw"></div></div>
 <!-- Browsers keep files for hours. The number after ?v= makes them fetch a whole new set, so old and new files never mix. Raise it everywhere in this page with every update. -->
 <script type="importmap">{ "imports": {
-  "./js/audio.js": "./js/audio.js?v=22",
-  "./js/board.js": "./js/board.js?v=22",
-  "./js/city.js": "./js/city.js?v=22",
-  "./js/config.js": "./js/config.js?v=22",
-  "./js/engine.js": "./js/engine.js?v=22",
-  "./js/fx.js": "./js/fx.js?v=22",
-  "./js/game.js": "./js/game.js?v=22",
-  "./js/icons.js": "./js/icons.js?v=22",
-  "./js/mesher.js": "./js/mesher.js?v=22",
-  "./js/models.js": "./js/models.js?v=22",
-  "./js/patterns.js": "./js/patterns.js?v=22",
-  "./js/places.js": "./js/places.js?v=22",
-  "./js/tune.js": "./js/tune.js?v=22",
-  "./js/words.js": "./js/words.js?v=22"
+  "./js/audio.js": "./js/audio.js?v=23",
+  "./js/board.js": "./js/board.js?v=23",
+  "./js/city.js": "./js/city.js?v=23",
+  "./js/config.js": "./js/config.js?v=23",
+  "./js/engine.js": "./js/engine.js?v=23",
+  "./js/fx.js": "./js/fx.js?v=23",
+  "./js/game.js": "./js/game.js?v=23",
+  "./js/icons.js": "./js/icons.js?v=23",
+  "./js/mesher.js": "./js/mesher.js?v=23",
+  "./js/models.js": "./js/models.js?v=23",
+  "./js/patterns.js": "./js/patterns.js?v=23",
+  "./js/places.js": "./js/places.js?v=23",
+  "./js/tune.js": "./js/tune.js?v=23",
+  "./js/words.js": "./js/words.js?v=23"
 } }</script>
 <script>
 // If the game can't start although 3D works, the saved files are the likely cause: fetch them all again, once, and restart
@@ -96,12 +98,12 @@ window.startFailed = function (e) {
   if (window.GB && GB.ready) return; console.error(e);
   if (!ok) { if (l) l.innerHTML = '<p>This game needs 3D graphics (WebGL 2).<br>Please try another browser.</p>'; return; }
   var again = true; try { again = Date.now() - (+sessionStorage.gbRetry || 0) < 60000; sessionStorage.gbRetry = Date.now(); } catch (q) {}
-  var fresh = function () { var m = JSON.parse(document.querySelector('script[type=importmap]').textContent).imports, f = ['style.css?v=22', 'vendor/three.min.js']; for (var k in m) f.push(k, m[k]); return Promise.all(f.map(function (u) { return fetch(u, { cache: 'reload' }).catch(function () {}); })).then(function () { location.reload(); }); };
+  var fresh = function () { var m = JSON.parse(document.querySelector('script[type=importmap]').textContent).imports, f = ['style.css?v=23', 'vendor/three.min.js']; for (var k in m) f.push(k, m[k]); return Promise.all(f.map(function (u) { return fetch(u, { cache: 'reload' }).catch(function () {}); })).then(function () { location.reload(); }); };
   if (!again) return fresh();
   if (l) { l.innerHTML = '<button aria-label="Try again" style="font-size:44px;padding:14px 26px;border:0;border-radius:20px;background:#ff8a2b;color:#14103a">&#8635;</button>'; l.querySelector('button').onclick = fresh; }
 };
 addEventListener('error', function (e) { if (!(window.GB && GB.ready) && (e.message || (e.target && e.target.id === 'main'))) startFailed(e.error || e.message || 'file missing'); }, true);
 </script>
-<script type="module" id="main" src="js/game.js?v=22"></script>
+<script type="module" id="main" src="js/game.js?v=23"></script>
 </body>
 </html>
