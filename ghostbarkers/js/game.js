@@ -158,7 +158,7 @@ function bossUpdate(dt) {
   if (B.t < 1) { B.y = 34 * Math.pow(1 - B.t, 2); if (B.t + dt >= 1) { snd.boom(); G.shake = 1.4; dec.ring(0, 0.1, Z, 0xffffff, 24, 0.7); for (let i = 0; i < 30; i++) fxp.emit(rand(-3, 3), 0.4, Z, rand(-12, 12), rand(1, 5), rand(0, 12), rand(2, 4), rand(0.6, 1), 0x9aa8d8, 2); } } else B.y = 0;
   const rage = B.hp < B.max * 0.5; if ((B.moveT -= dt) <= 0) { const o = [0, 1, 2].filter(l => l !== B.lane); B.lane = pick(o); B.moveT = rage ? rand(1.7, 2.4) : rand(2.3, 3.2); } B.x = damp(B.x, K.LANES[B.lane] * 0.95, 3.2, dt);
   if (B.warn) { B.warn.t -= dt; const k = 0.5 + 0.5 * (1 - B.warn.t / B.warn.d); [0, 1, 2].forEach(l => dec.lane(l, K.LANES[l], 2, Z, B.warn.lanes.includes(l) ? k : 0, B.warn.jump ? 0xffc21f : 0xff3a20)); B.slam = damp(B.slam, 1, 9, dt);
-    if (B.warn.t <= 0) { B.warn.lanes.forEach(l => { const m = addProp('mallow', l, Z + 3); m.vz = rage ? 9 : 5; m.spin = true; }); snd.smash(); G.shake = Math.max(G.shake, 0.35); dec.ring(B.x, 0.1, Z + 3, 0xffffff, 10, 0.4); B.warn = null; B.atk = rage ? 0.32 : 0.7; } }
+    if (B.warn.t <= 0) { B.warn.lanes.forEach(l => { const m = addProp('mallow', l, Z + 3); m.vz = rage ? 9 : 5; m.spin = true; }); snd.smash(); G.shake = Math.max(G.shake, 0.35); dec.ring(B.x, 0.1, Z + 3, 0xffffff, 10, 0.4); B.warn = null; B.atk = rage ? 0.28 : 0.58; } }
   else { B.slam = damp(B.slam, 0, 12, dt); if ((B.atk -= dt) <= 0) { B.n++; const r = B.n % 4; if (r === 3) { const l = Math.floor(Math.random() * 3); [l, (l + 1) % 3].forEach((q, i) => addGhost(i && rage ? 'weaver' : 'boo', q, Z - 6)); for (let i = 0; i < 5; i++) addBone((l + 2) % 3, Z - 4 - i * 2.4); B.atk = 1.2; snd.meow(8); } else { const all = r === 0 || (rage && Math.random() < 0.25), l = G.lane; const lanes = all ? [0, 1, 2] : rage || B.n > 4 ? [l, pick([0, 1, 2].filter(q => q !== l))] : [l]; const d = rage ? 0.48 : 0.68; B.warn = { lanes, t: d, d, jump: all }; snd.warn(); if (all) pop('', 0, 3.4, -4, '#ffd257', 62, 'up'); } } }
   // A rolling marshmallow keeps its lane lit until it has passed
   if (!B.warn) [0, 1, 2].forEach(l => { let z = 0; ents.forEach(e => { if (!e.dead && e.type === 'mallow' && e.lane === l && e.z < -1.5) z = Math.min(z, e.z); }); dec.lane(l, K.LANES[l], 1.5, z, z ? 0.75 : 0, 0xff5a20); });
@@ -334,7 +334,7 @@ function offerRevive() {
   G.mode = 'revive'; G.revT = 5; body.classList.add('rev'); $('#rcost').innerHTML = svg('bone') + cost; $('#rhave').innerHTML = svg('bone') + have.toLocaleString(); return true;
 }
 function revive() {
-  if (G.mode !== 'revive') return; save.bones -= K.REVIVE_COST[G.revives]; G.revives++; store(); body.classList.remove('rev'); G.mode = 'play'; G.hearts = 2; G.inv = 2.6; G.zoom = 100; G.speed = 10; snd.start(); snd.gate(); snd.bark(2); ents.forEach(e => { if (!e.dead && (e.kind === 'block' || e.kind === 'ghost') && e.z > -34) { fxp.burst(e.x, 1, e.z, 0xffe2a8, 10, 7, 0.4); drop(e); } }); E.fx.flash.setRGB(0.9, 0.5, 0.6); dec.ring(G.x, 0.08, 0, 0xff5a86, 16, 0.7); banner(['heart', '#ff3d68']); $('#hint').className = ''; hintKey = ''; hint('tap'); setTimeout(() => { if (hintKey === 'tap') hint(''); }, 2500);
+  if (G.mode !== 'revive') return; save.bones -= K.REVIVE_COST[G.revives]; G.revives++; store(); body.classList.remove('rev'); G.mode = 'play'; G.hearts = 1; G.inv = 2.6; G.zoom = 100; G.speed = 10; snd.start(); snd.gate(); snd.bark(2); ents.forEach(e => { if (!e.dead && (e.kind === 'block' || e.kind === 'ghost') && e.z > -34) { fxp.burst(e.x, 1, e.z, 0xffe2a8, 10, 7, 0.4); drop(e); } }); E.fx.flash.setRGB(0.9, 0.5, 0.6); dec.ring(G.x, 0.08, 0, 0xff5a86, 16, 0.7); banner(['heart', '#ff3d68']); $('#hint').className = ''; hintKey = ''; hint('tap'); setTimeout(() => { if (hintKey === 'tap') hint(''); }, 2500);
 }
 // Boss beaten: go again, faster, and keep the score
 function nextLap() {
@@ -358,7 +358,7 @@ function countdown(s) { G.count = Math.max(0, G.count - s); set('ct', Math.ceil(
 // Pick a dog: every row of portraits (menu and results) stays in step
 function pickDog(id, tapped) {
   const d = K.DOGS.find(q => q.id === id); save.dog = id; store(); dog.wear(id); snd.voice = Math.round(12 * Math.log2(d.voice)); if (tapped) { snd.init(); snd.bark(); G.cheer = 0.9; dec.ring(G.x, 0.07, 0, 0x5effdc, 6, 0.5); }
-  $$('.dogs button').forEach(b => { const on = b.dataset.dog === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); $$('.dogname').forEach(e => { e.textContent = d.name; });
+  $$('.dogs button').forEach(b => { const on = b.dataset.dog === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); $$('.dogname').forEach(e => { e.textContent = d.name; }); if (board) board.mine();
 }
 const nextDog = n => pickDog(K.DOGS[(K.DOGS.findIndex(d => d.id === save.dog) + n + K.DOGS.length) % K.DOGS.length].id, true);
 const dogRows = () => $$('.dogs').forEach(r => { r.innerHTML = K.DOGS.map(d => `<button data-dog="${d.id}" aria-label="${d.name}"><img alt="" src="img/${d.id}.jpg"></button>`).join(''); r.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { b.blur(); pickDog(b.dataset.dog, true); } }); });
