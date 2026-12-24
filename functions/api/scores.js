@@ -11,7 +11,7 @@
 // if the player typed one, a public name (checked in ../_names.js). No IP addresses.
 import { cleanName } from '../_names.js';
 
-const NAMES = 40;               // size of the emoji list in ghostbarkers-2/js/board.js
+const NAMES = 40;               // size of the emoji list in ghostbarkers/js/board.js
 const DOGS = ['corgi', 'pom', 'frenchie', 'dachs'];
 const MAX_PER_SECOND = 6000, HEAD_START = 6000, MAX_SCORE = 20000000, TICKET_LIFE = 6 * 3600e3;
 const TOP = 50, MIN_PLAYERS = 5, RANK_CAP = 1000, CACHE_MS = 6000;

@@ -2,7 +2,7 @@
 export const IG_HANDLE = 'lalacorgi.studios';
 export const IG_URL = 'https://www.instagram.com/lalacorgi.studios/';
 export const SHOP_URL = 'https://lalacorgi.com/';
-export const GAME_URL = 'https://play.lalacorgi.com/ghostbarkers-2/'; // link used by Share
+export const GAME_URL = 'https://play.lalacorgi.com/ghostbarkers/'; // link used by Share
 export const DISCOUNT_CODE = 'GHOSTPAW15';   // TODO: replace with a real store code
 export const DISCOUNT_LABEL = '15% OFF';     // TODO: match what the code gives
 

@@ -1,6 +1,8 @@
-# Ghostbarkers: Manhattan Dash — La La Corgi Studios
+# Ghostbarkers — La La Corgi Studios
 
-A single-file browser game (`ghostbarkers/index.html`, Three.js from CDN) made by **La La Corgi Studios** (Instagram: @lalacorgi.studios, domain: lalacorgi.com).
+**Two games live here.** `ghostbarkers/` is the new game that everyone sees (section "The new Ghostbarkers" below). `ghostbarkers-classic/` is the first one, Manhattan Dash: still playable, not linked from the games page (owner chose this, 2026-12-23). The sections up to "Settings to edit" are about the first game.
+
+Manhattan Dash is a single-file browser game (`ghostbarkers-classic/index.html`, Three.js from CDN) made by **La La Corgi Studios** (Instagram: @lalacorgi.studios, domain: lalacorgi.com).
 
 ## Purpose
 The game exists to **grow the @lalacorgi.studios Instagram** and **drive traffic to the merch store**. Keep it simple and fun for casual players; don't add complexity (no leaderboards, accounts, or friend-challenge links — these were deliberately removed).
@@ -18,17 +20,17 @@ The game exists to **grow the @lalacorgi.studios Instagram** and **drive traffic
 - First-time players get a short "how to play" demo after the intro (a corgi paw swipes ◀ ▶, taps, swipes ▲ while Ghostbarker copies it). Shown once per browser (localStorage `ghostbarkers_lalacorgi_tutorial_seen`), skippable after 1.2s. Clear that key to see it again.
 - Personal best is stored in the browser's localStorage (`ghostbarkers_lalacorgi_best`).
 
-## Settings to edit (top of the `<script>` in ghostbarkers/index.html)
+## Settings to edit (top of the `<script>` in ghostbarkers-classic/index.html)
 - `IG_URL`, `IG_HANDLE`
 - `SHOP_URL` — the merch store (https://lalacorgi.com)
-- `GAME_URL` — the link Share always uses (https://play.lalacorgi.com/ghostbarkers/), so previews and old addresses still share the real site
+- `GAME_URL` — the link Share always uses (https://play.lalacorgi.com/ghostbarkers-classic/), so previews and old addresses still share the real site
 - `DISCOUNT_CODE` / `DISCOUNT_LABEL` — **still placeholders** (`GHOSTPAW15`, `15% OFF`); must match a real code created in the store
 - Shop links automatically get `utm_source=ghostbarkers_game` tags for analytics.
 
 ## Working across two computers
 The project lives at `C:\LaLaCorgi\Games` on each computer and syncs through GitHub.
 - Repo: https://github.com/chiaicedtea/ghostbarkers (public, account `chiaicedtea`)
-- Site layout (multi-game hub): the repo root `index.html` is the La La Corgi Studios games landing page; each game lives in its own folder (Ghostbarkers is in `ghostbarkers/`), shared images in `assets/`. Links in the landing page are relative so it works at any address.
+- Site layout (multi-game hub): the repo root `index.html` is the La La Corgi Studios games landing page; each game lives in its own folder (Ghostbarkers is in `ghostbarkers/`, the first version in `ghostbarkers-classic/`), shared images in `assets/`. Links in the landing page are relative so it works at any address.
 - Hosting: Cloudflare Pages at https://play.lalacorgi.com/ (game at https://play.lalacorgi.com/ghostbarkers/). Cloudflare settings: no build command, output directory `/`, deploys from `main`.
 - Old GitHub Pages address https://chiaicedtea.github.io/ghostbarkers/ now shows the landing page; the game there is at /ghostbarkers/ghostbarkers/.
 - Second-computer setup steps: `SETUP-OTHER-COMPUTER.md`
@@ -40,8 +42,8 @@ The project lives at `C:\LaLaCorgi\Games` on each computer and syncs through Git
 - Make targeted edits; the owner wants everything else in the game kept as-is.
 - Test in a browser (desktop and phone width) before calling a change done.
 
-## The new Ghostbarkers (`ghostbarkers-2/`)
-Players see it as just **Ghostbarkers**: the first game never went out on Instagram, so the owner dropped the "2" (2026-12-23). A from-scratch game in its own folder. The original game in `ghostbarkers/` is untouched. No build step: plain ES modules, with Three.js r188 and the fonts stored in the repo.
+## The new Ghostbarkers (`ghostbarkers/`)
+Players see it as just **Ghostbarkers**: the first game never went out on Instagram, so the owner dropped the "2" (2026-12-23). A from-scratch game in its own folder. It was built in `ghostbarkers-2/`; `_redirects` sends that old address to the new one. No build step: plain ES modules, with Three.js r188 and the fonts stored in the repo.
 - **Brief from the owner (2026-12-22):** an absolute hook, for an international audience. Use icons and numbers, not English words. Keep the first game's tune. Keep the proton pack big and obvious. A live worldwide scoreboard is wanted here (this replaces the "no leaderboards" rule above for version 2 only).
 - **The run (about 85 seconds):** Midtown, Times Square, Central Park, then the boss, with no menus in between. 3 lanes, 3 hearts. Beating the boss opens the next lap: faster, tougher, score kept.
 - **View:** the camera sits high behind the dog, in the run and the boss fight, so the dog never hides what is coming (owner, 2026-12-22). Big banner icons stay near the top for the same reason.
