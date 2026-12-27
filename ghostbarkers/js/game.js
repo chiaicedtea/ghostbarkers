@@ -32,7 +32,7 @@ window.GB = G;
 
 function resetRun() {
   clearEnts();
-  Object.assign(G, { dist: 0, speed: 0, lane: 1, x: 0, vx: 0, jump: 0, y: 0, hearts: K.HEARTS, inv: 0, slow: 0, combo: 0, comboT: 0, maxCombo: 0, score: 0, shown: 0, bones: 0, busts: 0, zoom: 0, zoomT: 0, perks: {}, nextRow: save.seen ? 46 : 1e9, queue: [], district: -1, gates: [...K.GATES_AT], laneT: -9, fromLane: 1, run: 0, boss: null, boneRun: 0, boneT: 0, gold: 0, hitstop: 0, ts: 1, tsTarget: 1, shake: 0, over: false, lastPat: null, zoomHint: false, beamK: 0, fired: false, pads: [...K.PADS_AT], lap: 0, revives: 0, banked: 0, jumpD: 0.64, jumpH: 2.15, clearedAll: false, crowned: false, stepT: 0, movers: 0 });
+  Object.assign(G, { dist: 0, speed: 0, lane: 1, x: 0, vx: 0, jump: 0, y: 0, hearts: K.HEARTS, inv: 0, slow: 0, combo: 0, comboT: 0, maxCombo: 0, score: 0, shown: 0, bones: 0, busts: 0, zoom: 0, zoomT: 0, perks: {}, nextRow: save.seen ? 46 : 1e9, queue: [], district: -1, gates: [...K.GATES_AT], laneT: -9, fromLane: 1, run: 0, boss: null, boneRun: 0, boneT: 0, gold: 0, hitstop: 0, ts: 1, tsTarget: 1, shake: 0, over: false, lastPat: null, readyT: 0, beamK: 0, fired: false, pads: [...K.PADS_AT], lap: 0, revives: 0, banked: 0, jumpD: 0.64, jumpH: 2.15, clearedAll: false, crowned: false, stepT: 0, movers: 0 });
   picks(null); setPlace(0);
   G.goldAt = [rand(330, 470), rand(900, 1080), rand(1350, 1500)];
   if (!save.seen) { G.tut = 0; [[44, '.C.'], [84, 'FFF'], [122, 'g.b'], [134, 'g.b']].forEach(([d, r]) => placeRow(r, d)); G.nextRow = 176; } else G.tut = -1;
@@ -66,8 +66,8 @@ function spawnAhead() {
     const g = G.gates[0]; if (g && G.nextRow > g - 38) { placeGates(g); G.gates.shift(); G.nextRow = Math.max(G.nextRow, g + 18); G.queue = []; continue; }
     const pd = G.pads[0]; if (pd && G.nextRow > pd - 8) { G.pads.shift(); G.queue = []; const l = Math.floor(Math.random() * 3), di = districtAt(pd); for (let q = 0; q < 3; q++) if (q === l) { const m = makeProp('pad'); m.position.set(K.LANES[l], 0, -(G.nextRow - G.dist)); E.scene.add(m); addEnt({ kind: 'pad', x: K.LANES[l], lane: l, z: -(G.nextRow - G.dist), mesh: m }); for (let i = 1; i < 4; i++) addBone(l, -(G.nextRow - G.dist) + i * 2.4); } else if (di) addProp(di > 1 ? 'cab' : 'cone', q, -(G.nextRow - G.dist)); G.nextRow += 16; continue; }
     const di = districtAt(G.nextRow), D = K.DISTRICTS[di];
-    if (!G.queue.length) { let p; const own = MOVERS[G.place], fresh = own && G.movers < 1; do p = own && (fresh || Math.random() < 0.3) ? (G.movers++, fresh ? own[0] : pick(own)) : pick(PATTERNS[Math.min(3, pick(D.tiers) + (G.lap ? 1 : 0))]); while (p === G.lastPat); G.lastPat = p; const flip = Math.random() < 0.5; G.queue = p.map(r => (flip ? [...r].reverse().join('') : r)); if (di < 2) G.queue.push('...'); }
-    const keep = G.district; G.district = di; placeRow(G.queue.shift(), G.nextRow); G.district = keep; G.nextRow += D.gap;
+    if (!G.queue.length) { let p; const own = MOVERS[G.place], fresh = own && G.movers < 1; do p = own && (fresh || Math.random() < 0.3) ? (G.movers++, fresh ? own[0] : pick(own)) : pick(PATTERNS[Math.min(3, pick(D.tiers) + (G.lap ? 1 : 0))]); while (p === G.lastPat); G.lastPat = p; const flip = Math.random() < 0.5; G.queue = p.map(r => (flip ? [...r].reverse().join('') : r)); if (di < 2 || Math.random() < 0.5) G.queue.push('...'); }   // a clear row to breathe and aim: after every layout, or every other one near the end
+    const keep = G.district; G.district = di; placeRow(G.queue.shift(), G.nextRow); G.district = keep; G.nextRow += D.gap * lapK();
   }
 }
 const districtAt = d => (d < K.DISTRICTS[0].length ? 0 : d < K.PARK_START ? 1 : 2);
@@ -120,7 +120,13 @@ function zoomies() { G.zoom = 0; G.zoomT = K.ZOOM_TIME; G.shake = 0.5; snd.zoomi
 const HEAT = [0x46ffd8, 0x46ffd8, 0x5fd0ff, 0xffd257, 0xffb03a, 0xff8a2b, 0xff5a9a, 0xff4fd0, 0xffffff];   // blaster colour for each step of the combo
 function addCombo(n = 1) { const m = mult(); G.combo += n; G.comboT = K.COMBO_TIME; G.maxCombo = Math.max(G.maxCombo, G.combo); mission('flame', G.combo); if (mult() > m) { const x = mult(), c = HEAT[x]; pop('\u00d7' + x, G.x, 3.1, 0, '#ffd257', 34 + x * 4, 'flame'); snd.streak(x); if (!G.sim) { dec.ring(G.x, 0.08, 0, c, 3 + x, 0.45); fxp.burst(G.x + 0.8, 1.2, -0.8, c, 8 + x * 3, 5, 0.4, 0, 3); dog.kick = 1; } } }
 function points(p) { const v = Math.round(p * mult() * (1 + (G.perks.double || 0))); G.score += v; return v; }
-function charge(v) { if (G.zoomT > 0) return; const was = G.zoom; G.zoom = Math.min(100, G.zoom + v * (1 + 0.5 * (G.perks.zoomer || 0))); if (was < 100 && G.zoom >= 100) { snd.ready(); if (!save.zoomed) { hint('tap'); G.zoomHint = true; } } }
+function charge(v) { if (G.zoomT > 0) return; const was = G.zoom; G.zoom = Math.min(100, G.zoom + v * (1 + 0.5 * (G.perks.zoomer || 0))); if (was < 100 && G.zoom >= 100) snd.ready(); }
+// Players forget the bar is full (owner, 2026-12-27): a tapping paw under the dog and a ring at its feet, right away and again every few seconds until they tap
+function remind(dt) {
+  if (G.zoom < 100 || G.zoomT > 0 || G.tut >= 0) { G.readyT = 0; if (hintKey === 'tap') hint(''); return; }
+  const t = G.readyT, on = !save.zoomed || t % K.REMIND_EVERY < K.REMIND_FOR; G.readyT += dt; if (hintKey && hintKey !== 'tap') return; hint(on ? 'tap' : '');
+  if (on && !G.sim) { if (Math.floor(t / 0.6) !== Math.floor(G.readyT / 0.6) || !t) dec.ring(G.x, 0.07, 0, 0x5effdc, 6.5, 0.55); if (t > 1 && Math.floor(t / K.REMIND_EVERY) !== Math.floor(G.readyT / K.REMIND_EVERY)) snd.ready(); }
+}
 function bust(e, chained) {
   if (e.dead) return; const d = GHOSTS[e.type], mini = e.type === 'mini', big = e.type === 'gold'; G.busts++; mission('ghost'); addCombo(); const v = points(e.pts); snd.bust(G.combo); buzz(12); charge(K.ZOOM_PER_BUST * (mini ? 0.5 : 1));
   const y = e.y + 0.6; fxp.burst(e.x, y, e.z, d.rim, mini ? 12 : 26, mini ? 5 : 8, 0.42, 0, 6); fxp.burst(e.x, y, e.z, 0xffffff, mini ? 3 : 7, 5, 0.7, 3, 0); for (let i = 0; i < (mini ? 3 : 7); i++) fxp.emit(e.x + rand(-0.4, 0.4), y + rand(-0.4, 0.4), e.z, rand(-2, 2), rand(1, 4), rand(-1, 1), rand(0.9, 1.7), rand(0.4, 0.7), d.col, 2);
@@ -160,7 +166,7 @@ function bossUpdate(dt) {
   if (B.ko && B.leap) { B.leap = null; B.y = 0; }
   if (B.ko) return trapBoss(B, dt, Z);
   // Someone who has never won and isn't aiming at the cat gets an arrow towards it
-  if (!save.won && B.t > 1.5) { B.off = B.lane === G.lane || B.warn || ents.some(e => !e.dead && e.type === 'mallow' && e.lane === B.lane && e.z < 0) ? 0 : (B.off || 0) + dt; hint(B.off > 1 ? (B.lane > G.lane ? 'gor' : 'gol') : ''); }
+  if (!save.won && B.t > 1.5) { B.off = B.lane === G.lane || B.warn || ents.some(e => !e.dead && e.type === 'mallow' && e.lane === B.lane && e.z < 0) ? 0 : (B.off || 0) + dt; if (B.off > 1) hint(B.lane > G.lane ? 'gor' : 'gol'); else if (hintKey !== 'tap') hint(''); }
   if (B.t < 1) { B.y = 34 * Math.pow(1 - B.t, 2); if (B.t + dt >= 1) { snd.boom(); G.shake = 1.4; dec.ring(0, 0.1, Z, 0xffffff, 24, 0.7); for (let i = 0; i < 30; i++) fxp.emit(rand(-3, 3), 0.4, Z, rand(-12, 12), rand(1, 5), rand(0, 12), rand(2, 4), rand(0.6, 1), 0x9aa8d8, 2); } } else if (!B.leap) B.y = 0;
   const rage = B.hp < B.max * 0.5; if ((B.moveT -= dt) <= 0) { const o = [0, 1, 2].filter(l => l !== B.lane); B.lane = pick(o); B.moveT = rage ? rand(1.7, 2.4) : rand(2.3, 3.2); } B.x = damp(B.x, K.LANES[B.lane] * 0.95, 3.2, dt);
   // Coney Island: the cat leaps, and its landing sends a wave down all three lanes
@@ -221,6 +227,7 @@ function update(raw) {
     if (G.goldAt.length && G.dist > G.goldAt[0]) { G.goldAt.shift(); if (Math.random() < 0.8) { const g = addGhost('gold', pick([0, 1, 2]), -52); g.stay = 5.5; snd.ready(); } }
     if (G.comboT > 0 && (G.comboT -= dt) <= 0) { G.combo = 0; } G.inv = Math.max(0, G.inv - dt);
     if (G.zoomT > 0) { G.zoomT -= dt; if (!save.zoomed) { save.zoomed = true; store(); } if (G.zoomT <= 0) { snd.zoom = false; G.inv = Math.max(G.inv, 1); } fxp.emit(G.x + rand(-0.4, 0.4), rand(0.3, 1.4), 0.9, 0, rand(0, 1), 9, rand(0.5, 1), 0.4, Math.random() < 0.5 ? 0x5effdc : 0xffa040); }
+    remind(dt);
     if (G.jump > 0) { G.jump += dt / G.jumpD; if (G.jump >= 1) { G.jump = 0; snd.land(); dec.ring(G.x, 0.07, 0, 0x9fb4ff, 2.2, 0.3); if (G.t - (G.buffer || -9) < 0.18) { G.buffer = -9; jump(); } } } G.y = G.jump > 0 ? 4 * G.jump * (1 - G.jump) * G.jumpH : 0;
     const tx = K.LANES[G.lane] + (G.nudge || 0); G.nudge = damp(G.nudge || 0, 0, 14, dt); const px = G.x; G.x = damp(G.x, tx, 17, dt); G.vx = damp(G.vx, (G.x - px) / Math.max(dt, 1e-3), 18, dt);
     if (G.zoomT > 0 && G.jump <= 0 && (G.stepT -= dt) <= 0) { G.stepT = 0.21; snd.stomp(); G.shake = Math.max(G.shake, 0.28); dec.ring(G.x + (G.sf = -(G.sf || 1)) * 0.6, 0.07, 0.4, 0x5effdc, 4.5, 0.35); }
@@ -291,8 +298,8 @@ function roll(e, dt) {
 }
 function fire(dt) {
   if (G.y > 3.2) { beams.forEach(b => b.hide()); snd.beam(false); return; }
-  const z = G.zoomT > 0, st = mult() - 1, dmg = (1 + 0.5 * (G.perks.power || 0)) * (1 + 0.04 * st) * (z ? 1.8 : 1), all = z || G.perks.twin, B = G.boss && !G.boss.ko && G.boss.t > 1 ? G.boss : null; let any = false;
-  [0, -1, 1].forEach((o, i) => { const bm = beams[i]; if (o && !all) return bm.hide(); const lx = o ? K.LANES[G.lane] + o * K.LANE_W : G.x; if (Math.abs(lx) > K.LANE_W * 1.3) return bm.hide(); let best = null; for (const e of ents) if (!e.dead && (e.kind === 'ghost' || (e.type === 'cab' && !z)) && e.z < -1.2 && e.z > -K.BEAM_RANGE && Math.abs(e.x - lx) < 1.12 && (!best || e.z > best.z)) best = e; if (best && best.kind !== 'ghost') { const c = best; best = null; if (!G.sim) { /* taxi blocks the shot */ } if (B && c) { return bm.hide(); } }
+  const z = G.zoomT > 0, st = mult() - 1, dmg = (1 + 0.5 * (G.perks.power || 0)) * (1 + 0.04 * st) * (z ? 1.8 : 1), all = z || G.perks.twin, B = G.boss && !G.boss.ko && G.boss.t > 1 ? G.boss : null; const reach = clamp(G.speed * K.BEAM_TIME, K.BEAM_RANGE, K.BEAM_MAX); let any = false;
+  [0, -1, 1].forEach((o, i) => { const bm = beams[i]; if (o && !all) return bm.hide(); const lx = o ? K.LANES[G.lane] + o * K.LANE_W : G.x; if (Math.abs(lx) > K.LANE_W * 1.3) return bm.hide(); let best = null; for (const e of ents) if (!e.dead && (e.kind === 'ghost' || (e.type === 'cab' && !z)) && e.z < -1.2 && e.z > -reach && Math.abs(e.x - lx) < 1.12 && (!best || e.z > best.z)) best = e; if (best && best.kind !== 'ghost') { const c = best; best = null; if (!G.sim) { /* taxi blocks the shot */ } if (B && c) { return bm.hide(); } }
     const boss = !best && B && (Math.abs(B.x - lx) < 1.75 || z); if (!best && !boss) return bm.hide(); any = true; const d = dt * dmg * (o ? 0.6 : 1);
     if (boss) { bossHit(d); tgt.set(B.x + clamp(lx - B.x, -1, 1), 3.6, -24.6); } else { best.hp -= d; best.hit = Math.min(1, (best.hit || 0) + dt * 14); tgt.set(best.x, best.y + 0.6, best.z + 0.4); }
     if (!G.sim) { dog.muzzle.getWorldPosition(muz); if (o) muz.x += o * 0.3; bm.u.uW.value = (0.72 + 0.2 * (G.perks.power || 0)) * (1 + st * 0.13) * (z ? 1.35 : 1) * (o ? 0.75 : 1); bm.u.uC1.value.set(z ? 0xffd257 : HEAT[st + 1]); bm.set(muz, tgt, 1); if (Math.random() < 0.8) fxp.emit(tgt.x + rand(-0.3, 0.3), tgt.y + rand(-0.3, 0.3), tgt.z, rand(-5, 5), rand(0, 6), rand(1, 7), rand(0.2, 0.45), 0.3, Math.random() < 0.5 ? 0x7dffe0 : 0xffb060, 0, 3, 9); if (!o) { U.uFlash.value.set(0.35, 1, 0.85, 1.6); city.road.flashX.value = G.x; city.blast.position.set(tgt.x, 1.6, Math.max(tgt.z + 1.4, -20)); city.blast.intensity = 26; } }
@@ -386,7 +393,7 @@ function offerRevive() {
 }
 function revive() {
   if (G.mode !== 'revive' || G.broke || G.revT > K.REVIVE_TIME - 0.4) return;   // a Zoomies tap that comes late must not spend bones
-  save.bones -= K.reviveCost(G.revives); G.revives++; store(); body.classList.remove('rev'); G.mode = 'play'; G.hearts = 1; G.inv = 2.6; G.zoom = 100; G.speed = 10; snd.start(); snd.gate(); snd.bark(2); ents.forEach(e => { if (!e.dead && (e.kind === 'block' || e.kind === 'ghost') && e.z > -34) { fxp.burst(e.x, 1, e.z, 0xffe2a8, 10, 7, 0.4); drop(e); } }); E.fx.flash.setRGB(0.9, 0.5, 0.6); dec.ring(G.x, 0.08, 0, 0xff5a86, 16, 0.7); banner(['heart', '#ff3d68']); $('#hint').className = ''; hintKey = ''; hint('tap'); setTimeout(() => { if (hintKey === 'tap') hint(''); }, 2500);
+  save.bones -= K.reviveCost(G.revives); G.revives++; store(); body.classList.remove('rev'); G.mode = 'play'; G.hearts = 1; G.inv = 2.6; G.zoom = 100; G.speed = 10; snd.start(); snd.gate(); snd.bark(2); ents.forEach(e => { if (!e.dead && (e.kind === 'block' || e.kind === 'ghost') && e.z > -34) { fxp.burst(e.x, 1, e.z, 0xffe2a8, 10, 7, 0.4); drop(e); } }); E.fx.flash.setRGB(0.9, 0.5, 0.6); dec.ring(G.x, 0.08, 0, 0xff5a86, 16, 0.7); banner(['heart', '#ff3d68']); hint(''); G.readyT = 0;
 }
 // The number of the round and where it is
 function roundSign() { banner(G.lap + 1, SHOWN[G.place][0][0]); }
