@@ -8,26 +8,27 @@
 <meta name="theme-color" content="#14102c">
 <!-- The picture of the last room is fetched before anything else -->
 <script>(function () { var r = 'apartment'; try { r = JSON.parse(localStorage.ghostbarkers_cleanup || '{}').room || r; } catch (e) {} if (['apartment', 'theater', 'garden'].indexOf(r) < 0) r = 'apartment'; window.STILL = 'img/still-' + r + (innerWidth > innerHeight ? '-wide' : '') + '.webp?v=6'; var i = window.STILLIMG = new Image(); i.fetchPriority = 'high'; i.src = STILL; })();</script>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <!-- Raise ?v= everywhere in this page with every update, so old and new files never mix -->
 <script type="importmap">{ "imports": {
-  "./js/engine.js": "./js/engine.js?v=5", "./js/game.js": "./js/game.js?v=5", "./js/icons.js": "./js/icons.js?v=5", "./js/mesher.js": "./js/mesher.js?v=5",
-  "./js/models.js": "./js/models.js?v=5", "./js/puzzles.js": "./js/puzzles.js?v=5", "./js/kit.js": "./js/kit.js?v=5", "./js/apartment.js": "./js/apartment.js?v=5", "./js/theater.js": "./js/theater.js?v=5", "./js/garden.js": "./js/garden.js?v=5", "./js/words.js": "./js/words.js?v=5", "./js/slime.js": "./js/slime.js?v=5", "./js/sound.js": "./js/sound.js?v=5"
+  "./js/engine.js": "./js/engine.js?v=6", "./js/game.js": "./js/game.js?v=6", "./js/icons.js": "./js/icons.js?v=6", "./js/mesher.js": "./js/mesher.js?v=6",
+  "./js/models.js": "./js/models.js?v=6", "./js/puzzles.js": "./js/puzzles.js?v=6", "./js/kit.js": "./js/kit.js?v=6", "./js/apartment.js": "./js/apartment.js?v=6", "./js/theater.js": "./js/theater.js?v=6", "./js/garden.js": "./js/garden.js?v=6", "./js/finale.js": "./js/finale.js?v=6", "./js/words.js": "./js/words.js?v=6", "./js/slime.js": "./js/slime.js?v=6", "./js/sound.js": "./js/sound.js?v=6"
 } }</script>
 <link rel="modulepreload" href="vendor/three.min.js">
-<link rel="modulepreload" href="js/engine.js?v=5">
-<link rel="modulepreload" href="js/game.js?v=5">
-<link rel="modulepreload" href="js/icons.js?v=5">
-<link rel="modulepreload" href="js/mesher.js?v=5">
-<link rel="modulepreload" href="js/models.js?v=5">
-<link rel="modulepreload" href="js/puzzles.js?v=5">
-<link rel="modulepreload" href="js/kit.js?v=5">
-<link rel="modulepreload" href="js/apartment.js?v=5">
-<link rel="modulepreload" href="js/theater.js?v=5">
-<link rel="modulepreload" href="js/garden.js?v=5">
-<link rel="modulepreload" href="js/words.js?v=5">
-<link rel="modulepreload" href="js/slime.js?v=5">
-<link rel="modulepreload" href="js/sound.js?v=5">
+<link rel="modulepreload" href="js/engine.js?v=6">
+<link rel="modulepreload" href="js/game.js?v=6">
+<link rel="modulepreload" href="js/icons.js?v=6">
+<link rel="modulepreload" href="js/mesher.js?v=6">
+<link rel="modulepreload" href="js/models.js?v=6">
+<link rel="modulepreload" href="js/puzzles.js?v=6">
+<link rel="modulepreload" href="js/kit.js?v=6">
+<link rel="modulepreload" href="js/apartment.js?v=6">
+<link rel="modulepreload" href="js/theater.js?v=6">
+<link rel="modulepreload" href="js/garden.js?v=6">
+<link rel="modulepreload" href="js/finale.js?v=6">
+<link rel="modulepreload" href="js/words.js?v=6">
+<link rel="modulepreload" href="js/slime.js?v=6">
+<link rel="modulepreload" href="js/sound.js?v=6">
 </head>
 <body class="title boot">
 <div id="stage"></div>
@@ -36,6 +37,7 @@
 <div id="flash"></div>
 <button id="mute" class="soft" aria-label="Sound"></button>
 <button id="ask" class="soft" data-i="ask" aria-label="How to play"></button>
+<button id="album" class="soft" data-i="cards" aria-label="Photo cards"><b></b></button>
 <div id="tip" role="status"></div>
 <div id="hud"><div id="ghosts" aria-label="Cat ghosts found"></div><div id="count" role="status"></div><div id="bar"><span></span><i><u></u></i></div></div>
 <div id="hint" aria-hidden="true"><b data-i="paw"></b></div>
@@ -56,6 +58,13 @@
   <div class="row small"><button id="back" class="soft" data-i="home" aria-label="Back to the room"></button><button id="again" class="soft" data-i="retry" aria-label="Play again"></button><a id="ig" class="soft" data-i="cam" target="_blank" rel="noopener" aria-label="La La Corgi Studios on Instagram"></a><a id="shop" class="soft" data-i="tee" target="_blank" rel="noopener" aria-label="Shop merch"></a></div>
 </div>
 <div id="help" role="dialog" aria-label="How to play"><div class="sheet"><ol></ol><h2></h2><button id="go" class="big" data-i="play" aria-label="Start"></button></div></div>
+<div id="book" role="dialog" aria-label="Photo cards"><div class="grid"></div></div>
+<div id="prize" role="dialog" aria-label="Your photo card"><div class="rays"></div>
+  <div class="pc"><img alt="Your photo card"><u></u></div>
+  <div class="set"></div>
+  <div id="offer"><a target="_blank" rel="noopener"><img src="img/squad-shirt.webp" alt="" loading="lazy"><p><span class="t"></span><b class="d"></b></p></a><button id="code" aria-label="Copy the discount code"><span></span><i data-i="copy"></i><i data-i="check"></i></button></div>
+  <div class="row"><button id="pshare" class="soft" data-i="share" aria-label="Share the card"></button><button id="pok" class="big" data-i="check" aria-label="Continue"></button></div>
+</div>
 <div id="veil"></div>
 <div id="load"></div>
 <script>addEventListener('error', function (e) { if (window.GBC && GBC.ready) return; var l = document.getElementById('load'); if (l && e.message) l.innerHTML = '<button onclick="location.reload()" aria-label="Try again">&#8635;</button>'; }, true);</script>

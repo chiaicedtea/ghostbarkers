@@ -44,7 +44,7 @@ const LOCKS = `float locks(vec2 q,float n){ float a=atan(q.x,-q.y)*n+vn(vec3(q*7
 // aEx: above 0 is painted in the light colour. The head draws its markings per pixel so they stay crisp up close.
 function coatMaterial(kind) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.6 }), u = m.userData.u = { uLight: { value: new T.Color() }, uDog: { value: 0 }, uEye: { value: new T.Vector3() } };
-  m.onBeforeCompile = sh => { patchBend(sh); Object.assign(sh.uniforms, u, { uGlowA: U.uGlowA });
+  m.onBeforeCompile = sh => { patchBend(sh); Object.assign(sh.uniforms, u, { uGlowA: U.uGlowA, uAmb: U.uAmbD });
     sh.vertexShader = 'attribute float aEx; varying float vF; varying vec3 vO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vF=aEx; vO=position;');
     sh.fragmentShader = 'uniform vec3 uLight,uEye,uGlowA; uniform float uDog; varying float vF; varying vec3 vO;\n' + NOISE + LOCKS + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -139,7 +139,7 @@ const sleeveGeo = () => sculpt((x, y, z) => { const r = Math.hypot(x, z); let d 
 function clothMaterial(sleeve) {
   const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, envMapIntensity: 0.8 });
   m.onBeforeCompile = sh => {
-    patchBend(sh); sh.vertexShader = 'varying vec3 vO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vO=position;');
+    patchBend(sh); sh.uniforms.uAmb = U.uAmbD; sh.vertexShader = 'varying vec3 vO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vO=position;');
     sh.uniforms.uGlowA = U.uGlowA; sh.fragmentShader = 'uniform vec3 uGlowA; varying vec3 vO; uniform mat3 normalMatrix; float ink=0., shine=0.;\n' + NOISE + `
       float seg(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.)); }
       float seg2(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return -((p.x-a.x)*d.y-(p.y-a.y)*d.x)/length(d); }
