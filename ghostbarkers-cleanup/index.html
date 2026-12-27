@@ -6,7 +6,7 @@
 <title>Ghostbarkers: The Clean-Up Crew</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14102c">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body class="title">
 <div id="stage"></div>
@@ -31,10 +31,10 @@
 <div id="load"><b></b></div>
 <!-- Raise ?v= everywhere in this page with every update, so old and new files never mix -->
 <script type="importmap">{ "imports": {
-  "./js/engine.js": "./js/engine.js?v=1", "./js/game.js": "./js/game.js?v=1", "./js/icons.js": "./js/icons.js?v=1", "./js/mesher.js": "./js/mesher.js?v=1",
-  "./js/models.js": "./js/models.js?v=1", "./js/room.js": "./js/room.js?v=1", "./js/slime.js": "./js/slime.js?v=1", "./js/sound.js": "./js/sound.js?v=1"
+  "./js/engine.js": "./js/engine.js?v=2", "./js/game.js": "./js/game.js?v=2", "./js/icons.js": "./js/icons.js?v=2", "./js/mesher.js": "./js/mesher.js?v=2",
+  "./js/models.js": "./js/models.js?v=2", "./js/room.js": "./js/room.js?v=2", "./js/slime.js": "./js/slime.js?v=2", "./js/sound.js": "./js/sound.js?v=2"
 } }</script>
 <script>addEventListener('error', function (e) { if (window.GBC && GBC.ready) return; var l = document.getElementById('load'); if (l && (e.message || (e.target && e.target.id === 'main'))) l.innerHTML = '<button onclick="location.reload()" aria-label="Try again">&#8635;</button>'; }, true);</script>
-<script type="module" id="main" src="js/game.js?v=1"></script>
+<script type="module" id="main" src="js/game.js?v=2"></script>
 </body>
 </html>

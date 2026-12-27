@@ -90,7 +90,7 @@ function mess() {
 }
 function reset() {
   mess(); wait.length = 0; mode = 'title'; time = 0; clean = 0; caught = 0; tidyN = 0; bar = barGoal = 0; light = 1; camGoal = camK = 0; before = after = null; side = -1; R.items.forEach(i => { i.done = false; i.m.position.copy(i.at); i.m.quaternion.copy(i.q0); i.k = 0; i.drag = false; }); Object.keys(R.goal).forEach(k => { R.goal[k] = 0; R.on[k] = 0; }); ZONES.forEach(z => { z.done = false; });
-  fur.m.fill(0); fur.push(); suds.length = 0; tub.visible = false; dog.suit.forEach(m => { m.visible = true; }); dog.gear.forEach(m => { m.visible = true; }); dogPos.set(-0.92, 0, 3.35); dogYaw = 0.35; dog.root.position.copy(dogPos); dog.root.scale.setScalar(0.62); trap.root.visible = true; trap.root.position.set(1.22, 0, 3.3); trap.root.rotation.y = -0.45; trapped = { open: 0, shake: 0 }; SFX.layer = 0; SFX.open(0); ui();
+  fur.m.fill(0); fur.push(); suds.length = 0; tub.visible = false; dog.suit.forEach(m => { m.visible = true; }); dog.gear.forEach(m => { m.visible = true; }); dogPos.set(-0.92, 0, 3.35); dogYaw = 0.35; dog.root.position.copy(dogPos); dog.root.scale.setScalar(0.62); trap.root.visible = true; trap.root.position.set(1.22, 0, 3.3); trap.root.rotation.y = -0.45; trapped = { open: 0, shake: 0 }; SFX.layer = 0; SFX.open(0); ui(); measure(); view(); clipRoom(false);
 }
 let dogPos = V(-0.92, 0, 3.35), dogYaw = 0.35, trapped = { open: 0, shake: 0 }, pose = 'idle', dogLook = 0, dogPuff = 0, dogSpin = 0;
 
@@ -125,7 +125,7 @@ const toScreen = p => { tmp2.copy(p).project(E.camera); return { x: (tmp2.x + 1)
 // ---------- Steps ----------
 function vacuum(dt) {
   const on = ptr.on; if (on) aim(); let got = 0; ptr.sp += (min(1, hypot(ptr.x - ptr.lx, ptr.y - ptr.ly) / max(dt, 0.001) / 1400) - ptr.sp) * 0.2;
-  if (on) { idle = 0; const r = 0.052 + 0.010 * smooth(0.6, 1.3, E.camera.aspect), asp = room.asp, u1 = ptr.u, v1 = ptr.v, u0 = ptr.pu ?? u1, v0 = ptr.pv ?? v1, n = Math.ceil(hypot((u1 - u0) * asp, v1 - v0) / (r * 0.35)) || 1;
+  if (on) { idle = 0; const r = 0.052 + 0.010 * smooth(0.6, 1.3, E.w / E.h), asp = room.asp, u1 = ptr.u, v1 = ptr.v, u0 = ptr.pu ?? u1, v0 = ptr.pv ?? v1, n = Math.ceil(hypot((u1 - u0) * asp, v1 - v0) / (r * 0.35)) || 1;
     for (let i = 1; i <= n; i++) got += room.wipe(u0 + (u1 - u0) * i / n, v0 + (v1 - v0) * i / n, r, dt * 3.7 / n + 0.020 * min(1, (n - 1) / n) ); ptr.pu = u1; ptr.pv = v1;
     const near = (o, r2) => hypot((o.u - u1) * asp, o.v - v1) < r2;
     lumps.forEach(l => { if (l.state === 'on' && near(l, l.r + 0.034)) { l.hp -= dt; l.shake = 1; got += 6; if (l.hp <= 0) { l.state = 'go'; l.t = 0; SFX.pop(); room.fade(l.u, l.v, l.r * 1.35); if (l.ghost >= 0) wake(cats[l.ghost]); } } });
@@ -135,7 +135,7 @@ function vacuum(dt) {
   SFX.vac(on, got / 14, ptr.sp); SFX.purr(cats.some(c => c.petting > 0) ? 1 : 0);
   ZONES.forEach(z => { if (!z.done && room.left(z.uv[0], z.uv[1], z.r) < 0.22) { z.done = true; room.fade(z.uv[0], z.uv[1], z.r * 1.2); R.goal[z.k] = 1; SFX.chime(ZONES.filter(q => q.done).length); SFX.layer = ZONES.filter(q => q.done).length - 1; if (z.k === 'fire') SFX.hearth(1); FX.ring(z.p.clone().add(V(0, 0, 0.5)), 22, 1.5, 0.20, 0xffe2a0, 1, -0.2, 1.4); } });
   const s = room.share(), alive = lumps.filter(l => l.state === 'on').length, all = lumps.filter(l => l.state !== 'off' || l.hp <= 0).length || 1; clean = 1 - s; barGoal = clamp((clean * 0.72 + (1 - alive / all) * 0.08 + caught / cats.length * 0.20) * 1.02);
-  if (mode === 'clean' && s < 0.045 && !wiped) { wiped = true; room.clear(); lumps.forEach(l => { if (l.state === 'on') { l.state = 'go'; l.t = -random() * 0.5; if (l.ghost >= 0) wake(cats[l.ghost]); } }); ZONES.forEach(z => { if (!z.done) { z.done = true; R.goal[z.k] = 1; } }); SFX.layer = 5; SFX.hearth(1); SFX.chime(3); }
+  if (mode === 'clean' && s < 0.07 && !wiped) { wiped = true; room.clear(); lumps.forEach(l => { if (l.state === 'on') { l.state = 'go'; l.t = -random() * 0.5; if (l.ghost >= 0) wake(cats[l.ghost]); } }); ZONES.forEach(z => { if (!z.done) { z.done = true; R.goal[z.k] = 1; } }); SFX.layer = 5; SFX.hearth(1); SFX.chime(3); }
   if (mode === 'clean' && wiped && caught === cats.length) { mode = 'tidy'; idle = 3; wiped = false; bar = barGoal = 0; SFX.vac(false); SFX.purr(0); ui(); }
 }
 let wiped = false;
@@ -188,10 +188,15 @@ function poseDog(dt, t) {
 }
 let gunUp = 0;
 // ---------- Camera: always from the same spot, wider or narrower to fit the screen ----------
-const cP = V(), cL = V(); function view() { const a = E.camera.aspect, k = ease(camK), tR = shooting ? 0.36 : max(0.196 / a, 0.335), tW = max(0.225 / a, 0.27); cP.copy(EYE).lerp(WEYE, k); cL.copy(LOOK).lerp(WLOOK, k); E.camera.position.copy(cP); const wide = 1 - smooth(0.6, 1.3, a); if (!k) cL.y -= (1 - wide) * 0.0; E.camera.lookAt(cL); const f = 2 * Math.atan(tR + (tW - tR) * k) * 180 / PI; if (abs(f - E.camera.fov) > 0.001 || E.pa !== a) { E.camera.fov = f; E.pa = a; E.camera.updateProjectionMatrix(); } E.camera.updateMatrixWorld(); FX.uPx.value = E.h * E.dpr / (2 * Math.tan(f * PI / 360)); }
-E.onResize = () => { if (!E.camera || shooting) return; view(); if (mode === 'clean') clipRoom(); };
-// Slime outside this screen's view could never be reached, so it goes
-function clipRoom() { const lim = min(0.345, Math.tan(E.camera.fov * PI / 360) * E.camera.aspect + 0.004); room.clip(lim, TX); lumps.forEach(l => { if (l.state === 'on' && l.ghost < 0 && abs(l.u * 2 - 1) * TX > lim - 0.004) { l.state = 'off'; l.m.visible = false; } }); }
+// The bars at the top of a phone screen hide what is behind them, so the room is framed below them
+const cP = V(), cL = V(), hudEl = $('#hud'); let hudB = 72, vTop = 0.335, vLow = 0.335;
+const measure = () => { const b = document.body.className; if (b !== 'title') document.body.className = 'clean'; hudB = hudEl.getBoundingClientRect().bottom || 72; document.body.className = b; };
+function view() { const a = E.w / E.h, k = ease(camK), tR = shooting ? 0.36 : max(0.196 / a, 0.335), tW = max(0.225 / a, 0.27), q = min(0.3, hudB / E.h), tT = shooting ? 0.36 : max(tR, (0.30 + q * tR) / (1 - q)); cP.copy(EYE).lerp(WEYE, k); cL.copy(LOOK).lerp(WLOOK, k); E.camera.position.copy(cP); E.camera.lookAt(cL);
+  const up = tT + (tW - tT) * k, low = tR + (tW - tR) * k, full = E.h * 2 * up / (up + low), key = [a, E.h, up, low].join(); if (key !== E.pa) { E.pa = key; vTop = up; vLow = low; E.camera.fov = 2 * Math.atan(up) * 180 / PI; E.camera.setViewOffset(E.w, full, 0, 0, E.w, E.h); } E.camera.updateMatrixWorld(); FX.uPx.value = full * E.dpr / (2 * up); }
+E.onResize = () => { if (!E.camera || shooting) return; E.pa = ''; measure(); view(); if (mode === 'clean') clipRoom(); };
+// Slime this screen can't show, or that sits behind the bars, could never be wiped, so it goes
+function clipRoom(sides = true) { const px = (vTop + vLow) / E.h, half = px * E.w / 2, lim = sides ? min(0.345, half + 0.004) : 9, hi = vTop - (hudB + 10) * px, lo = 16 * px - vLow; room.clip(lim, hi, lo);
+  lumps.forEach(l => { const x = abs(l.u * 2 - 1) * TX, y = (l.v * 2 - 1) * 0.46; if (l.state === 'on' && l.ghost < 0 && (x > lim - 0.004 || y + l.r * 0.5 > hi)) { l.state = 'off'; l.m.visible = false; } }); }
 
 // ---------- Hints: a paw shows what to do whenever nothing happens for a while ----------
 const hint = $('#hint'); function hints(t) { let p = null, w = 0; if (mode === 'clean' && !ptr.on && idle > 3.4 && !wiped) { const c = cats.find(q => q.state === 'awake'), b = room.biggest(); if (c) { p = toScreen(tmp.copy(c.g.position).add(V(0, 0.3, 0)).clone()); w = 34; } else if (b) { tmp.set(b[0] * 2 - 1, b[1] * 2 - 1, 0.9).unproject(room.cam); p = toScreen(tmp.clone()); w = 70; } } else if (mode === 'tidy' && idle > 3.6 && !held) { const i = R.items.find(q => !q.done && !q.fly); if (i) { const a = toScreen(i.m.position), b = toScreen(i.home), k = i.key === 'frame' ? 0 : ease(clamp(((t * 0.55) % 1.3) - 0.1)); p = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; w = i.key === 'frame' ? 22 : 0; } } else if ((mode === 'soap' || mode === 'rinse') && !ptr.on && idle > 3) { const d = mode === 'soap' ? dots.filter(q => !q.soap) : suds.filter(s => !s.off); const q = d[(d.length / 2) | 0]; if (q) { p = toScreen(q.p); w = 48; } }
@@ -209,7 +214,7 @@ function update(dt) {
   if (light > 0.5 && random() < dt * 6) FX.add(V((random() - 0.5) * 7, random() * 5, (random() - 0.5) * 3 + 0.5), V((random() - 0.5) * 0.12, 0.05, 0), 0.05, 4, 0xffd9a0, 0);   // dust in the warm light
   bar += (barGoal - bar) * (1 - Math.exp(-dt * 6)); $('#bar u').style.width = (bar * 100).toFixed(1) + '%'; hints(t); ptr.lx = ptr.x; ptr.ly = ptr.y; view();
 }
-let airK = 0, last = 0; const GBC = window.GBC = { E, update, room, fur, ptr, R, cats: () => cats, lumps, suds, dog, SFX, reset, get mode() { return mode; }, card, finale, get hint() { return hint.style.transform; }, get dots() { return dots; }, toScreen, manual: false, ready: false, set clean(v) { clean = v; } };
+let airK = 0, last = 0; const GBC = window.GBC = { E, update, room, fur, ptr, R, cats: () => cats, lumps, suds, dog, SFX, reset, get mode() { return mode; }, card, finale, get hint() { return hint.style.transform; }, clipRoom, get hud() { return hudB; }, get dots() { return dots; }, toScreen, manual: false, ready: false, set clean(v) { clean = v; } };
 SFX.muted = !!save.mute; reset(); paint(); view(); update(0.016);
 const q = new URLSearchParams(location.search).get('q'); if (q !== null) { E.setTier(+q); E.fixed = true; } else { if (matchMedia('(pointer: coarse)').matches) E.setTier(1); }
 Promise.all([document.fonts.load('40px Lilita'), document.fonts.load('800 20px Nunito')]).catch(() => {}).then(() => { if (q === null) E.calibrate(); GBC.ready = true; $('#load').classList.add('off'); const loop = n => { requestAnimationFrame(loop); if (GBC.manual) return; const ms = n - last; last = n; if (ms > 1000) return; update(min(0.05, ms / 1000)); E.render(); E.adapt(ms); if (fpsEl) { fa += ms; if (++fn === 30) { fpsEl.textContent = Math.round(30000 / fa) + ' fps  q' + E.tier + '  ' + E.dpr.toFixed(2) + 'x'; fa = fn = 0; } } }; requestAnimationFrame(n => { last = n; loop(n); }); });

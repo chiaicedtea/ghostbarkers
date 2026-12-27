@@ -14,11 +14,11 @@ vec3 goo(vec3 N,vec3 V,float h,vec3 p){ float nv=max(dot(N,V),0.), f=pow(1.-nv,2
   vec3 L=normalize(vec3(-.35,.75,.55)), H=normalize(L+V); float s=max(dot(N,H),0.); c*=.62+.45*max(dot(N,L),0.); c+=vec3(1.,1.,.95)*(pow(s,70.)*1.6+pow(s,14.)*.16)+vec3(1.,.72,.95)*f*.22;
   return c; }`;
 
-const max01 = v => Math.max(0, Math.min(1, v)), k0 = (i, w, lim, tx) => max01((lim - Math.abs((i % w + 0.5) / w * 2 - 1) * tx) / 0.022);
+const max01 = v => Math.max(0, Math.min(1, v));
 export class Slime {
   // pos / look: the eye it is projected from. tx, ty: half width and height of the picture at distance 1
   constructor(w, h, pos, look, tx, ty) {
-    this.w = w; this.h = h; this.m = new Float32Array(w * h); this.start = new Float32Array(w * h); this.px = new Uint8Array(w * h); this.fades = [];
+    this.w = w; this.h = h; this.tx = tx; this.ty = ty; this.m = new Float32Array(w * h); this.start = new Float32Array(w * h); this.px = new Uint8Array(w * h); this.fades = [];
     const t = this.tex = new T.DataTexture(this.px, w, h, T.RedFormat, T.UnsignedByteType); t.magFilter = t.minFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
     const c = this.cam = new T.PerspectiveCamera(2 * Math.atan(ty) * 180 / Math.PI, tx / ty, 0.1, 100); c.position.copy(pos); c.lookAt(look); c.updateMatrixWorld(); c.updateProjectionMatrix();
     this.mat = new T.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.asp = tx / ty; this.v = new T.Vector3();
@@ -36,8 +36,8 @@ export class Slime {
   fade(u, v, r) { this.fades.push([u, v, r, 1]); }
   clear() { this.fades.push([0.5, 0.5, 2, 1.2]); }
   share() { let a = 0; const m = this.m; for (let i = 0; i < m.length; i++) if (m[i] > 0.35) a++; return a / this.total; }
-  // Leave slime only where this screen can show it. lim: half the visible width at distance 1
-  clip(lim, tx) { const { w, h, m } = this; for (let x = 0; x < w; x++) { const k = max01((lim - Math.abs((x + 0.5) / w * 2 - 1) * tx) / 0.022); if (k < 1) for (let y = 0; y < h; y++) m[y * w + x] *= k; } this.start.forEach((v, i) => { this.start[i] = Math.min(v, m[i] > 0 ? 9 : k0(i, w, lim, tx) * v); }); this.total = this.start.reduce((a, v) => a + (v > 0.35 ? 1 : 0), 0) || 1; this.push(); }
+  // Leave slime only where this screen can show it. lim: half the visible width, hi and lo: top and bottom, all at distance 1
+  clip(lim, hi = 9, lo = -9) { const { w, h, m, start, tx, ty } = this; let n = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = Math.abs((x + 0.5) / w * 2 - 1) * tx, Y = ((y + 0.5) / h * 2 - 1) * ty, e = 0.012 + 0.010 * Math.sin(x * 0.11) + 0.007 * Math.sin(x * 0.29 + 2), k = max01((lim - X) / 0.022) * max01((hi - e - Y) / 0.022) * max01((Y - lo) / 0.022), i = y * w + x; if (k < 1) { m[i] *= k; start[i] *= k; } if (start[i] > 0.35) n++; } this.total = n || 1; this.push(); }
   // middle of the biggest patch that is left, to show where to go next
   biggest() { const { w, h, m } = this, B = 24; let best = 0, at = null; for (let y = 0; y < h; y += B) for (let x = 0; x < w; x += B) { let s = 0; for (let j = 0; j < B; j += 3) for (let i = 0; i < B; i += 3) s += m[Math.min(h - 1, y + j) * w + Math.min(w - 1, x + i)] > 0.35 ? 1 : 0; if (s > best) { best = s; at = [(x + B / 2) / w, (y + B / 2) / h]; } } return at; }
   update(dt) { if (this.fades.length) { this.fades = this.fades.filter(f => { this.each(f[0], f[1], f[2], i => { if (this.m[i] > 0) this.m[i] = Math.max(0, this.m[i] - dt * 1.5); }); return (f[3] -= dt) > 0; }); this.dirty = true; } if (this.dirty) this.push(); }
