@@ -6,35 +6,41 @@
 <title>Ghostbarkers: The Clean-Up Crew</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14102c">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body class="title">
 <div id="stage"></div>
 <div id="flash"></div>
 <button id="mute" class="soft" aria-label="Sound"></button>
+<button id="ask" class="soft" data-i="ask" aria-label="How to play"></button>
+<div id="tip" role="status"></div>
 <div id="hud"><div id="ghosts" aria-label="Cat ghosts found"></div><div id="bar"><span></span><i><u></u></i></div></div>
 <div id="hint" aria-hidden="true"><b data-i="paw"></b></div>
 <div id="title">
   <h1><span>Ghost</span><span>barkers</span></h1>
   <p>The Clean-Up Crew</p>
   <div class="grow"></div>
+  <div class="rooms"></div>
   <div class="dogname"></div>
   <div class="dogs"></div>
   <button id="play" class="big" data-i="play" aria-label="Play"></button>
   <small>La La Corgi Studios</small>
 </div>
+<button id="snap" data-i="photo" aria-label="Take a picture"></button>
 <div id="end">
   <div id="photo"><img class="a" alt="The room after"><img class="b" alt="The room before"><em></em><input id="cmp" type="range" min="0" max="100" value="50" aria-label="Compare before and after"></div>
-  <div class="row"><button id="share" class="big" data-i="share" aria-label="Share the picture"></button><button id="again" class="soft" data-i="retry" aria-label="Play again"></button><a id="ig" class="soft" data-i="cam" target="_blank" rel="noopener" aria-label="La La Corgi Studios on Instagram"></a><a id="shop" class="soft" data-i="tee" target="_blank" rel="noopener" aria-label="Shop merch"></a></div>
+  <div class="row"><button id="share" class="big" data-i="share" aria-label="Share the picture"></button><button id="next" aria-label="Next room"><img alt=""><b data-i="play"></b></button></div>
+  <div class="row small"><button id="back" class="soft" data-i="home" aria-label="Back to the room"></button><button id="again" class="soft" data-i="retry" aria-label="Play again"></button><a id="ig" class="soft" data-i="cam" target="_blank" rel="noopener" aria-label="La La Corgi Studios on Instagram"></a><a id="shop" class="soft" data-i="tee" target="_blank" rel="noopener" aria-label="Shop merch"></a></div>
 </div>
+<div id="help" role="dialog" aria-label="How to play"><div class="sheet"><ol></ol><h2></h2><button id="go" class="big" data-i="play" aria-label="Start"></button></div></div>
 <div id="veil"></div>
 <div id="load"><b></b></div>
 <!-- Raise ?v= everywhere in this page with every update, so old and new files never mix -->
 <script type="importmap">{ "imports": {
-  "./js/engine.js": "./js/engine.js?v=2", "./js/game.js": "./js/game.js?v=2", "./js/icons.js": "./js/icons.js?v=2", "./js/mesher.js": "./js/mesher.js?v=2",
-  "./js/models.js": "./js/models.js?v=2", "./js/room.js": "./js/room.js?v=2", "./js/slime.js": "./js/slime.js?v=2", "./js/sound.js": "./js/sound.js?v=2"
+  "./js/engine.js": "./js/engine.js?v=3", "./js/game.js": "./js/game.js?v=3", "./js/icons.js": "./js/icons.js?v=3", "./js/mesher.js": "./js/mesher.js?v=3",
+  "./js/models.js": "./js/models.js?v=3", "./js/kit.js": "./js/kit.js?v=3", "./js/apartment.js": "./js/apartment.js?v=3", "./js/theater.js": "./js/theater.js?v=3", "./js/garden.js": "./js/garden.js?v=3", "./js/words.js": "./js/words.js?v=3", "./js/slime.js": "./js/slime.js?v=3", "./js/sound.js": "./js/sound.js?v=3"
 } }</script>
 <script>addEventListener('error', function (e) { if (window.GBC && GBC.ready) return; var l = document.getElementById('load'); if (l && (e.message || (e.target && e.target.id === 'main'))) l.innerHTML = '<button onclick="location.reload()" aria-label="Try again">&#8635;</button>'; }, true);</script>
-<script type="module" id="main" src="js/game.js?v=2"></script>
+<script type="module" id="main" src="js/game.js?v=3"></script>
 </body>
 </html>
