@@ -46,16 +46,16 @@ export const PIC = {
 const bone = (F, a, b, k, c) => F(c, p => { const q = (x, y) => [a + x * k, b + y * k]; p.moveTo(...q(-52, -16)); p.lineTo(...q(52, -16)); p.arc(...q(66, -26), 24 * k, 2.6, 0.9); p.arc(...q(66, 26), 24 * k, -0.9, -2.6); p.lineTo(...q(-52, 16)); p.arc(...q(-66, 26), 24 * k, -0.5, 4.04); p.arc(...q(-66, -26), 24 * k, 2.24, 0.5); p.closePath(); });
 function signAtlas(WIDE, TALL) {
   const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const x = c.getContext('2d'); x.lineJoin = x.lineCap = 'round';
-  // One or more pictures per board: wide boards hold up to three, tall ones up to two
-  const wide = WIDE || [[['dog', 'bone', 'dog'], '#ffe14a', '#c21f58'], [['paw', 'dog', 'paw'], '#ffffff', '#f0661c'], [['bone', 'bone'], '#39ffd0', '#101a4a'], [['paw', 'paw', 'paw'], '#ff5ab0', '#2a0a4a'], [['camera', 'paw'], '#ffffff', '#7a1a6a'], [['hotdog', 'hotdog'], '#ffd23a', '#8a1410'], [['ghost', 'dog', 'ghost'], '#8affea', '#0a3a4a'], [['marsh', 'cat', 'marsh'], '#ffffff', '#5a3aff']];
-  const tall = TALL || [[['cone', 'bone'], '#ff5a7a'], [['doghouse', 'paw'], '#4affd9'], [['pizza', 'pizza'], '#ffb03a'], [['dog', 'bone'], '#ffe14a'], [['cup', 'bagel'], '#5ab4ff'], [['note', 'note'], '#ff6ad0'], [['bagel', 'cup'], '#ffd27a'], [['apple', 'shirt'], '#7dffa0']];
+  // One big picture per board, so a glance is enough. More than one also fits, but looks busy.
+  const wide = WIDE || [[['dog'], '#ffe14a', '#b01c50'], [['paw'], '#ffb03a', '#4a1430'], [['bone'], '#39ffd0', '#101a4a'], [['cat'], '#ff5ab0', '#2a0a4a'], [['camera'], '#ff8ac0', '#3a0f4a'], [['hotdog'], '#ffd23a', '#6a1410'], [['ghost'], '#8affea', '#0a3a4a'], [['marsh'], '#c8b8ff', '#33208a']];
+  const tall = TALL || [[['cone'], '#ff5a7a'], [['doghouse'], '#4affd9'], [['pizza'], '#ffb03a'], [['dog'], '#ffe14a'], [['cup'], '#5ab4ff'], [['note'], '#ff6ad0'], [['bagel'], '#ffd27a'], [['shirt'], '#7dffa0']];
   const draw = (n, X, Y, s, fg) => { x.save(); x.translate(X, Y); x.scale(s, s);
     const F = (col, f, line = 12) => { x.beginPath(); f(x); if (line) { x.strokeStyle = 'rgba(8,5,24,.85)'; x.lineWidth = line; x.stroke(); } x.fillStyle = col; x.fill(); }, L = (col, w, f) => { x.beginPath(); f(x); x.strokeStyle = col; x.lineWidth = w; x.stroke(); };
     PIC[n](x, L, F, fg); x.restore(); };
   wide.forEach(([pics, fg, bg], i) => { const X = (i % 2) * 512, Y = (i >> 1) * 256, g = x.createLinearGradient(X, Y, X + 512, Y + 256); g.addColorStop(0, bg); g.addColorStop(1, '#0a0820'); x.fillStyle = g; x.fillRect(X, Y, 512, 256);
-    x.globalAlpha = 0.22; x.fillStyle = fg; for (let k = 0; k < 14; k++) { x.beginPath(); x.arc(X + (k * 137) % 512, Y + (k * 91) % 256, 8 + (k * 7) % 26, 0, 7); x.fill(); } x.globalAlpha = 1;
-    x.strokeStyle = fg; x.lineWidth = 9; x.strokeRect(X + 14, Y + 14, 484, 228); const st = 450 / pics.length; pics.forEach((n, k) => { const mid = pics.length === 3 && k === 1; draw(n, X + 31 + st * (k + 0.5), Y + 128, mid ? 0.92 : pics.length === 3 ? 0.66 : 0.86, fg); }); });
-  tall.forEach(([pics, fg], i) => { const X = 1024 + (i % 4) * 256, Y = (i >> 2) * 512; x.fillStyle = '#0c0a22'; x.fillRect(X, Y, 256, 512); x.strokeStyle = fg; x.lineWidth = 12; x.beginPath(); x.roundRect(X + 20, Y + 16, 216, 480, 40); x.stroke(); const st = 450 / pics.length; pics.forEach((n, k) => draw(n, X + 128, Y + 31 + st * (k + 0.5), pics.length > 1 ? 0.86 : 1.05, fg)); });
+    { const q = x.createRadialGradient(X + 256, Y + 128, 20, X + 256, Y + 128, 250); q.addColorStop(0, fg); q.addColorStop(1, '#0000'); x.globalAlpha = 0.34; x.fillStyle = q; x.fillRect(X, Y, 512, 256); x.globalAlpha = 1; }
+    x.strokeStyle = fg; x.lineWidth = 9; x.strokeRect(X + 14, Y + 14, 484, 228); const st = 450 / pics.length; pics.forEach((n, k) => { const mid = pics.length === 3 && k === 1; draw(n, X + 31 + st * (k + 0.5), Y + 128, pics.length === 1 ? 1.02 : mid ? 0.92 : pics.length === 3 ? 0.66 : 0.86, fg); }); });
+  tall.forEach(([pics, fg], i) => { const X = 1024 + (i % 4) * 256, Y = (i >> 2) * 512; x.fillStyle = '#0c0a22'; x.fillRect(X, Y, 256, 512); x.strokeStyle = fg; x.lineWidth = 12; x.beginPath(); x.roundRect(X + 20, Y + 16, 216, 480, 40); x.stroke(); const st = 450 / pics.length; pics.forEach((n, k) => draw(n, X + 128, Y + 31 + st * (k + 0.5), pics.length > 1 ? 0.86 : 0.98, fg)); });
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
@@ -190,30 +190,35 @@ function buildingMaterial(range, park) {   // park: far away, so no shops
         if(N.y>.5){ gl_FragColor=vec4(mix(vec3(.03,.03,.06),uFogColor,fog),1.); return; }
         bool side=abs(N.x)>.5; vec2 p=side?vec2(vL.z,vL.y):vec2(vL.x,vL.y); float W=side?vSz.z:vSz.x; float H=vSz.y;
         float kind=floor(vSd*5.); float rs=fract(vSd*77.7);
-        vec3 wall=kind<1.?vec3(.23,.095,.07):kind<2.?vec3(.17,.15,.15):kind<3.?vec3(.075,.09,.17):kind<4.?vec3(.20,.13,.085):vec3(.10,.08,.15); wall*=.75+.5*rs;
+        vec3 wall=kind<1.?vec3(.23,.095,.07):kind<2.?vec3(.17,.15,.15):kind<3.?vec3(.075,.09,.17):kind<4.?vec3(.20,.13,.085):vec3(.10,.08,.15); wall=mix(wall,vec3(.085,.085,.16),.42)*(.8+.4*rs);
         float cw=kind==2.?1.7:2.3, ch=kind==2.?2.6:3.0; float nW=max(1.,floor(W/cw)); cw=W/nW; float base=side||true?4.6:0.; vec2 g=vec2(p.x/cw,(p.y-base)/ch); vec2 id=floor(g), f=fract(g); float aa=fwidth(g.x)+fwidth(g.y);
         float br=0.; if(kind!=2.&&kind!=4.){ vec2 b=vec2(p.x*2.2,p.y*6.); b.x+=.5*mod(floor(b.y),2.); vec2 bf=abs(fract(b)-.5); br=smoothstep(.42,.5,max(bf.x*.92,bf.y))/(1.+fwidth(b.y)*4.); wall*=.86+.3*h31(vec3(floor(b),2.))*(1./(1.+fwidth(b.y)*4.)); wall*=1.-br*.45; }
         vec3 lit=vec3(.34,.36,.62)*(.35+.4*max(dot(N,normalize(vec3(-.4,.4,.8))),0.)); vec3 neon=mix(uGlowA,uGlowB,smoothstep(.3,.7,vn(vec3(vDist*.07,p.y*.06,N.x))));
         lit+=vec3(1.,.6,.32)*exp(-p.y*.20)*1.0*(1.-sq*.5)+neon*exp(-p.y*mix(.16,.055,sq))*mix(.55,2.0,sq); vec3 c=wall*lit*1.5;
+        // stone piers run the full height between the windows, so a wall reads as tall lines and not as a grid
+        if(kind!=2.&&p.y>base){ float pr=min(f.x,1.-f.x); c*=mix(.74,1.42,smoothstep(.11+aa*.5,.07,pr)); }
         float ledge=smoothstep(.12,.05,abs(mod(p.y-base,ch*5.)-.12)); c+=wall*lit*ledge*1.4; c*=1.-.45*smoothstep(.35,.1,abs(mod(p.y-base,ch*5.)+.25-ch*5.)); // cornices
         if(p.y>base&&p.y<H-1.0&&aa>1.1){ c=mix(c,wall*lit*1.2+mix(vec3(.03,.03,.07),vec3(1.,.70,.38)*.55,.42)*.45,.8); }   // too far away to see single rooms
         else if(p.y>base&&p.y<H-1.0){
           vec2 mw=kind==2.?vec2(.06,.10):vec2(.20,.20); vec2 e=min(f-mw,1.-mw-f); float win=smoothstep(0.,aa*.6+.012,min(e.x,e.y));
           float frame=win*(1.-smoothstep(.0,.05+aa*.4,min(e.x,e.y)-.02)); if(kind!=2.){ frame=max(frame,win*smoothstep(.03+aa*.3,.015,abs(f.y-.52))); } c+=wall*lit*2.*smoothstep(.07,.03,abs(f.y-mw.y+.05))*step(mw.x-.05,f.x)*step(f.x,1.05-mw.x);
-          float h=h31(vec3(id,vSd*91.+N.x*3.+N.z)); float on=step(1.-mix(.42,.6,sq),h); 
+          float h=h31(vec3(id,vSd*91.+N.x*3.+N.z)); float on=step(mix(.66,.62,sq),h*.5+.5*h31(vec3(id.y,vSd*57.,N.x)));   // whole floors are up late, others sleep 
           // look into the room
           vec3 V=normalize(vEye); vec3 rd=side?vec3(V.z,V.y,-V.x*sign(N.x)):vec3(V.x*1.,V.y,-V.z*sign(N.z)); rd.z=max(abs(rd.z),.12);
           vec3 ro=vec3(f.x*cw,f.y*ch,0.); vec3 inv=1./(rd+vec3(1e-4)); float dp=2.6; float tx=((rd.x>0.?cw:0.)-ro.x)*inv.x, ty=((rd.y>0.?ch:0.)-ro.y)*inv.y, tz=dp*inv.z; float t=min(tx,min(ty,tz)); vec3 hit=ro+rd*t;
-          float hue=h31(vec3(id,vSd*33.)); vec3 lamp=hue<.62?vec3(1.,.66,.30):hue<.8?vec3(1.,.84,.58):hue<.9?vec3(.42,.78,1.):neon; vec3 room=lamp*(.30+.7*exp(-length(hit-vec3(cw*.5,ch*.92,dp*.5))*.55));
+          float hue=h31(vec3(id,vSd*33.)); float bh=fract(vSd*51.3); vec3 lamp=hue>.95?neon:bh<.6?vec3(1.,.66,.30):bh<.85?vec3(1.,.82,.56):vec3(.50,.78,1.); vec3 room=lamp*(.30+.7*exp(-length(hit-vec3(cw*.5,ch*.92,dp*.5))*.55));
           if(t==tz){ room*=.85; vec2 pic=abs(hit.xy-vec2(cw*(.3+.4*hue),ch*.55))-vec2(.32,.24); room*=max(pic.x,pic.y)<0.?.45+hue:1.; float fur=step(hit.y,.75+.5*h31(vec3(id,4.)))*step(abs(hit.x-cw*.5),.6); room*=1.-.7*fur; } else if(t==ty&&rd.y<0.) room*=.45; else if(t==ty) room*=1.25; else room*=.7;
           float cur=step(f.y,1.-mw.y-.22*h31(vec3(id,6.)))*1.; room=mix(lamp*.55,room,cur);
-          vec3 off=mix(vec3(.018,.02,.05),mix(uFogColor*.9,neon*.35,sq*.8),pow(1.-abs(dot(V,N)),2.)*.8+.12); float fl=h31(vec3(id,vSd*17.)); float tv=hue>.8&&hue<.9?.7+.3*sin(uTime*7.+fl*40.)*sin(uTime*3.1+fl*9.):1.;
+          vec3 off=mix(vec3(.018,.02,.05),mix(uFogColor*.9,neon*.35,sq*.8),pow(1.-abs(dot(V,N)),2.)*.8+.12); float fl=h31(vec3(id,vSd*17.)); float tv=hue>.88&&hue<.93?.7+.3*sin(uTime*7.+fl*40.)*sin(uTime*3.1+fl*9.):1.;
           vec3 wc=mix(off,room*1.75*tv,on)+off*.4; c=mix(c,wc,win*(1.-frame*.85)); 
           c=mix(c,wall*lit*1.2+mix(off,lamp*.62,on)*.45,smoothstep(.35,1.1,aa)*.8);
         } else if(p.y<=base&&PARK==0){ // shop fronts
           float sw=W/max(1.,floor(W/5.)); vec2 st=vec2(p.x/sw,p.y/base); float si=floor(st.x); vec2 dx=dFdx(st),dy=dFdy(st); float shop=floor(fract(vSd*37.3+si*.381)*8.); vec2 cell=vec2(mod(shop,4.),1.-floor(shop/4.));
           vec3 tx=textureGrad(uShops,(cell+clamp(vec2(fract(st.x),st.y),.006,.994))*vec2(.25,.5),dx*vec2(.25,.5),dy*vec2(.25,.5)).rgb; float l=max(tx.r,max(tx.g,tx.b)); c=tx*lit*1.1+tx*(.35+1.55*smoothstep(.18,.75,l)); }
         float top=smoothstep(H-1.0,H-.9,p.y); c=mix(c,wall*lit*2.,top*.6);
+        // light lines: one along the street above every shop, and on about half the towers up the corners and around the roof
+        { vec3 ac=fract(vSd*23.1)<.5?uGlowA:uGlowB; float fy=fwidth(p.y),fx=fwidth(p.x),tall=step(.5,fract(vSd*9.7)); float ed=min(p.x,W-p.x);
+          float ln=smoothstep(.09+fy,.03,abs(p.y-H+.5))*tall+smoothstep(.09+fx,.03,abs(ed-.16))*tall*step(base,p.y)*step(p.y,H-.45)*.8; if(PARK==0) ln+=smoothstep(.08+fy,.02,abs(p.y-base-.22))*.75*step(vWp.y,8.); c+=ac*ln*1.9+ac*wall*tall*exp(-max(H-p.y,0.)*.55)*2.2; }
         c=mix(c,mix(uFogColor,uFogColor*1.35+neon*.05,exp(-p.y*.05)),fog); c=mix(c,uMist,mistAt(vWp.y,vD,vDist)); gl_FragColor=vec4(c,1.); }` });
   Object.keys(U).forEach(k => { m.uniforms[k] = U[k]; }); m.uniforms.uRange = { value: range }; m.uniforms.uShops = { value: null }; return m;
 }
@@ -259,13 +264,13 @@ export function buildCity(scene, engine) {
   // Neon signs
   const atlas = signAtlas(), signGeo = new T.PlaneGeometry(1, 1), signs = [], uvw = i => [(i % 2) * .25, 1 - ((i >> 1) + 1) * .25, .25, .25], uvt = i => [.5 + (i % 4) * .125, 1 - ((i >> 2) + 1) * .5, .125, .5];
   const add = (range, x, y, z, w, h, ry, uv) => signs.push({ range, x, y, z, w, h, ry, uv });
-  // The studio's name, always in sight: about one board every two seconds, turned towards the player
+  // The studio's name, seen on every block or two, turned towards the player and clear of the wall
   const LA = [0, .5, 1, .5], LB = [0, 0, .375, .5], brand = brandAtlas(), named = (range, x, y, z, w, tall) => signs.push({ range, x, y, z, w, h: tall ? w * 1.333 : w / 2, ry: x > 0 ? -.32 : .32, uv: tall ? LB : LA, brand: true });
-  for (let z = 18, i = 0; z < LOOP; z += 38, i++) { const s = i & 1 ? -1 : 1; named(0, s * 7.9, i % 3 === 2 ? 6.4 : 7.2, z, i % 3 === 2 ? 3.6 : 6.2, i % 3 === 2); named(1, -s * 7.4, i % 3 === 1 ? 7.0 : 8.4, z + 10, i % 3 === 1 ? 4.2 : 7.0, i % 3 === 1); }
-  // and hung right across the street, where a narrow phone screen shows it whole
-  for (let z = 122; z < LOOP; z += 95) signs.push({ range: 0, x: 0, y: 13.6, z, w: 10, h: 5, ry: 0, uv: LA, brand: true });   // Midtown only: in Times Square the giant cat stands here
-  let k = 0; for (const s of [-1, 1]) { for (let z = 8; z < LOOP; z += 23) add(0, s * 8.5, R(6.5, 10), z + R(0, 8) + (s > 0 ? 9 : 0), 1.9, 3.8, 0, uvt(k++ % 8)); for (let z = 12; z < LOOP; z += 46) add(0, s * 8.9, R(5.2, 6), z + (s > 0 ? 20 : 0), 3.4, 1.7, -s * .35, uvw(k++ % 8));
-    for (let z = 4; z < LOOP; z += 13) { const b = rnd() < .5; add(1, s * (b ? 8.0 : 8.6), R(7, 22), z + (s > 0 ? 6 : 0), b ? 6.4 : 2.5, b ? 3.2 : 5, b ? -s * .5 : 0, b ? uvw(k++ % 8) : uvt(k++ % 8)); } for (let z = 0; z < LOOP; z += 20) add(1, s * 9.4, R(12, 20), z + 5, 11, 5.5, -s * Math.PI / 2 * .8, uvw(k++ % 8)); }
+  for (let z = 30, i = 0; z < LOOP; z += 70, i++) { const s = i & 1 ? -1 : 1; named(0, s * 6.8, 7.0, z, 5.4, false); named(1, -s * 7.4, 7.8, z + 6, 4.4, true); }
+  // Few, large and in line, so the buildings can be seen: slim signs at one height in Midtown,
+  // and in Times Square one big screen along the wall per block, with a slim sign between screens.
+  let k = 0; for (let z = 12, i = 0; z < LOOP; z += 35, i++) { const s = i & 1 ? 1 : -1; add(0, s * 8.7, 7.4, z, 1.9, 3.8, 0, uvt(k++ % 8)); }
+  for (let z = 10, i = 0; z < LOOP; z += 35, i++) for (const s of [-1, 1]) { add(1, s * 8.0, 13, z + (s > 0 ? 17 : 0), 10, 5, -s * 1.25, uvw((i * 2 + (s > 0 ? 1 : 0)) % 8)); if ((i + (s > 0 ? 1 : 0)) % 2) add(1, s * 8.6, 7.4, z + 9 + (s > 0 ? 17 : 0), 2, 4, 0, uvt(k++ % 8)); }
   C.boards = (L, range, map, own) => { const g = signGeo.clone(), a = new Float32Array(L.length * 4), m = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { map: { value: own ? brand : map }, uAmp: { value: own ? .52 : 1 } },
       vertexShader: `attribute vec4 aUv; varying vec2 vU,vQ; varying float vD,vI; uniform vec2 uRange; ${BEND_GLSL} void main(){ vQ=uv; vU=aUv.xy+uv*aUv.zw; vec4 q=instanceMatrix*vec4(position,1.); float iz=instanceMatrix[3].z,nz=wrapZ(iz),s=uScroll-nz; q.z+=nz-iz; vI=iz; if(s<uRange.x||s>uRange.y) q=vec4(0.,-9999.,0.,1.); vec4 w=modelMatrix*q; w.xyz=bendWorld(w.xyz); vec4 mv=viewMatrix*w; vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
       fragmentShader: `varying vec2 vU,vQ; varying float vD,vI; uniform sampler2D map; uniform vec3 uFogColor; uniform vec2 uFogRange; uniform float uTime,uAmp; void main(){ vec3 c=texture2D(map,vU).rgb; float fl=.88+.12*sin(uTime*3.+vI*2.)-.5*step(.985,sin(uTime*1.7+vI*7.)*sin(uTime*23.+vI)); float sw=smoothstep(.12,0.,abs(fract(vQ.x*.6+vQ.y*.2-uTime*.22+vI*.1)-.5)); c=c*c*3.3*uAmp*mix(1.,fl,uAmp)+c*sw*1.2*uAmp*uAmp; c*=gl_FrontFacing?1.:.15; c=mix(c,uFogColor,smoothstep(uFogRange.x*1.2,uFogRange.y,vD)); gl_FragColor=vec4(c,1.); }` });
