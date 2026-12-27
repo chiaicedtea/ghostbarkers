@@ -1,38 +1,45 @@
 // What makes each room its own game, after the slime is gone.
-// Theater: the cats sing, and the player sings it back. Greenhouse: turn tiles until the water reaches every plant.
-// Neither can be lost: a wrong note only brings the song back, and a paw shows the way when someone is stuck.
+// Theater: a picture cut in rings, to spin and click until it fits. Nothing to remember: it is all on screen. Greenhouse: turn tiles until the water reaches every plant.
+// Both are made for fidgeting: every turn clicks, nothing counts mistakes, and a paw shows the way when someone is stuck.
 import * as T from '../vendor/three.min.js';
 import { U } from './engine.js';
 import { smooth, Parts, G } from './mesher.js';
 import { toyMaterial, inkMaterial } from './models.js';
 
-const { sin, cos, PI, min, max, abs, random, hypot, floor } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), ease = k => k * k * (3 - 2 * k), clamp = x => max(0, min(1, x));
+const { sin, cos, PI, min, max, abs, random, hypot, floor, atan2 } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), ease = k => k * k * (3 - 2 * k), clamp = x => max(0, min(1, x));
 
 // g: what a puzzle may use from the game (cats, room, sounds, sparkles, screen positions). g.done() ends it.
-export function makeChoir(g) {
-  const NOTE = [72, 74, 77, 79, 81], SPOT = [[-1.32, 2.55], [-0.70, 3.35], [0.0, 2.55], [0.70, 3.35], [1.32, 2.55]], LEN = [3, 4, 5], Z = -0.95;
-  let T0 = 0, phase = '', solved = 0, song = [], at = 0, next = 0, slips = 0, quiet = 0, order = [];
-  const me = { pips: 3, icon: 'note',
-    get solved() { return solved; }, get beads() { return [song.length, at]; }, get listening() { return phase === 'listen'; }, get song() { return song; },
-    start() { const cats = g.cats(); T0 = 0; solved = 0; phase = 'arrive'; order = cats.map((c, i) => i); song = []; at = 0; g.open(1); g.SFX.suck(); g.SFX.duck(1); cats.forEach(c => { c.state = 'choir'; c.sing = 0; c.g.visible = false; c.c.set(false); }); },
-    compose() { const n = LEN[solved]; song = []; for (let i = 0; i < n; i++) { let k; do k = floor(random() * 5); while (k === song[i - 1] || (i > 1 && k === song[i - 2] && random() < 0.6)); song.push(k); } at = 0; slips = 0; me.listen(0.7); },
-    listen(wait = 0.6) { phase = 'listen'; at = 0; next = 0; T0 = -wait; },
-    sing(i, soft) { const c = g.cats()[i]; c.sing = 1; g.SFX.sing(NOTE[i], soft ? 0.7 : 1); g.FX.add(c.g.position.clone().add(V(0.05, 0.75, 0.2)), V((random() - 0.5) * 0.3, 0.55, 0.1), 0.30, 1.5, c.col, 7); g.FX.add(c.g.position.clone().add(V(0, 0.3, -0.1)), V(), 1.7, 0.6, c.col, 0); },
-    tap() { if (phase !== 'play') return; quiet = 0; let b = -1, bd = g.E.h * 0.085; g.cats().forEach((c, i) => { const s = g.toScreen(c.g.position.clone().add(V(0, 0.32, 0))), d = hypot(s.x - g.ptr.x, s.y - g.ptr.y); if (d < bd) { bd = d; b = i; } }); if (b < 0) { me.listen(0.1); return; }
-      me.sing(b); g.buzz(12); if (b === song[at]) { at++; slips = 0; if (at === song.length) { phase = 'yes'; T0 = 0; } } else { slips++; at = 0; phase = 'oops'; T0 = 0; } },
-    // stuck: point at the cat that comes next
-    hint() { if (phase !== 'play' || (slips < 2 && quiet < 4.5)) return null; const c = g.cats()[song[at]]; return g.toScreen(c.g.position.clone().add(V(0, 0.3, 0))); },
-    update(dt, t) { T0 += dt; const cats = g.cats(), trap = g.trap.root.position.clone().add(V(0, 0.32, 0));
-      cats.forEach((c, i) => { if (c.state !== 'choir') return; const [x, y] = SPOT[i], to = V(x, y + sin(t * 1.5 + i * 1.3) * 0.05, Z), k = phase === 'arrive' ? clamp((T0 - 0.4 - i * 0.28) / 1.5) : 1; if (phase === 'arrive' && k <= 0) return; c.g.visible = true; const e = ease(k), mid = trap.clone().lerp(to, 0.5).add(V(0, 1.2, 0.9)); c.g.position.copy(trap.clone().lerp(mid, e).lerp(mid.lerp(to, e), e)); c.g.rotation.set(0, (1 - e) * -6.28 - x * 0.12, 0); c.g.scale.setScalar(max(0.01, smooth(0, 0.35, k)));
-        c.sing = max(0, (c.sing || 0) - dt * 2.1); const s = c.sing, up = sin(min(1, (1 - s) * 2.4) * PI) * (s > 0 ? 1 : 0); c.c.scale.set(c.s * (1.12 - up * 0.10 + s * 0.10), c.s * (1.10 + up * 0.30), c.s * 1.1); c.c.rotation.z = sin(t * 1.3 + i) * 0.05 + (phase === 'oops' ? sin(T0 * 20) * 0.10 * smooth(0.9, 0.2, T0) : 0); c.c.material.uniforms.uHit.value = s * 0.34; if (k < 1 && random() < dt * 20) g.FX.add(c.g.position, V(0, 0.05, 0), 0.15, 0.9, c.col, 1, 0, 0.3); });
-      if (phase === 'arrive' && T0 > 3.3) { g.open(0); me.compose(); }
-      else if (phase === 'listen') { const gap = 0.62; if (T0 >= next * gap && next < song.length) { me.sing(song[next++], true); } else if (next >= song.length && T0 > next * gap + 0.1) { phase = 'play'; quiet = 0; } }
-      else if (phase === 'play') { quiet += dt; if (quiet > 11) me.listen(0.1); }
-      else if (phase === 'oops' && T0 > 1.0) me.listen(0.2);
-      else if (phase === 'yes' && T0 > 0.65) { solved++; g.SFX.chime(solved); g.act(solved); g.buzz([12, 50, 18]); for (let i = 0; i < 26; i++) g.FX.add(V((random() - 0.5) * 3.4, 2.2 + random() * 2.4, -0.8), V((random() - 0.5) * 0.5, 0.3, 0.2), 0.24, 1.6, 0xffe2a0, 1, 0.1); phase = solved < 3 ? 'curtain' : 'bow'; T0 = 0; next = 0; }
-      else if (phase === 'curtain' && T0 > 1.7) me.compose();
-      else if (phase === 'bow') { const tune = [[0], [1], [2], [1, 3], [2, 4], [0, 2, 4]], w = [0.9, 1.25, 1.6, 2.1, 2.6, 3.3]; if (next < tune.length && T0 > w[next]) tune[next++].forEach(i => me.sing(i)); if (T0 > 4.9) { phase = 'home'; T0 = 0; g.open(1); cats.forEach((c, i) => g.later(i * 0.22, () => { c.state = 'go'; c.t = 0; c.a = c.g.position.clone(); c.c.material.uniforms.uHit.value = 0; g.SFX.suck(); })); g.SFX.duck(0); } }
-      else if (phase === 'home' && g.caught() === cats.length) { phase = 'end'; g.done(); } } };
+export function makeRings(g, root) {
+  const all = new T.Group(); root.add(all); all.visible = false; const R0 = [0.44, 0.83, 1.22, 1.61], N12 = 12, D = PI * 2 / N12, Y = 3.02, Z = -0.10;
+  const map = new T.MeshBasicMaterial({ color: 0xffffff }), TOY = toyMaterial(), GOLD = { metal: 0.55, rough: 0.28 };
+  const face = (a, b) => { const q = new T.RingGeometry(a, b, 96, 1), p = q.attributes.position, uv = q.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / R0[3] / 2, 0.5 + p.getY(i) / R0[3] / 2); return q; };
+  const part = (a, b, k) => { const o = new T.Group(), f = new T.Mesh(face(a, b), map), p = new Parts(); p.add(G.tor(b - 0.022, 0.034, PI * 2, 90, 8), 0xe8b85c, { ...GOLD }); if (a) for (let i = 0; i < (k + 1) * 6; i++) { const w = i / ((k + 1) * 6) * PI * 2 + D / 2; p.add(G.ball(10, 7), 0xffe0a0, { at: [cos(w) * (b - 0.022), sin(w) * (b - 0.022), 0.022], sc: 0.036, ...GOLD }); }
+    const rim = new T.Mesh(p.build(), TOY); f.position.z = 0.02; rim.position.z = 0.02; const glow = new T.Mesh(face(a, b), new T.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); glow.position.z = 0.03; o.add(f, rim, glow); all.add(o); return { o, glow, a: 0, v: 0, d: 0, lit: 0, ok: false, z: 0 }; };
+  const mid = part(0.0001, R0[0], 0), rings = [0, 1, 2].map(k => part(R0[k], R0[k + 1], k));
+  // the frame: a gold hoop with cat ears, hung on two chains, with one lamp for each ring
+  const fr = new Parts().add(G.tor(R0[3] + 0.07, 0.10, PI * 2, 96, 12), 0xdca94e, { ...GOLD }).add(G.cyl(R0[3] + 0.05, R0[3] + 0.05, 0.05, 64), 0x5a2038, { at: [0, 0, -0.05], rot: [PI / 2, 0, 0] }); [-1, 1].forEach(s => fr.add(G.cone(0.34, 0.62, 4), 0xdca94e, { at: [s * 1.03, 1.60, 0], rot: [0, 0, -s * 0.55], sc: [1, 1, 0.35], ...GOLD }).add(G.cone(0.20, 0.38, 4), 0xff9cc4, { at: [s * 1.02, 1.57, 0.07], rot: [0, 0, -s * 0.55], sc: [1, 1, 0.3], rough: 0.5 }).add(G.cyl(0.018, 0.018, 5, 6), 0xdca94e, { at: [s * 0.62, 4.0, -0.03], ...GOLD }));
+  const frame = new T.Mesh(fr.build(), TOY); frame.castShadow = true; frame.add(new T.Mesh(frame.geometry, inkMaterial(0.012))); all.add(frame);
+  const lampM = [0, 1, 2].map(() => new T.MeshBasicMaterial({ color: 0x4a2a3a })), lamps = lampM.map((m, i) => { const l = new T.Mesh(G.ball(14, 10), m); l.position.set((i - 1) * 0.30, R0[3] + 0.10 - abs(i - 1) * 0.03, 0.10); l.scale.setScalar(0.085); all.add(l); return l; });
+  let T0 = 0, phase = '', solved = 0, quiet = 0, hold = null, pa = 0, boop = 0, want = '', tick = 0;
+  const wrap = a => atan2(sin(a), cos(a)), hit = () => { const r = g.aim(), k = (Z - r.origin.z) / r.direction.z; return [r.origin.x + r.direction.x * k - all.position.x, r.origin.y + r.direction.y * k - all.position.y]; };
+  const lock = q => { q.ok = true; q.a = 0; q.v = 0; q.lit = 1.0; solved++; quiet = 0; g.SFX.clunk(); g.SFX.chime(solved); g.act(solved); g.buzz([26, 40, 12]); lampM[solved - 1].color.setRGB(3.4, 2.2, 0.8); const r = (R0[rings.indexOf(q)] + R0[rings.indexOf(q) + 1]) / 2; for (let i = 0; i < 30; i++) { const w = i / 30 * PI * 2; g.FX.add(V(cos(w) * r, Y + sin(w) * r, Z + 0.15), V(cos(w) * 0.5, sin(w) * 0.5, 0.2), 0.24, 1.3, 0xffe2a0, 1); } if (solved === 3) { phase = 'whirl'; T0 = 0; hold = null; } };
+  const me = { pips: 3, icon: 'ring', all, get solved() { return solved; }, get rings() { return rings; }, get phase() { return phase; }, at: (k, w) => V(all.position.x + cos(w) * (R0[k] + R0[k + 1]) / 2, all.position.y + sin(w) * (R0[k] + R0[k + 1]) / 2, Z),
+    load(dog) { if (want === dog) return; want = dog; const t = new T.TextureLoader().load(`img/face-${dog}.webp`); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; map.map = t; map.needsUpdate = true; },
+    start() { all.visible = true; T0 = 0; phase = 'drop'; solved = 0; quiet = 0; hold = null; all.position.set(0, Y + 6, Z); all.rotation.z = 0; const used = []; rings.forEach(q => { let n; do n = 2 + floor(random() * 9); while (used.includes(n)); used.push(n); q.a = wrap(n * D); q.v = 0; q.ok = false; q.lit = 0; q.d = n; }); mid.a = 0; lampM.forEach(m => m.color.set(0x4a2a3a)); g.later(0.75, () => { g.SFX.clunk(); g.buzz(20); }); },
+    hide() { all.visible = false; phase = ''; hold = null; me.gone = me.woofed = false; },
+    // which ring is under the finger? The outer one reaches a little past the frame, so big thumbs are fine
+    tap() { if (phase !== 'play') return true; const [x, y] = hit(), r = hypot(x, y); quiet = 0; if (r > R0[3] + 0.45) return false; if (r < R0[0] * 0.92) { boop = 1; g.SFX.boing(1); g.woof(); g.buzz(18); g.FX.add(V(0, Y + 0.3, Z + 0.4), V(0, 0.6, 0.1), 0.26, 1.4, 0xff6f9c, 2); return true; } hold = rings[r < R0[1] ? 0 : r < R0[2] ? 1 : 2]; hold.v = 0; hold.pull = 0; pa = atan2(y, x); g.SFX.click(0); return true; },
+    hint() { if (phase !== 'play' || hold || quiet < 6) return null; const k = rings.findIndex(q => !q.ok), q = rings[k]; if (!q) return null; const s = -Math.sign(q.a) || 1, u = (quiet * 0.5) % 1; return g.toScreen(me.at(k, PI * 0.2 + s * ease(u) * 1.2)); },
+    update(dt, t) { T0 += dt; quiet += dt;
+      if (phase === 'drop') { const k = clamp(T0 / 0.75); all.position.y = Y + 6 * (1 - k * k) + (k >= 1 ? -Math.exp(-(T0 - 0.75) * 5) * sin((T0 - 0.75) * 13) * 0.16 : 0); all.rotation.z = k >= 1 ? Math.exp(-(T0 - 0.75) * 3) * sin((T0 - 0.75) * 7) * 0.05 : 0; if (T0 > 1.5) { phase = 'play'; all.rotation.z = 0; all.position.y = Y; } }
+      if (hold) { quiet = 0; if (!g.ptr.on) { hold = null; } else { const [x, y] = hit(), n = atan2(y, x), d = wrap(n - pa); pa = n; if (hold.ok) { hold.pull = max(-0.22, min(0.22, hold.pull + d * 0.3)); hold.a = hold.pull; } else { hold.a += d; hold.v += (d / max(dt, 0.004) - hold.v) * min(1, dt * 22); } } }
+      rings.forEach((q, k) => { if (phase === 'whirl') return;
+        if (q !== hold) { if (q.ok) { q.v += (-q.a * 260 - q.v * 11) * dt; q.a += q.v * dt; } else { const near = Math.round(q.a / D) * D, slow = smooth(5, 1.2, abs(q.v)); q.v *= Math.exp(-dt * (0.9 + slow * 5)); q.v += (near - q.a) * 190 * slow * dt; q.v *= Math.exp(-dt * slow * 7); q.a += q.v * dt; if (phase === 'play' && abs(q.v) < 0.12 && abs(near - q.a) < 0.02) { q.v = 0; q.a = near; if (abs(wrap(near)) < 0.01) lock(q); } } }
+        // a click for every notch it passes, like a good dial
+        if (!q.ok) { const n = Math.round(q.a / D); if (n !== q.d) { q.d = n; const home = ((n % N12) + N12) % N12 === 0; if (t - tick > 0.028) { tick = t; home ? g.SFX.click(9) : g.SFX.click(k * 2 + min(5, abs(q.v) * 0.3)); g.buzz(home ? 16 : 6); } q.z = 1; if (home) q.lit = max(q.lit, 0.4); } } });
+      if (phase === 'whirl') { const k = clamp((T0 - 1.9) / 2.3), e = 1 - (1 - k) ** 3; [mid, ...rings].forEach((q, i) => { const a = e * PI * 2 * (i % 2 ? 3 : -2), n = Math.floor(abs(a) / D); if (i === 3 && n !== q.d) { q.d = n; g.SFX.click(n % 12); g.buzz(6); } q.a = a; if (T0 > 1.9) q.lit = max(q.lit, 0.22 * sin(k * PI)); }); if (T0 > 0.9 && !me.woofed) { me.woofed = true; g.woof(); g.SFX.chime(4); } if (T0 > 1.9 && T0 < 3.9 && random() < dt * 60) { const w = random() * PI * 2; g.FX.add(V(cos(w) * 1.7, all.position.y + sin(w) * 1.7, Z + 0.1), V(-sin(w) * 1.6, cos(w) * 1.6, 0.2), 0.22, 1.2, [0xffe2a0, 0xff9ccc, 0x9cd8ff][random() * 3 | 0], 1); }
+        if (k >= 1) { const u = clamp((T0 - 4.6) / 1.0); all.position.y = Y - sin(min(1, u * 3) * PI) * 0.12 + u * u * 6.5; if (T0 > 4.6 && phase === 'whirl' && u > 0 && !me.gone) { me.gone = true; g.SFX.whoosh(); } if (T0 > 5.8) { me.gone = me.woofed = false; me.hide(); phase = 'end'; g.leave(); g.done(); return; } } }
+      boop = max(0, boop - dt * 2.2); [mid, ...rings].forEach((q, i) => { q.lit = max(q.ok && phase !== 'whirl' ? 0.05 : 0, q.lit - dt * 1.5); q.z = max(0, q.z - dt * 9); q.o.rotation.z = q.a; const on = q === hold ? 1 : 0; q.up = (q.up || 0) + (on - (q.up || 0)) * min(1, dt * 14); q.o.position.z = 0.03 * q.up - 0.018 * q.z; q.o.scale.setScalar(1 + (i ? 0.012 * q.up : sin(boop * 12) * boop * 0.12)); q.glow.material.opacity = min(0.8, q.lit * 0.55 + q.up * 0.05); }); } };
   return me;
 }
 

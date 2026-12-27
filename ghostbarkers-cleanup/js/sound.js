@@ -79,8 +79,17 @@ export class Sound {
   put() { this.note('triangle', 60, this.t, 0.10, 0.2, this.sfx, 0.004, 54); this.chime(1); }
   shake() { for (let i = 0; i < 9; i++) this.puff(this.t + i * 0.085, 0.08, 0.10, 'bandpass', 1500 + (i % 2) * 700, 1.2); }
   duck(k) { this.quiet = k; this.c && this.to(this.mus.gain, k ? 0.16 : 0.95, 0.5); }   // the band waits while the cats sing
-  // a cat singing one clear note: "mi-ao"
-  sing(m, k = 1) { const c = this.c; if (!c || c.state !== 'running') return; const t = this.t, o = c.createOscillator(), b = c.createBiquadFilter(), g = c.createGain(), v = c.createOscillator(), vg = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f(m - 1.2), t); o.frequency.exponentialRampToValueAtTime(f(m), t + 0.07); v.frequency.value = 5.6; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(f(m) * 0.010, t + 0.3); v.connect(vg); vg.connect(o.frequency); b.type = 'bandpass'; b.Q.value = 2.0; b.frequency.setValueAtTime(900, t); b.frequency.linearRampToValueAtTime(2100, t + 0.13); b.frequency.linearRampToValueAtTime(950, t + 0.5); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.15 * k, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + 0.62); o.connect(b); b.connect(g); g.connect(this.sfx); [o, v].forEach(q => { q.start(t); q.stop(t + 0.66); }); this.note('sine', m, t, 0.75, 0.17 * k, this.sfx, 0.012); this.note('sine', m + 12, t, 0.4, 0.035 * k, this.sfx, 0.012); }
+  // ---- Fidgets: short, dry and soft, so they stay pleasant the hundredth time ----
+  click(p = 0) { this.puff(this.t, 0.022, 0.20, 'bandpass', 2300 + p * 130, 3); this.note('sine', 62 + p, this.t, 0.055, 0.10, this.sfx, 0.002, 58 + p); }
+  clunk() { this.note('sine', 43, this.t, 0.22, 0.42, this.sfx, 0.003, 36); this.puff(this.t, 0.06, 0.22, 'bandpass', 900, 1.4); this.puff(this.t + 0.045, 0.04, 0.12, 'bandpass', 2100, 2.4); }
+  whoosh() { this.puff(this.t, 0.9, 0.12, 'bandpass', 400, 1.1, this.sfx, 2400); }
+  boing(k = 0) { this.note('sine', 52 + k * 5, this.t, 0.30, 0.20, this.sfx, 0.004, 64 + k * 5); this.note('sine', 64 + k * 5, this.t + 0.09, 0.26, 0.10, this.sfx, 0.01, 57 + k * 5); }
+  squish() { this.puff(this.t, 0.20, 0.13, 'lowpass', 900, 1, this.sfx, 240); this.note('sine', 50 + Math.random() * 4, this.t, 0.16, 0.12, this.sfx, 0.01, 43); }
+  stretch(s = 0.4) { const m = 57 - s * 18; this.note('sine', m, this.t, 0.26, 0.09, this.sfx, 0.02, m + 9); this.puff(this.t, 0.18, 0.05, 'lowpass', 500, 2, this.sfx, 1300); }
+  rustle() { for (let i = 0; i < 4; i++) this.puff(this.t + i * 0.045 + Math.random() * 0.02, 0.07, 0.055, 'highpass', 2600 + Math.random() * 1600, 0.8); }
+  splash() { this.puff(this.t, 0.28, 0.10, 'bandpass', 1500, 0.8, this.sfx, 600); this.drip(Math.random() * 6 | 0); }
+  // one step of a scale that fits every room's song
+  scale(i, kind) { i %= 16; const s = [0, 2, 4, 7, 9], m = 60 + 12 * Math.floor(i / 5) + s[((i % 5) + 5) % 5]; if (kind === 'key') { this.note('triangle', m, this.t, 1.1, 0.15, this.sfx, 0.004); this.note('sine', m + 12, this.t, 0.5, 0.05, this.sfx, 0.004); } else { this.note('sine', m + 12, this.t, 1.5, 0.12, this.sfx, 0.004); this.note('sine', m + 12 + 28, this.t, 0.28, 0.022, this.sfx, 0.002); } }
   stone(i) { this.puff(this.t, 0.09, 0.16, 'bandpass', 420, 1.4, this.sfx, 260); this.note('sine', [60, 62, 65, 67][i % 4], this.t + 0.02, 0.22, 0.09, this.sfx, 0.004); }
   drip(n) { [0, 1, 2].forEach(i => { const m = [72, 74, 77, 79, 81, 84][(n + i) % 6]; this.note('sine', m - 6, this.t + 0.05 + i * 0.08, 0.13, 0.09, this.sfx, 0.004, m); }); }
   party(bpm) { if (bpm) { this.fun = 1; this.layer = 5; this.bpm = bpm; this.step = 0; this.next = this.t + 0.02; } else if (this.fun) { this.fun = 0; this.bpm = this.song.bpm; } }

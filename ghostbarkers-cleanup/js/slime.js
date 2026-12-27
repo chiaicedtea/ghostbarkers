@@ -62,10 +62,11 @@ export class Slime {
   }
 }
 // Loose slime: lumps, drips and the bits that fly into the vacuum
-export const gooMaterial = () => new T.ShaderMaterial({ uniforms: { ...GOO, uGT: U.uTime, uWob: { value: 0 }, uPh: { value: Math.random() * 9 } },
-  vertexShader: `uniform float uGT,uWob,uPh; varying vec3 vN,vV,vW; void main(){ vec3 p=position; float w=.022+uWob; p+=normal*(sin(p.y*7.+uGT*2.1+uPh)*w+sin(p.x*8.-uGT*(1.7+uWob*60.)+uPh)*w); vec4 q=vec4(p,1.); vec3 n=normal;
+export const gooMaterial = () => new T.ShaderMaterial({ uniforms: { ...GOO, uGT: U.uTime, uPull: { value: new T.Vector3() }, uWob: { value: 0 }, uPh: { value: Math.random() * 9 } },
+  vertexShader: `uniform float uGT,uWob,uPh; uniform vec3 uPull; varying vec3 vN,vV,vW; void main(){ vec3 p=position; float w=.022+uWob; p+=normal*(sin(p.y*7.+uGT*2.1+uPh)*w+sin(p.x*8.-uGT*(1.7+uWob*60.)+uPh)*w); vec4 q=vec4(p,1.); vec3 n=normal;
     #ifdef USE_INSTANCING
       q=instanceMatrix*q; n=mat3(instanceMatrix)*n;
     #endif
-    q=modelMatrix*q; vW=q.xyz; vec4 mv=viewMatrix*q; vN=normalize(mat3(viewMatrix)*mat3(modelMatrix)*n); vV=-mv.xyz; gl_Position=projectionMatrix*mv; }`,
+    q=modelMatrix*q; float pl=length(uPull); if(pl>.001){ vec3 c=modelMatrix[3].xyz,dr=uPull/pl,d=q.xyz-c; float h=dot(d,dr)/length(modelMatrix[0].xyz),a=smoothstep(-.7,1.,h); d=dr*dot(d,dr)+(d-dr*dot(d,dr))*(1.-min(.45,pl*.55)*a); q.xyz=c+d+uPull*a*a; }
+    vW=q.xyz; vec4 mv=viewMatrix*q; vN=normalize(mat3(viewMatrix)*mat3(modelMatrix)*n); vV=-mv.xyz; gl_Position=projectionMatrix*mv; }`,
   fragmentShader: 'uniform float uGT; varying vec3 vN,vV,vW;\n' + GN + 'void main(){ gl_FragColor=vec4(goo(normalize(vN),normalize(vV),.75,vW),1.); }' });
