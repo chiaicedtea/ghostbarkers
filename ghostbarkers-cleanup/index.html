@@ -6,7 +6,7 @@
 <title>Ghostbarkers: The Clean-Up Crew</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14102c">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body class="title">
 <div id="stage"></div>
@@ -14,7 +14,7 @@
 <button id="mute" class="soft" aria-label="Sound"></button>
 <button id="ask" class="soft" data-i="ask" aria-label="How to play"></button>
 <div id="tip" role="status"></div>
-<div id="hud"><div id="ghosts" aria-label="Cat ghosts found"></div><div id="bar"><span></span><i><u></u></i></div></div>
+<div id="hud"><div id="ghosts" aria-label="Cat ghosts found"></div><div id="count" role="status"></div><div id="bar"><span></span><i><u></u></i></div></div>
 <div id="hint" aria-hidden="true"><b data-i="paw"></b></div>
 <div id="title">
   <h1><span>Ghost</span><span>barkers</span></h1>
@@ -37,10 +37,10 @@
 <div id="load"><b></b></div>
 <!-- Raise ?v= everywhere in this page with every update, so old and new files never mix -->
 <script type="importmap">{ "imports": {
-  "./js/engine.js": "./js/engine.js?v=3", "./js/game.js": "./js/game.js?v=3", "./js/icons.js": "./js/icons.js?v=3", "./js/mesher.js": "./js/mesher.js?v=3",
-  "./js/models.js": "./js/models.js?v=3", "./js/kit.js": "./js/kit.js?v=3", "./js/apartment.js": "./js/apartment.js?v=3", "./js/theater.js": "./js/theater.js?v=3", "./js/garden.js": "./js/garden.js?v=3", "./js/words.js": "./js/words.js?v=3", "./js/slime.js": "./js/slime.js?v=3", "./js/sound.js": "./js/sound.js?v=3"
+  "./js/engine.js": "./js/engine.js?v=4", "./js/game.js": "./js/game.js?v=4", "./js/icons.js": "./js/icons.js?v=4", "./js/mesher.js": "./js/mesher.js?v=4",
+  "./js/models.js": "./js/models.js?v=4", "./js/puzzles.js": "./js/puzzles.js?v=4", "./js/kit.js": "./js/kit.js?v=4", "./js/apartment.js": "./js/apartment.js?v=4", "./js/theater.js": "./js/theater.js?v=4", "./js/garden.js": "./js/garden.js?v=4", "./js/words.js": "./js/words.js?v=4", "./js/slime.js": "./js/slime.js?v=4", "./js/sound.js": "./js/sound.js?v=4"
 } }</script>
 <script>addEventListener('error', function (e) { if (window.GBC && GBC.ready) return; var l = document.getElementById('load'); if (l && (e.message || (e.target && e.target.id === 'main'))) l.innerHTML = '<button onclick="location.reload()" aria-label="Try again">&#8635;</button>'; }, true);</script>
-<script type="module" id="main" src="js/game.js?v=3"></script>
+<script type="module" id="main" src="js/game.js?v=4"></script>
 </body>
 </html>
