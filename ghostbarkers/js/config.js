@@ -21,11 +21,12 @@ export const LANE_W = 2.35;
 export const LANES = [-LANE_W, 0, LANE_W];
 
 // One run: three districts back to back, then the boss. Lengths are in meters.
-// gap = meters between obstacle rows, tiers = which pattern difficulties can appear.
+// gap = meters between obstacle rows. Keep gap / speed near 0.4 seconds or more, or nobody can react (owner, 2026-12-27).
+//  tiers = which pattern difficulties can appear.
 export const DISTRICTS = [
   { name: 'MIDTOWN',      sub: 'Bust some ghosts, good pup!',   length: 500, speed: 23, gap: 13.5, tiers: [1],       ghostHp: 0.9 },
-  { name: 'TIMES SQUARE', sub: 'New: pink Splitters',           length: 640, speed: 30, gap: 12.2,   tiers: [1, 2, 2],    ghostHp: 1.0 },
-  { name: 'CENTRAL PARK', sub: 'New: red Dashers. Watch the lane!', length: 800, speed: 38, gap: 11.2,  tiers: [2, 3], ghostHp: 1.2 },
+  { name: 'TIMES SQUARE', sub: 'New: pink Splitters',           length: 640, speed: 30, gap: 13.5,   tiers: [1, 2, 2],    ghostHp: 1.0 },
+  { name: 'CENTRAL PARK', sub: 'New: red Dashers. Watch the lane!', length: 800, speed: 38, gap: 15.5,  tiers: [2, 3], ghostHp: 1.05 },
 ];
 export const PARK_START = DISTRICTS[0].length + DISTRICTS[1].length;
 export const BOSS_AT = PARK_START + DISTRICTS[2].length;
@@ -47,9 +48,13 @@ export const MISSIONS = {
 export const MISSION_BONES = 60;
 
 export const HEARTS = 3;
-export const BEAM_RANGE = 36;
-export const COMBO_TIME = 2.1;    // seconds before a combo runs out
+export const BEAM_RANGE = 36;     // meters. It grows with speed, so a ghost can be zapped for at least BEAM_TIME seconds
+export const BEAM_TIME = 1.25;
+export const BEAM_MAX = 50;
+export const COMBO_TIME = 2.5;    // seconds before a combo runs out
 export const ZOOM_TIME = 4.6;     // seconds of Zoomies
+export const REMIND_EVERY = 5;     // when the bar is full and nobody taps, the reminder comes back this often (seconds)
+export const REMIND_FOR = 2.6;     // and stays this long
 export const ZOOM_PER_BUST = 5.5;   // meter is full at 100
 export const ZOOM_PER_BONE = 0.5;
 export const ZOOM_PER_CLOSE = 6;

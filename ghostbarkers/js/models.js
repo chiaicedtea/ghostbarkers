@@ -388,8 +388,11 @@ function puffMat() {
     sh.vertexShader = 'attribute float aEx; varying float vE; varying vec3 vO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vE=aEx; vO=position;');
     sh.fragmentShader = 'uniform float uToast,uHit,uHaze; uniform vec3 uFogColor; varying float vE; varying vec3 vO;\n' + NOISE + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        { float n=vn(vO*2.6)*.65+vn(vO*7.)*.35; diffuseColor.rgb*=.80; float t=smoothstep(1.0-uToast*1.15,1.35-uToast*1.15,n+.22)*step(vE,.5);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.29,.08),t*.92); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.22,.09,.04),smoothstep(.55,1.,t)*smoothstep(.62,.95,n)*uToast); }`)
+        { float n=vn(vO*2.6)*.65+vn(vO*7.)*.35; diffuseColor.rgb*=.80; float t=smoothstep(1.0-uToast*1.15,1.35-uToast*1.15,n+.22)*(1.-step(.5,vE)*step(vE,1.5));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.29,.08),t*.92); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.22,.09,.04),smoothstep(.55,1.,t)*smoothstep(.62,.95,n)*uToast);
+          // Blue sailor bib with a white stripe and an ink edge, drawn on the chest (aEx 2 = the body). It never toasts.
+          if(vE>1.5){ vec2 q=vec2(abs(vO.x)-.36,abs(vO.y-1.75)-.24); float e=-min(vO.z>0.?length(max(q,0.))+min(max(q.x,q.y),0.)-.2:9.,1.86-vO.y),a=.004+fwidth(vO.y)*.8;
+            vec3 b=mix(vec3(.03,.14,.70),vec3(.95),smoothstep(.075-a,.075+a,e)*smoothstep(.125+a,.125-a,e)); b=mix(vec3(.012,.008,.03),b,smoothstep(.024-a,.024+a,e)); diffuseColor.rgb=mix(diffuseColor.rgb,b,smoothstep(-a,a,e)); } }`)
       .replace('#include <opaque_fragment>', `{ float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.4); outgoingLight+=diffuseColor.rgb*(rim*vec3(.8,.85,1.3)*.9+vec3(.10,.07,.11)); outgoingLight+=vec3(1.5,.8,.4)*uHit*(.12+rim); float nl=dot(normalize(normal),normalize(vec3(-.40,.72,.58))); outgoingLight=mix(outgoingLight,diffuseColor.rgb*mix(vec3(.52,.48,.70),vec3(.96),smoothstep(-.16,.12,nl+.08)),.34*(1.-uHit)); outgoingLight=mix(outgoingLight,uFogColor*1.5,uHaze); }
         #include <opaque_fragment>`); };
   return m;
@@ -399,7 +402,7 @@ export function buildMeow() {
   const mesh = (f, lo, hi, h, paint) => { const m = new T.Mesh(sculpt(f, lo, hi, h, paint || ((x, y, z, o) => mixc(o, W, 1))), mat); m.frustumCulled = false; m.castShadow = true; m.add(inkOf(m.geometry)); return m; };
   P.body = new T.Group(); root.add(P.body);
   P.body.add(mesh((x, y, z) => { let d = S.ell(x, y - 0.62, z, 1.0, 0.58, 0.88); d = S.un(d, S.ell(x, y - 1.22, z, 1.06, 0.50, 0.92), 0.07); d = S.un(d, S.ell(x, y - 1.76, z, 0.90, 0.42, 0.78), 0.07); return d; }, [-1.3, -0.1, -1.1], [1.3, 2.35, 1.1], 0.085,
-    (x, y, z, o) => { mixc(o, W, 1); mixc(o, [1, 0.88, 0.9], 0.7 * smooth(0.6, 0.35, Math.hypot(x, (y - 1.05) * 0.8)) * smooth(0.3, 0.6, z)); }));
+    (x, y, z, o) => { mixc(o, W, 1); mixc(o, [1, 0.88, 0.9], 0.7 * smooth(0.6, 0.35, Math.hypot(x, (y - 1.05) * 0.8)) * smooth(0.3, 0.6, z)); o[3] = 2; }));
   P.legs = [-1, 1].map(s => { const g = new T.Group(); g.position.set(s * 0.52, 0.42, 0.1); g.add(mesh((x, y, z) => { let d = S.sph(x, y, z, 0.40); d = S.un(d, S.ell(x, y + 0.26, z - 0.22, 0.40, 0.25, 0.46), 0.07); [-0.18, 0, 0.18].forEach(t => { d = S.un(d, S.sph(x - t, y + 0.28, z - 0.62, 0.13), 0.05); }); return d; }, [-0.6, -0.65, -0.6], [0.6, 0.6, 0.95], 0.075)); P.body.add(g); return g; });
   P.arms = [-1, 1].map(s => { const g = new T.Group(); g.position.set(s * 0.86, 1.78, 0.05); g.add(mesh((x, y, z) => { let d = S.sph(x, y, z, 0.33); d = S.un(d, S.sph(x - s * 0.16, y + 0.36, z - 0.10, 0.31), 0.06); d = S.un(d, S.sph(x - s * 0.22, y + 0.74, z - 0.24, 0.37), 0.06); return d; }, [-0.75, -1.25, -0.5], [0.75, 0.45, 0.75], 0.075));
     const b = new Parts().add(G.ball(14, 10), 0xff8fb4, { at: [s * 0.22, -0.80, 0.59], sc: [0.15, 0.12, 0.05] }); [-1, 0, 1].forEach(k => b.add(G.ball(10, 8), 0xff8fb4, { at: [s * 0.22 + k * 0.14, -0.62 - Math.abs(k) * 0.03, 0.585], sc: [0.06, 0.07, 0.04] })); const bm = new T.Mesh(b.build(), TOY_NOFOG); bm.frustumCulled = false; g.add(bm); P.body.add(g); return g; });
@@ -411,8 +414,11 @@ export function buildMeow() {
   P.eyes = [-1, 1].map(s => { const g = new T.Group(); g.position.set(s * 0.36, 0.10, 0.635); g.rotation.y = s * 0.35; const e = new Parts().add(G.ball(24, 16), 0xb6f23a, { sc: [0.20, 0.215, 0.09], rough: 0.08, glow: 0.75 }).add(G.ball(16, 12), 0x12081c, { at: [0, 0, 0.05], sc: [0.065, 0.185, 0.058], rough: 0.05 }).add(G.ball(10, 8), 0xffffff, { at: [0.06, 0.08, 0.095], sc: [0.045, 0.05, 0.02], glow: 1.2 }).add(G.ball(16, 12), 0xfffaf0, { at: [0, 0.13, 0.0], sc: [0.23, 0.12, 0.13], rot: [0, 0, s * 0.38], rough: 0.7 }); const m = new T.Mesh(e.build(), TOY_NOFOG); m.frustumCulled = false; g.add(m); h.add(g); return g; });
   f.add(G.ball(14, 10), 0xff6f9c, { at: [0, -0.07, 0.86], sc: [0.085, 0.06, 0.05], rough: 0.25 });
   [-1, 1].forEach(s => { f.add(G.tor(0.1, 0.02, Math.PI, 14, 6), 0x4a2030, { at: [s * 0.1, -0.24, 0.83], rot: [0.15, 0, Math.PI] }); [-1, 0, 1].forEach(k => f.add(G.cap(0.014, 0.62, 6), 0x5b4050, { at: [s * 0.98, -0.18 + k * 0.1, 0.52], rot: [0, s * 0.30, Math.PI / 2 + s * k * 0.18] })); });
-  // S'more hat: graham crackers and chocolate
-  f.add(G.box(0.86, 0.09, 0.72, 0.03), 0xc98a45, { at: [0.0, 0.66, 0], rot: [0, 0, -0.1], rough: 0.85 }).add(G.box(0.78, 0.09, 0.64, 0.03), 0x4a2413, { at: [0.01, 0.75, 0], rot: [0, 0, -0.1], rough: 0.25 }).add(G.box(0.76, 0.12, 0.62, 0.05), 0xfff6ea, { at: [0.02, 0.85, 0], rot: [0, 0, -0.1] }).add(G.box(0.86, 0.09, 0.72, 0.03), 0xd6994f, { at: [0.03, 0.95, 0], rot: [0, 0.12, -0.1], rough: 0.85 });
+  // Blue sailor hat (owner, 2026-12-27): turned-up brim with a white edge, a puffy top and a paw badge
+  const BLUE = 0x2f6be0, hat = new Parts().add(G.cyl(0.50, 0.42, 0.26, 28), BLUE, { at: [0, 0.10, 0], rough: 0.7 }).add(G.tor(0.495, 0.03, 6.283, 32, 8), 0xffffff, { at: [0, 0.23, 0], rot: [Math.PI / 2, 0, 0], rough: 0.7 }).add(G.ball(24, 14), BLUE, { at: [0, 0.22, 0], sc: [0.44, 0.24, 0.44], rough: 0.7 }).add(G.ball(10, 8), 0xffffff, { at: [0, 0.46, 0], sc: 0.055 });
+  const hatInk = inkOf(hat.build());
+  [[0, 0.055, 0.07, 0.055], [-0.085, 0.125, 0.028, 0.034], [-0.03, 0.155, 0.028, 0.036], [0.03, 0.155, 0.028, 0.036], [0.085, 0.125, 0.028, 0.034]].forEach(([x, y, p, q]) => hat.add(G.ball(10, 7), 0xffffff, { at: [x, y, 0.425 + y * 0.3 - x * x * 1.1], sc: [p, q, 0.025] }));
+  const hm = new T.Mesh(hat.build(), TOY_NOFOG); hm.frustumCulled = false; hm.position.set(0.02, 0.60, 0.04); hm.rotation.set(-0.06, 0, -0.10); h.add(hm); hm.add(hatInk);
   const fm = new T.Mesh(f.build(), TOY_NOFOG); fm.frustumCulled = false; h.add(fm);
   const c = new Parts().add(G.tor(0.72, 0.09), 0xff3b5c, { at: [0, 2.08, 0.04], rot: [Math.PI / 2, 0, 0], sc: [1, 0.88, 1], rough: 0.5 }).add(G.ball(), 0xffc93c, { at: [0, 1.96, 0.76], sc: 0.17, metal: 0.9, rough: 0.2, glow: 0.25 }).add(G.box(0.18, 0.03, 0.05, 0.01), 0x3a2410, { at: [0, 1.93, 0.92] }); const cm = new T.Mesh(c.build(), TOY_NOFOG); cm.frustumCulled = false; P.body.add(cm);
   // Something new to wear each round: a lucky gold coin, then star sunglasses
