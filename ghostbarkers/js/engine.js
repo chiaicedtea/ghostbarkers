@@ -15,8 +15,12 @@ export const U = {
   uDistrict: { value: new T.Vector3(1, 0, 0) },
   uPlace: { value: 0 },               // which part of New York this round is in: 0 Manhattan, 1 Chinatown, 2 Coney Island
   uSuck: { value: new T.Vector4(0, 0, 0, 0) },  // ghost trap: where it is, and how far the giant cat has been pulled in (0 to 1)
+  uMist: { value: new T.Color() },    // colour of the low mist at the far end of the street
+  uLite: { value: 0 },                // 1 on phones: fewer reads for the wet street
   uFlash: { value: new T.Vector4(0, 0, 0, 0) }, // rgb + strength of blaster light on the street
 };
+// Low mist: thick at street level, gone by the second floor, and only far ahead so the lanes stay clear. Height, distance, metres along the street.
+export const MIST = `uniform vec3 uMist; float mistAt(float y,float d,float s){ return exp(-max(y,0.)*.42)*smoothstep(22.,105.,d)*(.50+.14*sin(s*.11+uTime*.35)*sin(s*.047-uTime*.22)); }`;
 export const LOOP = 280; // city repeats (with range rules) every LOOP meters
 
 export const BEND_GLSL = /* glsl */`
@@ -98,8 +102,8 @@ export class Engine {
       vec3 aces(vec3 x){ mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777); mat3 o=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);
         x=a*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081); return clamp(o*x,0.,1.); }
       void main(){ vec2 d=vUv-vec2(.5,.52); float r=dot(d,d); vec3 c;
-        if(speed>.01){ c=vec3(0); float w=0.; float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5);
-          for(int i=0;i<7;i++){ float k=(float(i)+j)/7.; float s=1.-k*speed*.16*smoothstep(.02,.35,r); c+=texture2D(t,vec2(.5,.52)+d*s).rgb; w+=1.; } c/=w; }
+        float mb=speed*smoothstep(.07,.42,r); if(mb>.03){ c=vec3(0); float w=0.; float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5);
+          for(int i=0;i<5;i++){ float k=(float(i)+j)/5.; float s=1.-k*mb*.16; c+=texture2D(t,vec2(.5,.52)+d*s).rgb; w+=1.; } c/=w; }
         else c=texture2D(t,vUv).rgb;
         if(aberr>.01){ float a=aberr*.03*(r+.05); c.r=texture2D(t,vUv-d*a*2.).r; c.b=texture2D(t,vUv+d*a*2.).b; }
         c+=texture2D(b,vUv).rgb*.17; c+=flash;
@@ -118,14 +122,14 @@ export class Engine {
     this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, true);
     const W = Math.max(2, Math.floor(w * this.dpr)), H = Math.max(2, Math.floor(h * this.dpr));
     this.rt.setSize(W, H); U.uRes.value.set(W, H);
-    const m = this.tier === 2 ? 0.4 : 0.28; this.mirror.setSize(Math.max(2, W * m | 0), Math.max(2, H * m | 0));
+    const m = this.tier === 2 ? 0.5 : 0.3; this.mirror.setSize(Math.max(2, W * m | 0), Math.max(2, H * m | 0));
     let a = W, b = H;
     this.mips.forEach((t, i) => { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); t.setSize(a, b); if (i < 5) this.ups[i].setSize(a, b); });
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.portrait = w / h < 0.8; this.onResize && this.onResize();
   }
   setTier(t) {
-    this.tier = t; this.rt.samples = t === 2 ? 4 : t === 1 ? 2 : 0; this.rt.dispose();
+    this.tier = t; U.uLite.value = t < 2 ? 1 : 0; this.rt.samples = t === 2 ? 4 : t === 1 ? 2 : 0; this.rt.dispose();
     this.dpr = Math.min(this.maxDpr, t === 2 ? 2 : t === 1 ? 1.4 : 1.1);
     this.onTier(t); this.resize();
   }

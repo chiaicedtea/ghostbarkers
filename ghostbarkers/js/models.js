@@ -16,11 +16,14 @@ export function toyMaterial(opts = {}, range = null) {
   m.onBeforeCompile = sh => {
     patchBend(sh);
     if (range) { sh.uniforms.uRange = { value: range }; sh.vertexShader = '#define USE_SCROLL\nuniform vec2 uRange;\n' + sh.vertexShader; }
+    sh.uniforms.uGlowA = U.uGlowA; sh.uniforms.uGlowB = U.uGlowB;
     sh.vertexShader = 'attribute vec3 aSurf; varying vec3 vSurf;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSurf=aSurf;');
-    sh.fragmentShader = 'varying vec3 vSurf;\n' + sh.fragmentShader
+    sh.fragmentShader = 'varying vec3 vSurf; uniform vec3 uGlowA,uGlowB; uniform float uScroll;\n' + sh.fragmentShader
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vSurf.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vSurf.y;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vColor.rgb*vSurf.z;')
-      .replace('#include <opaque_fragment>', `{ float nl=dot(normalize(normal),normalize(vec3(-.40,.72,.58))); vec3 tn=diffuseColor.rgb*mix(vec3(.50,.45,.62),vec3(.94,.92,.96),smoothstep(-.12,.10,nl+.10)); outgoingLight=mix(outgoingLight,tn,${range ? '0.' : '.42'}*(1.-vSurf.y)*step(vSurf.z,.01)); }
+      .replace('#include <opaque_fragment>', `{ float nl=dot(normalize(normal),normalize(vec3(-.40,.72,.58))); vec3 tn=diffuseColor.rgb*mix(vec3(.50,.45,.62),vec3(.94,.92,.96),smoothstep(-.12,.10,nl+.10)); outgoingLight=mix(outgoingLight,tn,${range ? '0.' : '.42'}*(1.-vSurf.y)*step(vSurf.z,.01));
+        // glossy top coat: the street's lights glide over smooth paint and metal as you run
+        float gl=smoothstep(.55,.2,vSurf.x)*step(vSurf.z,.01); if(gl>0.){ vec3 V=normalize(vViewPosition),N=normalize(normal),R=reflect(-V,N); float f=.10+.90*pow(1.-saturate(dot(N,V)),3.),u=atan(R.x,abs(R.z)+.2)*2.2+R.y*2.6-uScroll*.10,b=pow(.5+.5*sin(u*3.),14.)+.6*pow(.5+.5*sin(u*7.+1.),22.); outgoingLight+=mix(uGlowA,uGlowB,.5+.5*sin(u*1.3))*b*f*gl*1.5; } }
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'toy' + !!range;
