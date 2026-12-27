@@ -319,6 +319,8 @@ function prowl(dt, menu) {
   R.w = damp(R.w, go, 2.2, dt); const cad = 0.58; R.ph += dt * cad * clamp(R.w * 3, 0, 1); const v = 2 * meow.stride * R.w * cad / meow.duty * MEOW_SC * (R.wait > 0 ? 0 : 1); R.x += Math.sin(R.yaw) * v * dt; R.z += Math.cos(R.yaw) * v * dt;
   R.look = damp(R.look, clamp(-R.yaw, -1, 1) * 0.9, 1.5, dt);
 }
+// Contact shadows: width, length and darkness under each obstacle
+const TOUCH = { cab: [2.7, 5.4, 0.8], van: [2.8, 5.6, 0.8], fence: [2.7, 1.1, 0.55], cone: [1.1, 1.1, 0.6], scooter: [1.3, 2.5, 0.65], bumper: [2.5, 3.1, 0.75], mallow: [2.3, 2.3, 0.65], wave: [0, 0, 0] };
 function visuals(raw, dt, ds) {
   U.uScroll.value = G.dist; const P = E.portrait, playing = G.mode === 'play', menu = G.mode === 'menu', ended = G.mode === 'end', show = menu || G.mode === 'won' || (ended && G.wasWin);
   // dog
@@ -344,10 +346,12 @@ function visuals(raw, dt, ds) {
   let n = 0; for (const e of ents) if (!e.dead && e.kind === 'bone' && n < 120) { Q.setFromEuler(Eu.set(0.25, G.t * 3.4 + e.z * 0.22, 0.5)); M.compose(v3.set(e.x, e.y + Math.sin(G.t * 4 + e.z) * 0.06, e.z), Q, one); boneMesh.setMatrixAt(n++, M); } boneMesh.count = n; boneMesh.instanceMatrix.needsUpdate = true;
   if (!playing) beams.forEach(b => b.hide()), U.uFlash.value.w *= 0.8, city.blast.intensity *= 0.8; arcs.forEach(a => { a.life -= raw; a.life > 0 ? (a.b.u.uK.value = a.life * 9) : a.b.hide(); });
   let li = 3; ents.forEach(e => { if (!e.dead && li < 6 && ((e.type === 'dasher' && e.st > 0) || (e.type === 'scooter' && e.st === 1 && e.z < -1))) dec.lane(li++, K.LANES[e.lane], 2, e.z, e.st === 1 ? Math.min(0.9, 0.5 + e.t * 0.6) : 0.7); }); for (; li < 6; li++) dec.lane(li, 0, 0, 1, 0);
+  const feet = [[heroHolder.position.x, 0, (playing ? 1.7 : 2) * heroHolder.scale.x, 2.1 * heroHolder.scale.x, 0.62 * Math.max(0.15, 1 - G.y * 0.3)]]; for (const e of ents) if (!e.dead && e.z > -95 && e.z < 7) { const s = e.kind === 'block' ? TOUCH[e.type] || [1.9, 1.9, 0.6] : e.kind === 'ghost' ? [1.7, 1.3, 0.34] : null; if (s) feet.push([e.mesh.position.x, e.z, ...s]); } dec.touch(feet);
   // floating ecto motes
   if (Math.random() < 0.35) fxp.emit(rand(-12, 12), rand(0.3, 7), rand(-45, -6), rand(-0.4, 0.4), rand(0.2, 0.8), 0, rand(0.12, 0.3), rand(1.5, 3), Math.random() < 0.5 ? U.uGlowA.value.getHex() : U.uGlowB.value.getHex(), 0, 1.4);
   if (!G.sim && Math.random() < dt * 9) { const s = Math.random() < 0.5 ? -1 : 1; fxp.emit(s * rand(4.4, 6.2), 0.2, rand(-46, -9), -s * rand(0, 0.35), rand(0.9, 1.9), 0, rand(1.6, 3.4), rand(1.8, 3), 0x7c88a6, 2); }   // steam from the gutters
-  fxp.update(dt, ds); dec.update(dt, ds); const F = E.fx; F.aberr = damp(F.aberr, G.zoomT > 0 ? 0.35 : 0, 5, raw); F.speed = damp(F.speed, G.zoomT > 0 ? 1 : 0, 6, raw); F.flash.multiplyScalar(Math.exp(-raw * 7)); F.sat = damp(F.sat, G.mode === 'dying' || (ended && !G.wasWin) ? 0.86 : 0.98, 4, raw); shown.wh !== G.hearts && 0; const w = $('#warnhit'); if (w.style.opacity > 0.01) w.style.opacity *= Math.exp(-raw * 4); else if (w.style.opacity !== '0') w.style.opacity = 0;
+  fxp.update(dt, ds); dec.update(dt, ds); const F = E.fx; F.aberr = damp(F.aberr, G.zoomT > 0 ? 0.35 : 0, 5, raw); F.speed = damp(F.speed, CALM || !E.tier ? 0 : G.zoomT > 0 ? 1 : playing ? clamp((G.speed - 14) / 26, 0, 1) * 0.4 : 0, 6, raw);   // buildings streak with speed, the dog and the lanes stay sharp
+  F.flash.multiplyScalar(Math.exp(-raw * 7)); F.sat = damp(F.sat, G.mode === 'dying' || (ended && !G.wasWin) ? 0.86 : 0.98, 4, raw); shown.wh !== G.hearts && 0; const w = $('#warnhit'); if (w.style.opacity > 0.01) w.style.opacity *= Math.exp(-raw * 4); else if (w.style.opacity !== '0') w.style.opacity = 0;
   G.shown = G.score - G.shown < 2 ? G.score : damp(G.shown, G.score, 14, raw); if (playing || G.mode === 'won') hud(); updPops(raw);
 }
 
@@ -441,7 +445,7 @@ function controls() {
 async function boot() {
   await Promise.all([document.fonts.load('400 40px "Lilita One"'), document.fonts.load('800 20px Nunito')]).catch(() => {}); await new Promise(r => setTimeout(r, 30));
   E = G.E = new Engine($('#stage')); E.buildEnv(); city = G.city = buildCity(E.scene, E); dog = G.dog = buildDog(); heroHolder = new T.Group(); heroHolder.add(dog.root); E.scene.add(heroHolder); meow = G.meow = buildMeow(); E.scene.add(meow.root); trap = buildTrap(); E.scene.add(trap.root); funnel = new Funnel(E.scene);
-  fxp = new Particles(E.scene); dec = new Decals(E.scene); beams = [0, 1, 2].map(() => new Beam(E.scene)); arcs = [0, 1, 2, 3].map(() => { const b = new Beam(E.scene, 0.9); b.u.uThin.value = 1; b.u.uC1.value.set(0x8ab8ff); b.u.uC2.value.set(0xffffff); return { b, life: 0 }; });
+  fxp = new Particles(E.scene); dec = new Decals(E.scene); E.noMirror.push(dec.contact()); beams = [0, 1, 2].map(() => new Beam(E.scene)); arcs = [0, 1, 2, 3].map(() => { const b = new Beam(E.scene, 0.9); b.u.uThin.value = 1; b.u.uC1.value.set(0x8ab8ff); b.u.uC2.value.set(0xffffff); return { b, life: 0 }; });
   boneMesh = new T.InstancedMesh(props.bone(), TOY, 120); boneMesh.count = 0; boneMesh.frustumCulled = false; boneMesh.castShadow = true; E.scene.add(boneMesh); E.noMirror.push(...dec.lanes, ...dec.rings.map(r => r.m));
   if (matchMedia('(pointer: coarse)').matches) E.setTier(1); G.engine = E;
   document.documentElement.lang = LANG; document.documentElement.classList.toggle('kb', KEYS); document.documentElement.classList.toggle('rtl', RTL); $('#zoom p').textContent = word('tap');

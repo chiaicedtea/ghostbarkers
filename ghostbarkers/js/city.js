@@ -1,6 +1,6 @@
 // New York: sky, wet street, buildings with real-looking rooms, neon signs, street furniture.
 import * as T from '../vendor/three.min.js';
-import { U, BEND_GLSL, LOOP, patchBend } from './engine.js';
+import { U, BEND_GLSL, LOOP, MIST, patchBend } from './engine.js';
 import { Parts, G } from './mesher.js';
 import { NOISE } from './models.js';
 import { DISTRICTS, PARK_START, BOSS_AT } from './config.js';
@@ -112,6 +112,7 @@ function skyMesh() {
         // far skyline
         float cell=floor(a*46.); float h1=.045+.13*pow(h31(vec3(cell,3.,1.)),2.2)+.03*h31(vec3(floor(a*16.),1.,2.)); float fx=fract(a*46.); h1+=step(.9,h31(vec3(cell,9.,4.)))*.07*smoothstep(.5,.42,abs(fx-.5)+.38);
         if(y<h1){ vec3 b=mix(uFogColor*1.15,uFogColor*.62,smoothstep(0.,.16,y)); vec2 w=vec2(a*46.*5.,y*190.); float on=step(.62,h31(vec3(floor(w),5.)))*step(.25,fract(w.x))*step(.35,fract(w.y)); b+=mix(vec3(1.,.72,.38),uGlowA,step(.8,h31(vec3(floor(w),8.))))*on*.55*smoothstep(-.01,.05,y); c=b; }
+        c+=cLow*exp(-a*a*7.)*exp(-max(y,0.)*13.)*.55;   // warm light at the end of the street
         gl_FragColor=vec4(c,1.); }` }));
   Object.keys(U).forEach(k => { m.material.uniforms[k] = U[k]; }); m.frustumCulled = false; m.renderOrder = 10; return m;   // drawn last, so the clouds are only worked out where the sky shows
 }
@@ -125,25 +126,28 @@ function roadMesh() {
   const w = xs.length; for (let j = 0; j < N; j++) for (let i = 0; i < w - 1; i++) { const a = j * w + i; idx.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n), 3)); g.setIndex(idx);
   const m = new T.MeshStandardMaterial({ roughness: 0.6, metalness: 0, envMapIntensity: 0.5 });
-  m.onBeforeCompile = sh => { patchBend(sh); ['uMirror', 'uRes', 'uTime', 'uGlowA', 'uGlowB', 'uFlash', 'uPlace'].forEach(k => { sh.uniforms[k] = U[k]; });
+  m.onBeforeCompile = sh => { patchBend(sh); ['uMirror', 'uRes', 'uTime', 'uGlowA', 'uGlowB', 'uFlash', 'uPlace', 'uMist', 'uLite'].forEach(k => { sh.uniforms[k] = U[k]; });
     // Rounds 2 and 3 end over water: past the walkway the ground drops straight down to it
     sh.vertexShader = 'varying vec3 vW; uniform float uPlace;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       if(uPlace>.5&&uScroll-position.z>${D2.toFixed(1)}){ float x=abs(position.x),d=uPlace>1.5?-3.5:-11.; if(x>29.){ transformed.x=sign(position.x)*(x>31.?240.:9.7); transformed.y=d; } } vW=vec3(transformed.x,position.y,position.z);`);
-    sh.fragmentShader = `varying vec3 vW; uniform float uPlace; uniform sampler2D uMirror; uniform vec2 uRes; uniform float uTime,uScroll; uniform vec3 uGlowA,uGlowB; uniform vec4 uFlash; uniform sampler2D uNoise; float gWet,gSea; vec2 gRip; float rn(vec3 p){ vec2 q=p.xy+p.z*vec2(37.3,17.9),f=fract(q); return texture2D(uNoise,(floor(q)+f*f*(3.-2.*f)+.5)/128.).r; }\n` + NOISE + sh.fragmentShader
+    sh.fragmentShader = `varying vec3 vW; uniform float uPlace; uniform sampler2D uMirror; uniform vec2 uRes; uniform float uTime,uScroll; uniform vec3 uGlowA,uGlowB; uniform vec4 uFlash; uniform sampler2D uNoise; ${MIST} float gWet,gSea,gPud; vec2 gRip; uniform float uLite; vec4 rn4(vec3 p){ vec2 q=p.xy+p.z*vec2(37.3,17.9),f=fract(q); return texture2D(uNoise,(floor(q)+f*f*(3.-2.*f)+.5)/128.); } float rn(vec3 p){ return rn4(p).r; }\n` + NOISE + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         float S=uScroll-vW.z; vec2 P=vec2(vW.x,S); float ax=abs(vW.x); float last=step(${D2.toFixed(1)},S), sq=step(${D1.toFixed(1)},S)*(1.-last), park=last*step(uPlace,.5), wood=step(1.5,uPlace); gSea=(last*step(.5,uPlace)*step(9.65,ax)+(1.-last)*wood*smoothstep(33.,35.,ax+sin(S*.13)*1.5)); if(gSea>.5) gSea=1.; else gSea=0.;
         float fw=fwidth(P.y)+.0001; float det=1./(1.+fw*14.);
-        float n1=rn(vec3(P*.33,1.)), n2=rn(vec3(P*1.6,2.)), n3=rn(vec3(P*24.,3.));
-        vec3 col; gWet=0.; gRip=vec2(0.);
+        float n1=rn(vec3(P*vec2(.30,.20),1.)), n2=rn(vec3(P*1.6,2.)), n3=rn(vec3(P*24.,3.));
+        vec3 col; gWet=0.; gPud=0.; gRip=vec2(0.);
         if(ax<4.55){
           col=vec3(.030,.032,.048)*(.75+.35*n2+.4*(n3-.5)*det);
           if(wood>.5){ float bx=vW.x/.47,bi=floor(bx),by=S/4.2+h31(vec3(bi,2.,7.)); float fx=abs(fract(bx)-.5),gap=smoothstep(.46-fwidth(bx),.5,fx)+smoothstep(.485,.5,abs(fract(by)-.5))*det; col=mix(vec3(.11,.060,.040),vec3(.19,.115,.072),h31(vec3(bi,floor(by),3.)))*(.8+.3*n2)*(1.-.75*min(gap,1.)); }
-          gWet=smoothstep(.36,.70,n1*.75+n2*.25)*.75+.25;
+          // puddles with a clear edge: still water on worn, cracked asphalt
+          float hq=n1*.76+n2*.20+n3*.04*det; gPud=smoothstep(.60,.635,hq-wood*.09); gWet=smoothstep(.36,.60,hq)*.55+.25;
+          if(wood<.5){ float cr=abs(rn(vec3(P*.42+n2*.22,7.))-.5)+abs(n3-.5)*.02; col*=1.-.62*smoothstep(.022,.006,cr)*det*(1.-gPud); vec2 tp=vec2(floor(vW.x/2.35+.5),floor(S/9.)); col*=1.-.30*step(.78,h31(vec3(tp,6.))); }
           float worn=smoothstep(.22,.6,rn(vec3(P*2.7,5.)))*.75+.25;
           float dash=smoothstep(.075,.055,abs(ax-1.175))*step(fract(S/6.),.5); col=mix(col,vec3(.72,.74,.80),dash*worn*.8);
           float edge=smoothstep(.07,.05,abs(ax-4.05)); col=mix(col,vec3(.85,.55,.10),edge*worn*.85);
           float cw=mod(S,70.); float bar=step(2.,cw)*step(cw,5.4)*step(.5,fract(vW.x/1.0+.25))*step(ax,3.8)*(1.-wood)*(1.-last*step(.5,uPlace)); col=mix(col,vec3(.80,.82,.88),bar*worn*.8);
-          float mh=length(vec2(vW.x-1.2,mod(S,46.)-20.)); float ring=smoothstep(.52,.50,mh)*(1.-wood)*(1.-last*step(.5,uPlace)); col=mix(col,vec3(.05,.05,.07)+.05*step(.5,fract(mh*7.)),ring); gWet*=1.-dash*.35-bar*.35;
+          float mh=length(vec2(vW.x-1.2,mod(S,46.)-20.)); float ring=smoothstep(.52,.50,mh)*(1.-wood)*(1.-last*step(.5,uPlace)); col=mix(col,vec3(.05,.05,.07)+.05*step(.5,fract(mh*7.)),ring); gWet*=1.-dash*.35-bar*.35; col*=1.-.42*gPud; if(gPud<.98) gRip=(rn4(vec3(P*12.,3.)).gb-.5)*.62;   // each colour of the noise picture is its own random field: one read gives both directions
+          col*=1.-.55*exp(-(4.55-ax)*6.);
         } else {
           vec2 t=vec2(vW.x/1.6,S/1.6); vec2 f=abs(fract(t)-.5); float jn=smoothstep(.46,.49,max(f.x,f.y)); float tn=h31(vec3(floor(t),4.));
           col=mix(vec3(.085,.085,.12),vec3(.12,.115,.16),tn)*(.8+.4*n2)*(1.-jn*.5*det); gWet=.18+.3*smoothstep(.5,.8,n1);
@@ -151,19 +155,24 @@ function roadMesh() {
           else if(wood>.5&&gSea<.5){ float sand=smoothstep(9.4,9.8,ax+n2*.4); float bi=floor(vW.x/.6); vec3 pl=mix(vec3(.09,.052,.038),vec3(.15,.092,.060),h31(vec3(bi,floor(S/5.+bi*.37),3.)))*(1.-.6*smoothstep(.44,.5,abs(fract(vW.x/.6)-.5))*det); col=mix(pl,vec3(.24,.17,.12)*(.75+.5*n2),sand); gWet=mix(.25,.0,sand); }
           if(gSea>.5){ float w1=rn(vec3(P*vec2(.16,.45)+uTime*vec2(.12,.35),1.)),w2=rn(vec3(P*vec2(.5,1.3)-uTime*vec2(.3,.2),4.)); col=mix(vec3(.006,.022,.050),vec3(.02,.075,.12),w1); col+=mix(uGlowA,uGlowB,w2)*smoothstep(.62,.95,w1*.5+w2*.55)*.22*det; gWet=.8; }
         }
+        if(ax>4.75) col*=1.-.55*exp(-max(9.7-ax,0.)*1.7)*(1.-wood)*(1.-last);   // soft dark corner where walls meet the ground
         // light from street lamps and neon washing over the ground
         float lz=mod(S,28.)-14.; float lp=exp(-(lz*lz*.03+pow(ax-5.2,2.)*.10)); vec3 wash=mix(vec3(1.,.62,.28),vec3(.75,.9,1.),park)*lp*1.5;
         float nz=rn(vec3(S*.09,vW.x>0.?3.:8.,2.)); wash+=mix(uGlowA,uGlowB,smoothstep(.35,.65,nz))*exp(-max(9.-ax,0.)*.30)*(.35+.9*sq)*(1.-park*.75);
         wash*=1.-gSea*.9; wash+=uFlash.rgb*uFlash.a*exp(-pow((vW.x-uBendFlash)*.75,2.))*smoothstep(2.,-3.,vW.z)*exp(vW.z*.05);
         diffuseColor.rgb=col;`.replace('uBendFlash', 'uFlashX'))
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.92,.30,gWet);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.90,.42,gWet),.07,gPud);')
+      .replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(-gRip.x,0.,gRip.y,0.)).xyz*(1.-gPud)*.85/(1.+fwidth(vW.z)*9.));   // grain that catches the light')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=(col+.012)*wash*3.2;')
       .replace('#include <opaque_fragment>', `{ vec2 suv=gl_FragCoord.xy/uRes; float t=uTime;
-          vec2 rp=vec2(rn(vec3(P*3.,t*.7))-.5,rn(vec3(P*3.+9.,t*.7))-.5)*.018*(1.-gWet*.55)*(1.+gSea*2.5); // ripples, plus raindrop rings
+          vec2 rp=(rn4(vec3(P*3.,t*.7)).rg-.5)*.018*(1.-gWet*.45)*(1.-gPud*.72)*(1.+gSea*2.5); // ripples, plus raindrop rings
           vec2 c=P*1.1; vec2 ci=floor(c); float tt=t*1.3+h31(vec3(ci,1.))*9.; vec2 o=vec2(h31(vec3(ci,floor(tt))),h31(vec3(ci,floor(tt)+50.)))*.6+.2; vec2 dv=fract(c)-o; float dr=length(dv), k=fract(tt); float ring=sin((dr-k*.45)*42.)*smoothstep(.09,0.,abs(dr-k*.45))*(1.-k); rp+=dv/max(dr,.01)*ring*.007*det*step(ax,4.55);
-          float lod=mix(4.2,.6,gWet); vec3 refl=textureLod(uMirror,suv+rp,lod).rgb*.6+textureLod(uMirror,suv+rp*1.6+vec2(0.,.006),lod+1.3).rgb*.4;
+          // puddles mirror the city; damp asphalt pulls its lights into long streaks
+          float lod=mix(mix(4.2,1.9,gWet)+uLite*.5,0.,gPud), sm=(1.-gPud)*(.35+.65*gWet); vec3 refl=textureLod(uMirror,suv+rp,lod).rgb;
+          if(gPud<.98){ refl=refl*.5+textureLod(uMirror,suv+rp*1.4+vec2(0.,.040)*sm,lod+.6).rgb*.5; if(uLite<.5) refl=refl*.72+textureLod(uMirror,suv+rp*1.6-vec2(0.,.040)*sm,lod+.7).rgb*.28; }
           float fr=pow(1.-saturate(normalize(vViewPosition).y*.0+dot(normal,normalize(vViewPosition))),3.); refl=min(refl,vec3(5.));
-          outgoingLight=mix(outgoingLight,refl,saturate((.13+.80*fr)*mix(.18,1.,gWet)))+refl*.10*gWet; }
+          outgoingLight=mix(outgoingLight,refl,saturate((.13+.80*fr)*mix(.22,1.,gWet)+gPud*(.30-.12*fr)))+refl*(.16*gWet+.10*gPud);
+          outgoingLight=mix(outgoingLight,uMist,mistAt(0.,-vW.z,P.y)*.62); }
         #include <opaque_fragment>`);
     sh.uniforms.uFlashX = road.flashX; sh.uniforms.uNoise = { value: noiseTexture() }; sh.fragmentShader = 'uniform float uFlashX;\n' + sh.fragmentShader;
   };
@@ -176,7 +185,7 @@ function buildingMaterial(range, park) {   // park: far away, so no shops
     vertexShader: `attribute vec4 aB; varying vec3 vL,vSz,vNo,vEye,vWp; varying float vD,vSd,vDist; uniform vec2 uRange; ${BEND_GLSL}
       void main(){ vec4 q=instanceMatrix*vec4(position,1.); float iz=instanceMatrix[3].z,nz=wrapZ(iz),s=uScroll-nz; q.z+=nz-iz; vSz=aB.xyz; vSd=aB.w; vL=(position+vec3(.5,0.,.5))*aB.xyz; vNo=normal; vDist=s;
         if(s<uRange.x||s>uRange.y) q=vec4(0.,-9999.,0.,1.); vec4 w=modelMatrix*q; vWp=w.xyz; vec3 cam=cameraPosition; cam.y*=sign(modelMatrix[1][1]); vEye=(q.xyz-cam); w.xyz=bendWorld(w.xyz); vec4 mv=viewMatrix*w; vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
-    fragmentShader: `varying vec3 vL,vSz,vNo,vEye,vWp; varying float vD,vSd,vDist; uniform vec3 uFogColor,uGlowA,uGlowB; uniform vec2 uFogRange; uniform float uTime; uniform sampler2D uShops; ${NOISE}
+    fragmentShader: `varying vec3 vL,vSz,vNo,vEye,vWp; varying float vD,vSd,vDist; uniform vec3 uFogColor,uGlowA,uGlowB; uniform vec2 uFogRange; uniform float uTime; uniform sampler2D uShops; ${MIST} ${NOISE}
       void main(){ float sq=step(${D1.toFixed(1)},vDist)*(1.-float(PARK)); vec3 N=vNo; float fog=smoothstep(uFogRange.x,uFogRange.y,vD);
         if(N.y>.5){ gl_FragColor=vec4(mix(vec3(.03,.03,.06),uFogColor,fog),1.); return; }
         bool side=abs(N.x)>.5; vec2 p=side?vec2(vL.z,vL.y):vec2(vL.x,vL.y); float W=side?vSz.z:vSz.x; float H=vSz.y;
@@ -205,7 +214,7 @@ function buildingMaterial(range, park) {   // park: far away, so no shops
           float sw=W/max(1.,floor(W/5.)); vec2 st=vec2(p.x/sw,p.y/base); float si=floor(st.x); vec2 dx=dFdx(st),dy=dFdy(st); float shop=floor(fract(vSd*37.3+si*.381)*8.); vec2 cell=vec2(mod(shop,4.),1.-floor(shop/4.));
           vec3 tx=textureGrad(uShops,(cell+clamp(vec2(fract(st.x),st.y),.006,.994))*vec2(.25,.5),dx*vec2(.25,.5),dy*vec2(.25,.5)).rgb; float l=max(tx.r,max(tx.g,tx.b)); c=tx*lit*1.1+tx*(.35+1.55*smoothstep(.18,.75,l)); }
         float top=smoothstep(H-1.0,H-.9,p.y); c=mix(c,wall*lit*2.,top*.6);
-        c=mix(c,mix(uFogColor,uFogColor*1.35+neon*.05,exp(-p.y*.05)),fog); gl_FragColor=vec4(c,1.); }` });
+        c=mix(c,mix(uFogColor,uFogColor*1.35+neon*.05,exp(-p.y*.05)),fog); c=mix(c,uMist,mistAt(vWp.y,vD,vDist)); gl_FragColor=vec4(c,1.); }` });
   Object.keys(U).forEach(k => { m.uniforms[k] = U[k]; }); m.uniforms.uRange = { value: range }; m.uniforms.uShops = { value: null }; return m;
 }
 function boxes(list, mat) {
@@ -216,15 +225,15 @@ function boxes(list, mat) {
 const LIT = { uSky: { value: new T.Color() }, uGnd: { value: new T.Color() }, uKey: { value: new T.Color() } };
 // spin: the whole shape turns around its own middle, for a big wheel
 function propMaterial(range, spin = 0) {
-  const m = new T.ShaderMaterial({ defines: spin ? { SPIN: spin.toFixed(3) } : {}, vertexShader: `uniform float uTime; attribute vec3 aSurf,color; varying vec3 vC,vN; varying vec2 vS; varying float vD; uniform vec2 uRange; ${BEND_GLSL}
+  const m = new T.ShaderMaterial({ defines: spin ? { SPIN: spin.toFixed(3) } : {}, vertexShader: `uniform float uTime; attribute vec3 aSurf,color; varying vec3 vC,vN; varying vec2 vS,vM; varying float vD; uniform vec2 uRange; ${BEND_GLSL}
       void main(){ vec3 lp=position,ln=normal;
         #ifdef SPIN
         float sa=uTime*SPIN,sc=cos(sa),ss=sin(sa); mat2 sm=mat2(sc,ss,-ss,sc); lp.xy=sm*lp.xy; ln.xy=sm*ln.xy;
         #endif
-        vec4 q=instanceMatrix*vec4(lp,1.); float iz=instanceMatrix[3].z,nz=wrapZ(iz),s=uScroll-nz; q.z+=nz-iz; if(s<uRange.x||s>uRange.y) q=vec4(0.,-9999.,0.,1.); vC=color; vS=vec2(aSurf.z,aSurf.y); vN=mat3(instanceMatrix)*ln; vN.y*=sign(modelMatrix[1][1]); vec4 w=modelMatrix*q; w.xyz=bendWorld(w.xyz); vec4 mv=viewMatrix*w; vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
-    fragmentShader: `varying vec3 vC,vN; varying vec2 vS; varying float vD; uniform vec3 uSky,uGnd,uKey,uFogColor,uGlowA; uniform vec2 uFogRange;
+        vec4 q=instanceMatrix*vec4(lp,1.); float iz=instanceMatrix[3].z,nz=wrapZ(iz),s=uScroll-nz; q.z+=nz-iz; if(s<uRange.x||s>uRange.y) q=vec4(0.,-9999.,0.,1.); vC=color; vS=vec2(aSurf.z,aSurf.y); vN=mat3(instanceMatrix)*ln; vN.y*=sign(modelMatrix[1][1]); vM=vec2(q.y,s); vec4 w=modelMatrix*q; w.xyz=bendWorld(w.xyz); vec4 mv=viewMatrix*w; vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `varying vec3 vC,vN; varying vec2 vS,vM; varying float vD; uniform float uTime; uniform vec3 uSky,uGnd,uKey,uFogColor,uGlowA; uniform vec2 uFogRange; ${MIST}
       void main(){ vec3 N=normalize(vN); vec3 l=mix(uGnd,uSky,N.y*.5+.5)*.48+vec3(.13,.13,.19)*(1.+N.y*.4)+uKey*max(dot(N,vec3(-.371,.796,.478)),0.)*.76+uGlowA*max(dot(N,vec3(.566,.424,-.707)),0.)*.5;
-        vec3 c=vC*l*(1.-.45*vS.y)+vS.y*vec3(.05,.06,.10)*(N.y*.5+.6)+vC*vS.x; gl_FragColor=vec4(mix(c,uFogColor,smoothstep(uFogRange.x,uFogRange.y,vD)),1.); }` });
+        vec3 c=vC*l*(1.-.45*vS.y)+vS.y*vec3(.05,.06,.10)*(N.y*.5+.6)+vC*vS.x; c=mix(c,uFogColor,smoothstep(uFogRange.x,uFogRange.y,vD)); gl_FragColor=vec4(mix(c,uMist,mistAt(vM.x,vD,vM.y)*.8),1.); }` });
   Object.keys(U).forEach(k => { m.uniforms[k] = U[k]; }); Object.assign(m.uniforms, LIT, { uRange: { value: range } }); return m;
 }
 function scatter(geo, range, list, spin) { const mat = propMaterial(range, spin); mat.userData.range = range; const m = new T.InstancedMesh(geo, mat, list.length), o = new T.Object3D(); list.forEach((q, i) => { o.position.set(q.x, q.y || 0, -q.z); o.rotation.set(0, q.r || 0, 0); o.scale.setScalar(q.s || 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; return m; }
@@ -308,7 +317,7 @@ export function buildCity(scene, engine) {
   // Blend between district moods
   const c = {}; Object.keys(THEMES[0][0]).forEach(q => { c[q] = new T.Color(); }); const A = new T.Color(), B = new T.Color();
   C.setMood = f => { f = Math.max(0, Math.min(2, f)); const i = Math.min(1, Math.floor(f)), k = f - i; Object.keys(c).forEach(q => c[q].copy(A.set(THEMES[C.place][i][q])).lerp(B.set(THEMES[C.place][i + 1][q]), k));
-    U.uFogColor.value.copy(c.fog); U.uGlowA.value.copy(c.a); U.uGlowB.value.copy(c.b); U.uDistrict.value.set(Math.max(0, 1 - f), 1 - Math.abs(f - 1), Math.max(0, f - 1)); const s = C.sky.material.uniforms; s.cTop.value.copy(c.top); s.cMid.value.copy(c.mid); s.cLow.value.copy(c.low); C.hemi.color.copy(c.sky); C.hemi.groundColor.copy(c.gnd); C.key.color.copy(c.key); LIT.uSky.value.copy(c.sky); LIT.uGnd.value.copy(c.gnd); LIT.uKey.value.copy(c.key); C.rim.color.copy(c.a); };
+    U.uFogColor.value.copy(c.fog); U.uMist.value.copy(c.fog).multiplyScalar(1.5).lerp(c.low, .22); U.uGlowA.value.copy(c.a); U.uGlowB.value.copy(c.b); U.uDistrict.value.set(Math.max(0, 1 - f), 1 - Math.abs(f - 1), Math.max(0, f - 1)); const s = C.sky.material.uniforms; s.cTop.value.copy(c.top); s.cMid.value.copy(c.mid); s.cLow.value.copy(c.low); C.hemi.color.copy(c.sky); C.hemi.groundColor.copy(c.gnd); C.key.color.copy(c.key); LIT.uSky.value.copy(c.sky); LIT.uGnd.value.copy(c.gnd); LIT.uKey.value.copy(c.key); C.rim.color.copy(c.a); };
   C.setMood(0); return C;
 }
 export { signAtlas, shopAtlas, scatter, boxes, buildingMaterial };
