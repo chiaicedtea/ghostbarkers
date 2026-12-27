@@ -6,10 +6,33 @@
 <title>Ghostbarkers: The Clean-Up Crew</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14102c">
-<link rel="stylesheet" href="style.css?v=4">
+<!-- The picture of the last room is fetched before anything else -->
+<script>(function () { var r = 'apartment'; try { r = JSON.parse(localStorage.ghostbarkers_cleanup || '{}').room || r; } catch (e) {} if (['apartment', 'theater', 'garden'].indexOf(r) < 0) r = 'apartment'; window.STILL = 'img/still-' + r + (innerWidth > innerHeight ? '-wide' : '') + '.webp?v=5'; var i = window.STILLIMG = new Image(); i.fetchPriority = 'high'; i.src = STILL; })();</script>
+<link rel="stylesheet" href="style.css?v=5">
+<!-- Raise ?v= everywhere in this page with every update, so old and new files never mix -->
+<script type="importmap">{ "imports": {
+  "./js/engine.js": "./js/engine.js?v=5", "./js/game.js": "./js/game.js?v=5", "./js/icons.js": "./js/icons.js?v=5", "./js/mesher.js": "./js/mesher.js?v=5",
+  "./js/models.js": "./js/models.js?v=5", "./js/puzzles.js": "./js/puzzles.js?v=5", "./js/kit.js": "./js/kit.js?v=5", "./js/apartment.js": "./js/apartment.js?v=5", "./js/theater.js": "./js/theater.js?v=5", "./js/garden.js": "./js/garden.js?v=5", "./js/words.js": "./js/words.js?v=5", "./js/slime.js": "./js/slime.js?v=5", "./js/sound.js": "./js/sound.js?v=5"
+} }</script>
+<link rel="modulepreload" href="vendor/three.min.js">
+<link rel="modulepreload" href="js/engine.js?v=5">
+<link rel="modulepreload" href="js/game.js?v=5">
+<link rel="modulepreload" href="js/icons.js?v=5">
+<link rel="modulepreload" href="js/mesher.js?v=5">
+<link rel="modulepreload" href="js/models.js?v=5">
+<link rel="modulepreload" href="js/puzzles.js?v=5">
+<link rel="modulepreload" href="js/kit.js?v=5">
+<link rel="modulepreload" href="js/apartment.js?v=5">
+<link rel="modulepreload" href="js/theater.js?v=5">
+<link rel="modulepreload" href="js/garden.js?v=5">
+<link rel="modulepreload" href="js/words.js?v=5">
+<link rel="modulepreload" href="js/slime.js?v=5">
+<link rel="modulepreload" href="js/sound.js?v=5">
 </head>
-<body class="title">
+<body class="title boot">
 <div id="stage"></div>
+<div id="still"></div>
+<script>document.getElementById('still').style.backgroundImage = 'url(' + STILL + ')';</script>
 <div id="flash"></div>
 <button id="mute" class="soft" aria-label="Sound"></button>
 <button id="ask" class="soft" data-i="ask" aria-label="How to play"></button>
@@ -34,13 +57,9 @@
 </div>
 <div id="help" role="dialog" aria-label="How to play"><div class="sheet"><ol></ol><h2></h2><button id="go" class="big" data-i="play" aria-label="Start"></button></div></div>
 <div id="veil"></div>
-<div id="load"><b></b></div>
-<!-- Raise ?v= everywhere in this page with every update, so old and new files never mix -->
-<script type="importmap">{ "imports": {
-  "./js/engine.js": "./js/engine.js?v=4", "./js/game.js": "./js/game.js?v=4", "./js/icons.js": "./js/icons.js?v=4", "./js/mesher.js": "./js/mesher.js?v=4",
-  "./js/models.js": "./js/models.js?v=4", "./js/puzzles.js": "./js/puzzles.js?v=4", "./js/kit.js": "./js/kit.js?v=4", "./js/apartment.js": "./js/apartment.js?v=4", "./js/theater.js": "./js/theater.js?v=4", "./js/garden.js": "./js/garden.js?v=4", "./js/words.js": "./js/words.js?v=4", "./js/slime.js": "./js/slime.js?v=4", "./js/sound.js": "./js/sound.js?v=4"
-} }</script>
-<script>addEventListener('error', function (e) { if (window.GBC && GBC.ready) return; var l = document.getElementById('load'); if (l && (e.message || (e.target && e.target.id === 'main'))) l.innerHTML = '<button onclick="location.reload()" aria-label="Try again">&#8635;</button>'; }, true);</script>
-<script type="module" id="main" src="js/game.js?v=4"></script>
+<div id="load"></div>
+<script>addEventListener('error', function (e) { if (window.GBC && GBC.ready) return; var l = document.getElementById('load'); if (l && e.message) l.innerHTML = '<button onclick="location.reload()" aria-label="Try again">&#8635;</button>'; }, true);</script>
+<!-- Paint the title and the picture of the room first, then start the game -->
+<script type="module">await Promise.race([STILLIMG.decode().catch(() => {}), new Promise(r => setTimeout(r, 1500))]); requestAnimationFrame(() => setTimeout(() => import('./js/game.js').catch(e => dispatchEvent(new ErrorEvent('error', { message: String(e) }))), 0));</script>
 </body>
 </html>

@@ -108,7 +108,7 @@ export class Engine {
         c=aces(c*1.28); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,sat);
         c=pow(max(c,0.),vec3(1./2.2)); c=mix(c,c*c*(3.-2.*c),.48); c*=mix(vec3(.90,1.,1.06),vec3(1.04,1.,.94),smoothstep(.1,.7,l));
         c*=1.-smoothstep(.12,.62,r)*.62*vig; c*=1.-fade;
-        c+=(fract(sin(dot(gl_FragCoord.xy+time*60.,vec2(12.9898,78.233)))*43758.5453)-.5)*.036;
+        c+=(fract(sin(dot(gl_FragCoord.xy+time*60.,vec2(12.9898,78.233)))*43758.5453)-.5)*.018;
         gl_FragColor=vec4(c,1.); }`,
       { t: { value: null }, b: { value: null }, aberr: { value: 0 }, speed: { value: 0 }, vig: { value: 1 }, sat: { value: 1 }, time: { value: 0 }, fade: { value: 0 }, flash: { value: this.fx.flash } });
     this.frames = 0; this.acc = 0;
@@ -120,33 +120,35 @@ export class Engine {
     this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, true);
     const W = Math.max(2, Math.floor(w * this.dpr)), H = Math.max(2, Math.floor(h * this.dpr));
     this.rt.setSize(W, H); U.uRes.value.set(W, H);
-    let a = W, b = H;
+    const k = Math.min(1, 1.5 / this.dpr); let a = W * k | 0, b = H * k | 0;   // the glow is soft anyway, so it never needs the full picture size
     this.mips.forEach((t, i) => { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); t.setSize(a, b); if (i < 5) this.ups[i].setSize(a, b); });
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.portrait = w / h < 0.8; this.onResize && this.onResize();
   }
   setTier(t) {
-    this.tier = t; U.uLite.value = t < 2 ? 1 : 0; this.rt.samples = t === 2 ? 4 : t === 1 ? 2 : 0; this.rt.dispose();
-    this.dpr = Math.min(this.maxDpr, t === 2 ? 2 : t === 1 ? 1.4 : 1.1);
-    this.onTier(t); this.resize();
+    this.tier = t; U.uLite.value = t < 2 ? 1 : 0; this.rt.samples = t ? 4 : 2; this.rt.dispose();
+    this.dpr = this.maxDpr; this.onTier(t); this.resize();
   }
-  // Before the curtain lifts: time a few real frames and step down if this device clearly can't keep up
-  calibrate() {
-    const gl = this.renderer.getContext(), px = new Uint8Array(4), time = () => { const t = performance.now(); this.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
-    for (let n = 0; n < 3; n++) { time(); const ms = Math.min(time(), time(), time()); if (ms < 24) break; if (this.tier > 0) this.setTier(this.tier - 1); else { this.dpr = Math.max(0.8, this.dpr - 0.15); this.resize(); } }
-  }
-  adapt(ms) { // drop quality if the device can't keep up. Runs on the menu too, so a run starts at the right quality.
-    if (this.fixed || ms > 1000) return;
-    this.acc += ms; if (++this.frames < 45) return;
-    const avg = this.acc / this.frames; this.frames = 0; this.acc = 0;
-    if (this.locked) return;
+  // This is a calm game that people look at, so sharpness comes before frame rate. A slow phone first gives up a little size
+  // (never under 1.5), then some smoothing, then draws a steady 30 frames per second. It starts sharp: timing frames while loading
+  // measured phones that had not woken up yet, and left good ones on a blurry picture (2026-12-27).
+  due(n) { if (!this.half) return true; if (n - (this.at || 0) < 30) return false; this.at = n; return true; }
+  adapt(ms) {
+    if (this.fixed || this.half || this.locked || ms > 200) return;
+    this.acc += ms; if (++this.frames < 60) return;
+    const avg = this.acc / this.frames, low = Math.min(this.maxDpr, 1.5); this.frames = 0; this.acc = 0;
+    if (!this.settled) { this.settled = true; return; }   // the first second is never typical
     // If the last drop didn't help, the phone itself is capping the frame rate (battery saver): go back and leave it.
-    if (this.before && avg > this.before.avg * 0.93) { this.locked = true; if (this.tier !== this.before.tier) this.setTier(this.before.tier); this.dpr = this.before.dpr; this.resize(); return; }
-    if (avg <= 18.6) { this.before = null; return; }
+    if (this.before && avg > this.before.avg * 0.93) { this.locked = true; const b = this.before; if (this.tier !== b.tier) this.setTier(b.tier); this.dpr = b.dpr; this.resize(); return; }
+    if (avg <= 21) { this.before = null; return; }
+    if (this.dpr <= low && this.tier < 1) { this.half = true; return; }
     this.before = { avg, tier: this.tier, dpr: this.dpr };
-    if (this.tier === 1 && this.dpr > 1.2) { this.dpr = 1.15; this.resize(); }   // first a slightly softer picture, then fewer effects
-    else if (this.tier > 0) this.setTier(this.tier - 1);
-    else if (this.dpr > 0.8) { this.dpr = Math.max(0.8, this.dpr - 0.15); this.resize(); }
+    if (this.dpr > low) { this.dpr = Math.max(low, this.dpr - 0.25); this.resize(); } else { const d = this.dpr; this.setTier(this.tier - 1); this.dpr = d; this.resize(); }
+  }
+  // Get every shader ready without blocking the page: the browser builds them side by side while the picture of the room is on screen
+  async warm() {
+    const r = this.renderer, m = [this.mDown, this.mUp, this.mOut].map(q => { const o = new T.Mesh(this.tri.geometry, q), s = new T.Scene(); s.add(o); return s; });
+    r.setRenderTarget(this.rt); const a = [r.compileAsync(this.scene, this.camera)]; r.setRenderTarget(this.mips[0]); a.push(...m.slice(0, 2).map(s => r.compileAsync(s, this.fsCam))); r.setRenderTarget(null); a.push(r.compileAsync(m[2], this.fsCam)); await Promise.all(a);
   }
   pass(mat, target) { this.tri.material = mat; this.renderer.setRenderTarget(target); this.renderer.render(this.fsScene, this.fsCam); }
   render() {

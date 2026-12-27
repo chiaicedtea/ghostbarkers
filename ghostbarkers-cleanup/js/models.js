@@ -64,12 +64,12 @@ function coatMaterial(kind) {
   m.customProgramCacheKey = () => 'coat' + kind; return m;
 }
 // Ink outline: the same shape, a touch bigger, seen from the inside. The dogs, the cat and everything the player must react to have one.
-// Far away the line grows a little, so it never breaks up into dots.
+// Far away the line grows a little, so it never breaks up into dots. All widths share one shader.
 const INK = 0x1b1024, inkMats = {};
 function makeInk(w, opts = {}) {
   const m = new T.MeshBasicMaterial({ color: INK, side: T.BackSide, ...opts });
-  m.onBeforeCompile = sh => { patchBend(sh); sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed=position+normalize(normal)*${w.toFixed(4)}*clamp(-(modelViewMatrix*vec4(position,1.)).z/11.,1.,2.6);`); };
-  m.customProgramCacheKey = () => 'ink' + w; m.userData.ink = true; return m;
+  m.onBeforeCompile = sh => { patchBend(sh); sh.uniforms.uInk = { value: w }; sh.vertexShader = 'uniform float uInk;\n' + sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed=position+normalize(normal)*uInk*clamp(-(modelViewMatrix*vec4(position,1.)).z/11.,1.,2.6);`); };
+  m.customProgramCacheKey = () => 'ink'; m.userData.ink = true; return m;
 }
 export const inkMaterial = w => inkMats[w] ||= makeInk(w);
 
