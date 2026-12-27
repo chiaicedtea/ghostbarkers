@@ -37,7 +37,8 @@ export const GATES_AT = [150, 330, 575, 860, 1210, 1560]; // where the "pick a t
 export const PADS_AT = [245, 455, 720, 980, 1330];     // steam geysers that launch the corgi into the sky
 export const LAP_SPEED = 0.10;    // each lap after beating the boss is this much faster
 export const REVIVE_TIME = 8;      // seconds to decide
-export const REVIVE_COST = [150, 400, 1000];  // bones for a second chance (first, second, third time in one run)
+export const REVIVE_COST = [150, 400, 1000];  // bones for the 1st, 2nd and 3rd heart in one run. After that the price doubles each time (reviveCost)
+export const reviveCost = n => REVIVE_COST[n] || REVIVE_COST[REVIVE_COST.length - 1] * 2 ** (n - REVIVE_COST.length + 1);
 
 // Missions: 3 are always active. goal grows every time one is finished.
 export const MISSIONS = {
