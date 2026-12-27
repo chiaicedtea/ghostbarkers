@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Ghostbarkers: The Clean-Up Crew</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#14102c">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body class="title">
+<div id="stage"></div>
+<div id="flash"></div>
+<button id="mute" class="soft" aria-label="Sound"></button>
+<div id="hud"><div id="ghosts" aria-label="Cat ghosts found"></div><div id="bar"><span></span><i><u></u></i></div></div>
+<div id="hint" aria-hidden="true"><b data-i="paw"></b></div>
+<div id="title">
+  <h1><span>Ghost</span><span>barkers</span></h1>
+  <p>The Clean-Up Crew</p>
+  <div class="grow"></div>
+  <div class="dogname"></div>
+  <div class="dogs"></div>
+  <button id="play" class="big" data-i="play" aria-label="Play"></button>
+  <small>La La Corgi Studios</small>
+</div>
+<div id="end">
+  <div id="photo"><img class="a" alt="The room after"><img class="b" alt="The room before"><em></em><input id="cmp" type="range" min="0" max="100" value="50" aria-label="Compare before and after"></div>
+  <div class="row"><button id="share" class="big" data-i="share" aria-label="Share the picture"></button><button id="again" class="soft" data-i="retry" aria-label="Play again"></button><a id="ig" class="soft" data-i="cam" target="_blank" rel="noopener" aria-label="La La Corgi Studios on Instagram"></a><a id="shop" class="soft" data-i="tee" target="_blank" rel="noopener" aria-label="Shop merch"></a></div>
+</div>
+<div id="veil"></div>
+<div id="load"><b></b></div>
+<!-- Raise ?v= everywhere in this page with every update, so old and new files never mix -->
+<script type="importmap">{ "imports": {
+  "./js/engine.js": "./js/engine.js?v=1", "./js/game.js": "./js/game.js?v=1", "./js/icons.js": "./js/icons.js?v=1", "./js/mesher.js": "./js/mesher.js?v=1",
+  "./js/models.js": "./js/models.js?v=1", "./js/room.js": "./js/room.js?v=1", "./js/slime.js": "./js/slime.js?v=1", "./js/sound.js": "./js/sound.js?v=1"
+} }</script>
+<script>addEventListener('error', function (e) { if (window.GBC && GBC.ready) return; var l = document.getElementById('load'); if (l && (e.message || (e.target && e.target.id === 'main'))) l.innerHTML = '<button onclick="location.reload()" aria-label="Try again">&#8635;</button>'; }, true);</script>
+<script type="module" id="main" src="js/game.js?v=1"></script>
+</body>
+</html>

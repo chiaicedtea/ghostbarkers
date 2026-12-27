@@ -1,6 +1,6 @@
 # Ghostbarkers — La La Corgi Studios
 
-**Two games live here.** `ghostbarkers/` is the new game that everyone sees (section "The new Ghostbarkers" below). `ghostbarkers-classic/` is the first one, Manhattan Dash: still playable, not linked from the games page (owner chose this, 2026-12-23). The sections up to "Settings to edit" are about the first game.
+**Two games live here, and a third is being tried out** (`ghostbarkers-cleanup/`, last section). `ghostbarkers/` is the new game that everyone sees (section "The new Ghostbarkers" below). `ghostbarkers-classic/` is the first one, Manhattan Dash: still playable, not linked from the games page (owner chose this, 2026-12-23). The sections up to "Settings to edit" are about the first game.
 
 Manhattan Dash is a single-file browser game (`ghostbarkers-classic/index.html`, Three.js from CDN) made by **La La Corgi Studios** (Instagram: @lalacorgi.studios, domain: lalacorgi.com).
 
@@ -86,3 +86,11 @@ Players see it as just **Ghostbarkers**: the first game never went out on Instag
 - Only `play.lalacorgi.com` writes to the real boards. Every other address uses boards named `test-...`.
 - If the scoring changes a lot, revisit `MAX_PER_SECOND`. If dogs are added, update `DOGS` there too.
 - Run locally: `npx wrangler pages dev . --d1 DB`.
+
+## The Clean-Up Crew (`ghostbarkers-cleanup/`) — playable test, not linked anywhere
+A calm game in the Ghostbarkers world, because testers in their late 20s and 40s found the runner too stressful (owner, 2026-12-27). One room so far. Rules: no clock, no score, no way to lose; it must belong to the Ghostbarkers world; the look comes first, because it is what makes people stay and relax.
+- **Steps:** vacuum the slime with the proton pack, wake and pet five sleeping cat ghosts (they float into the trap), put four things back, wash the slimed dog (sponge, shower, shake), then a before and after picture to share.
+- **It rewards by waking the room up:** window, fire, lamp, gramophone, plant and string lights each come alive when the slime around them is gone, and each adds a layer to the music (`ZONES` in `js/game.js`, `R.goal` in `js/room.js`).
+- **Slime** is a mask projected from the camera (`js/slime.js`), so the camera must stay on its spot; screens only get a wider or narrower view. `clipRoom` removes slime a narrow screen can't show.
+- `engine.js`, `mesher.js`, `models.js` and `icons.js` started as copies of the runner's, so changing one game never breaks the other. `vendor/three.min.js` is a cut-down build with a few more parts than the runner's: a missing part shows as "T.X is not a constructor".
+- The music is original (`js/sound.js`). Testing: `GBC.manual = true`, `GBC.update(1/60)`, `GBC.E.render()`; `?fps` and `?q=0|1|2` work as in the runner. Raise every `?v=` in its `index.html` with each update.
