@@ -80,3 +80,5 @@ h1 { font: 400 clamp(46px, 14vw, 84px)/.88 Lilita; text-align: center; color: va
 @keyframes lean { 0%, 100% { transform: rotateY(-32deg) rotate(-5deg); } 50% { transform: rotateY(32deg) rotate(5deg); } } @keyframes far { 0%, 100% { transform: translateX(9%); } 50% { transform: translateX(-9%); } } @keyframes mid { 0%, 100% { transform: translateX(2%); } 50% { transform: translateX(-2%); } } @keyframes near { 0%, 100% { transform: translateX(-9%); } 50% { transform: translateX(9%); } }
 .rtl #tilt { direction: rtl; } .rtl #tilt[aria-checked=true] u::after { transform: translateX(20px); }
 @media (max-height: 480px) { #tilt { height: 42px; margin-top: 8px; } #deep .sheet { display: grid; grid-template-columns: auto 1fr; column-gap: 26px; width: min(100%, 500px); padding: 20px 26px; } .phone { grid-row: 1 / 4; } #deep h2 { margin: 6px 0 12px; } }
+
+#veil.cut { opacity: 1; transition: none; }
