@@ -30,12 +30,16 @@ const max01 = v => Math.max(0, Math.min(1, v));
 export class Slime {
   // pos / look: the eye it is projected from. tx, ty: half width and height of the picture at distance 1
   constructor(w, h, pos, look, tx, ty) {
-    this.w = w; this.h = h; this.tx = tx; this.ty = ty; this.m = new Float32Array(w * h); this.start = new Float32Array(w * h); this.fr = new Float32Array(w * h); this.px = new Uint8Array(w * h * 2); this.fades = [];
-    const t = this.tex = new T.DataTexture(this.px, w, h, T.RGFormat, T.UnsignedByteType); t.magFilter = t.minFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+    this.w = w; this.h = h; this.tx = tx; this.ty = ty; this.m = new Float32Array(w * h); this.start = new Float32Array(w * h); this.fr = new Float32Array(w * h); this.px = new Uint8Array(w * h * 4); this.aw = new Float32Array(w * h); this.as = new Float32Array(w * h); this.stir = 0; this.sleepy = false;   // aw: how awake each spot is, as: the same, a moment later
+    this.fades = [];
+    const t = this.tex = new T.DataTexture(this.px, w, h, T.RGBAFormat, T.UnsignedByteType); t.magFilter = t.minFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
     const c = this.cam = new T.PerspectiveCamera(2 * Math.atan(ty) * 180 / Math.PI, tx / ty, 0.1, 100); c.position.copy(pos); c.lookAt(look); c.updateMatrixWorld(); c.updateProjectionMatrix();
     this.mat = new T.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.asp = tx / ty; this.v = new T.Vector3();
-    this.u = { uSlT: { value: t }, uSlM: { value: this.mat }, uSlP: { value: new T.Vector2(1 / w, 1 / h) }, uGT: U.uTime, ...GOO };
+    this.u = { uSlT: { value: t }, uSlM: { value: this.mat }, uSlP: { value: new T.Vector2(1 / w, 1 / h) }, uGT: U.uTime, uSlZ: { value: 0 }, ...GOO };
   }
+  // The room sleeps in moonlight, and wakes up around every spot that is touched
+  nap() { this.aw.fill(0); this.as.fill(0); this.dirty = true; }
+  rouse(u, v, r) { const a = this.aw; this.each(u, v, r, (i, d) => { const q = d < 0.4 ? 1 : (1 - d) / 0.6; if (q > a[i]) { a[i] = q; this.stir = 1.6; } }); }
   // where a point of the room sits on the mask, 0 to 1
   uv(p) { const v = this.v.copy(p).applyMatrix4(this.mat); return [v.x * 0.5 + 0.5, v.y * 0.5 + 0.5]; }
   fill(f) { const { w, h, m } = this; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = Math.max(0, Math.min(1, f(x / w, y / h))); this.start.set(m); this.fr.fill(0); this.total = m.reduce((a, v) => a + (v > 0.35 ? 1 : 0), 0) || 1; this.push(); }
@@ -43,23 +47,26 @@ export class Slime {
     const { w, h, asp } = this, x0 = Math.max(0, Math.floor((u - r / asp) * w)), x1 = Math.min(w - 1, Math.ceil((u + r / asp) * w)), y0 = Math.max(0, Math.floor((v - r) * h)), y1 = Math.min(h - 1, Math.ceil((v + r) * h));
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const d = Math.hypot(((x + 0.5) / w - u) * asp, (y + 0.5) / h - v) / r; if (d < 1) f(y * w + x, d); }
   }
-  wipe(u, v, r, k) { let got = 0; const m = this.m; this.each(u, v, r, (i, d) => { if (m[i] > 0) { const q = Math.min(m[i], k * (1 - d * d) * (1.15 - d * 0.3)); if (m[i] > 0.3 && m[i] - q <= 0.3) { this.fr[i] = 1; this.glow = 1.4; } m[i] -= q; got += q; } }); this.dirty = true; return got; }
+  wipe(u, v, r, k) { let got = 0; const m = this.m; this.each(u, v, r, (i, d) => { if (m[i] > 0) { const q = Math.min(m[i], k * (1 - d * d) * (1.15 - d * 0.3)); if (m[i] > 0.3 && m[i] - q <= 0.3) { this.fr[i] = 1; this.glow = 1.4; } m[i] -= q; got += q; } }); if (this.sleepy) this.rouse(u, v, r * 2.1); this.dirty = true; return got; }
   left(u, v, r) { let a = 0, n = 0; this.each(u, v, r, i => { if (this.start[i] > 0.35) { n++; if (this.m[i] > 0.35) a++; } }); return n ? a / n : 0; }
-  fade(u, v, r) { this.fades.push([u, v, r, 1]); }
+  fade(u, v, r) { this.fades.push([u, v, r, 1]); if (this.sleepy) this.rouse(u, v, r * 1.7); }
   clear() { this.fades.push([0.5, 0.5, 2, 1.2]); }
   share() { let a = 0; const m = this.m; for (let i = 0; i < m.length; i++) if (m[i] > 0.35) a++; return a / this.total; }
   // Leave slime only where this screen can show it. lim: half the visible width, hi and lo: top and bottom, all at distance 1
   clip(lim, hi = 9, lo = -9) { const { w, h, m, start, tx, ty } = this; let n = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = Math.abs((x + 0.5) / w * 2 - 1) * tx, Y = ((y + 0.5) / h * 2 - 1) * ty, e = 0.012 + 0.010 * Math.sin(x * 0.11) + 0.007 * Math.sin(x * 0.29 + 2), k = max01((lim - X) / 0.022) * max01((hi - e - Y) / 0.022) * max01((Y - lo) / 0.022), i = y * w + x; if (k < 1) { m[i] *= k; start[i] *= k; } if (start[i] > 0.35) n++; } this.total = n || 1; this.push(); }
   // middle of the biggest patch that is left, to show where to go next
   biggest() { const { w, h, m } = this, B = 24; let best = 0, at = null; for (let y = 0; y < h; y += B) for (let x = 0; x < w; x += B) { let s = 0; for (let j = 0; j < B; j += 3) for (let i = 0; i < B; i += 3) s += m[Math.min(h - 1, y + j) * w + Math.min(w - 1, x + i)] > 0.35 ? 1 : 0; if (s > best) { best = s; at = [(x + B / 2) / w, (y + B / 2) / h]; } } return at; }
-  update(dt) { if (this.fades.length) { this.fades = this.fades.filter(f => { this.each(f[0], f[1], f[2], i => { const v = this.m[i]; if (v > 0) { const n = this.m[i] = Math.max(0, v - dt * 1.5); if (v > 0.3 && n <= 0.3) { this.fr[i] = 1; this.glow = 1.4; } } }); return (f[3] -= dt) > 0; }); this.dirty = true; } if (this.glow > 0) { this.glow -= dt; const f = this.fr, k = this.glow > 0 ? dt * 0.85 : 9; for (let i = 0; i < f.length; i++) if (f[i] > 0) f[i] = Math.max(0, f[i] - k); this.dirty = true; } if (this.dirty) this.push(); }
-  push() { const { m, fr, px } = this; for (let i = 0; i < m.length; i++) { px[i * 2] = m[i] * 255; px[i * 2 + 1] = fr[i] * 255; } this.tex.needsUpdate = true; this.dirty = false; }
+  update(dt) { if (this.fades.length) { this.fades = this.fades.filter(f => { this.each(f[0], f[1], f[2], i => { const v = this.m[i]; if (v > 0) { const n = this.m[i] = Math.max(0, v - dt * 1.5); if (v > 0.3 && n <= 0.3) { this.fr[i] = 1; this.glow = 1.4; } } }); return (f[3] -= dt) > 0; }); this.dirty = true; } if (this.glow > 0) { this.glow -= dt; const f = this.fr, k = this.glow > 0 ? dt * 0.85 : 9; for (let i = 0; i < f.length; i++) if (f[i] > 0) f[i] = Math.max(0, f[i] - k); this.dirty = true; } if (this.stir > 0) { this.stir -= dt; const a = this.aw, b = this.as, k = this.stir > 0 ? 1 - Math.exp(-dt * 3.2) : 1; for (let i = 0; i < a.length; i++) b[i] += (a[i] - b[i]) * k; this.dirty = true; } if (this.dirty) this.push(); }
+  push() { const { m, fr, as, px } = this; for (let i = 0, j = 0; i < m.length; i++, j += 4) { px[j] = m[i] * 255; px[j + 1] = fr[i] * 255; px[j + 2] = as[i] * 255; } this.tex.needsUpdate = true; this.dirty = false; }
   // Make a material able to carry this slime
   coat(mat) {
     const old = mat.onBeforeCompile, key = mat.customProgramCacheKey.bind(mat)(), me = this;
     mat.onBeforeCompile = function (sh, r) { old.call(this, sh, r); Object.assign(sh.uniforms, me.u);
-      sh.vertexShader = 'uniform mat4 uSlM; varying vec4 vSl; varying vec3 vSw;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 q=modelMatrix*vec4(transformed,1.); vSw=q.xyz; vSl=uSlM*q; }');
-      sh.fragmentShader = 'uniform sampler2D uSlT; uniform vec2 uSlP; uniform float uGT; uniform vec4 uRp; varying vec4 vSl; varying vec3 vSw;\n' + GN + sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec2 u=vSl.xy/vSl.w*.5+.5; if(uRp.w>.0004){ vec3 rd=vSw-uRp.xyz; u+=uRp.w*exp(-dot(rd,rd)*.8)*vec2(sin(vSw.y*6.+uGT*9.),cos(vSw.x*6.-uGT*8.)); }
+      sh.vertexShader = 'uniform mat4 uSlM; varying vec4 vSl; varying vec3 vSw;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n q=instanceMatrix*q;\n#endif\n q=modelMatrix*q; vSw=q.xyz; vSl=uSlM*q; }');
+      sh.fragmentShader = 'uniform sampler2D uSlT; uniform vec2 uSlP; uniform float uGT; uniform vec4 uRp; uniform float uSlZ; varying vec4 vSl; varying vec3 vSw;\n' + GN + sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec2 u=vSl.xy/vSl.w*.5+.5;
+        // asleep: only shapes in moonlight, no colours. A warm edge runs ahead where the room wakes up
+        if(uSlZ>.003){ float aw=texture2D(uSlT,clamp(u,.004,.996)).b+(gn(vSw*2.6)-.5)*.30, kz=uSlZ*(1.-smoothstep(.28,.72,aw)); float lz=dot(outgoingLight,vec3(.3,.55,.15)); lz=lz/(lz+.30); float rz=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),3.);
+          outgoingLight=mix(outgoingLight,vec3(.017,.017,.056)+vec3(.036,.048,.125)*lz+vec3(.055,.070,.160)*rz+vec3(.060,.075,.150)*(.25+lz)*exp(-dot(vSw.xy-vec2(-.3,1.2),vSw.xy-vec2(-.3,1.2))*.10-max(0.,.6-vSw.z)*.35),kz)+vec3(.30,.17,.06)*uSlZ*smoothstep(.15,.42,aw)*smoothstep(.80,.48,aw)*step(.02,aw)*.38; } if(uRp.w>.0004){ vec3 rd=vSw-uRp.xyz; u+=uRp.w*exp(-dot(rd,rd)*.8)*vec2(sin(vSw.y*6.+uGT*9.),cos(vSw.x*6.-uGT*8.)); }
         if(vSl.w>0.&&u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){ vec2 mf=texture2D(uSlT,u).rg; float m=mf.x, fresh=mf.y; if(m>.08){ float a=gn(vSw*5.5), h=m+(a-.5)*.22+(gn(vSw*17.)-.5)*.07, k=smoothstep(.29,.36,h);
           outgoingLight*=1.-.5*smoothstep(.14,.30,h);
           if(k>0.){ vec2 e=uSlP*2.; float gx=texture2D(uSlT,u+vec2(e.x,0.)).r-texture2D(uSlT,u-vec2(e.x,0.)).r, gy=texture2D(uSlT,u+vec2(0.,e.y)).r-texture2D(uSlT,u-vec2(0.,e.y)).r; float ed=1.-smoothstep(.33,.52,h);
