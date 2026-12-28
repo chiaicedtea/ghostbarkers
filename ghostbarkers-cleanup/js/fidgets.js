@@ -1,8 +1,9 @@
-// Two things to play with for as long as you like: bubbles to pop, and a jar with all the slime that was collected.
+// Things to play with for as long as you like: bubbles to pop, a jar with all the slime that was collected, and a lucky cat for whoever finished every room.
 import * as T from '../vendor/three.min.js';
 import { U } from './engine.js';
 import { G, Parts } from './mesher.js';
-import { toyMaterial, inkMaterial } from './models.js';
+import { toyMaterial, inkMaterial, makeCat } from './models.js';
+import { glowTex } from './finale.js';
 import { GOO } from './slime.js';
 const { sin, cos, PI, abs, max, min, hypot, random } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = x => max(0, min(1, x));
 
@@ -29,13 +30,13 @@ export function makeBubbles(g) {
 // ---------- The slime jar: one colour for each clean room. Swirl it and the colours marble, leave it and they settle ----------
 export function makeJar(g, COL) {
   const root = new T.Group(), body = new T.Group(); root.add(body); root.visible = false; g.scene.add(root); const R = 0.30, H = 0.74;
-  const u = { uT: U.uTime, uL: { value: 0 }, uS: { value: new T.Vector2() }, uA: { value: 0 }, uM: { value: 0 }, uN: { value: 1 }, uC: { value: [V(), V(), V()] }, uD: { value: [V(), V(), V()] }, uE: { value: V() }, uB: { value: 0 } };
+  const u = { uT: U.uTime, uL: { value: 0 }, uS: { value: new T.Vector2() }, uA: { value: 0 }, uM: { value: 0 }, uN: { value: 1 }, uC: { value: [V(), V(), V(), V(), V()] }, uD: { value: [V(), V(), V(), V(), V()] }, uE: { value: V() }, uB: { value: 0 } };
   const pts = [[0.001, 0.02], [0.22, 0.02], [0.285, 0.05], [R, 0.12], [R, H - 0.16], [0.285, H - 0.09], [0.23, H - 0.03], [0.22, H]].map(q => new T.Vector2(...q));
   const glass = new T.Mesh(new T.LatheGeometry(pts, 44), new T.ShaderMaterial({ transparent: true, uniforms: u, vertexShader: 'varying vec3 p,n; void main(){ p=position; n=normal; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec3 p,n; uniform vec3 uC[3],uD[3],uE; uniform vec2 uS; uniform float uT,uL,uA,uM,uN,uB;
+    fragmentShader: `varying vec3 p,n; uniform vec3 uC[5],uD[5],uE; uniform vec2 uS; uniform float uT,uL,uA,uM,uN,uB;
     float h(vec3 q){ q=fract(q*vec3(.1031,.11369,.13787)); q+=dot(q,q.yzx+19.19); return fract((q.x+q.y)*q.z); }
     float ns(vec3 q){ vec3 i=floor(q),f=fract(q); f=f*f*(3.-2.*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
-    vec3 pick(float k,bool dk){ float a=smoothstep(.85,1.15,k),b=smoothstep(1.85,2.15,k); return dk?mix(mix(uD[0],uD[1],a),uD[2],b):mix(mix(uC[0],uC[1],a),uC[2],b); }
+    vec3 pick(float k,bool dk){ vec3 c=dk?uD[0]:uC[0]; for(int i=1;i<5;i++) c=mix(c,dk?uD[i]:uC[i],smoothstep(float(i)-.15,float(i)+.15,k)); return c; }
     float top(vec2 q){ return uL+dot(uS,q)+(sin(q.x*16.+uT*6.)+sin(q.y*14.-uT*5.))*.010*min(1.,uM+uB); }
     void main(){ vec3 N=normalize(n),d=normalize(p-uE),c=vec3(0.); float a=0.,nv=abs(dot(N,d)),t0=top(p.xz); bool in0=p.y<t0; vec3 q=p; float lit=1.;
       if(!in0){ float den=d.y-dot(uS,d.xz); float t=(t0-p.y)/min(den,-1e-4); vec3 z=p+d*t; if(den<-1e-4&&t>0.&&length(z.xz)<${(R - 0.012).toFixed(3)}){ q=z; in0=true; lit=1.45; } }
@@ -49,7 +50,7 @@ export function makeJar(g, COL) {
   const lid = new T.Mesh(new Parts().add(G.cyl(0.255, 0.255, 0.10, 36), 0xe8b85c, { at: [0, H + 0.03, 0], metal: 0.55, rough: 0.28 }).add(G.tor(0.255, 0.022, PI * 2, 40, 8), 0xffd98a, { at: [0, H - 0.015, 0], rot: [PI / 2, 0, 0], metal: 0.55, rough: 0.28 }).add(G.cone(0.10, 0.17, 4), 0xe8b85c, { at: [-0.14, H + 0.14, 0], rot: [0, PI / 4, 0.25], sc: [1, 1, 0.6], metal: 0.55, rough: 0.28 }).add(G.cone(0.10, 0.17, 4), 0xe8b85c, { at: [0.14, H + 0.14, 0], rot: [0, PI / 4, -0.25], sc: [1, 1, 0.6], metal: 0.55, rough: 0.28 }).add(G.tor(0.285, 0.020, PI * 2, 44, 8), 0xe8b85c, { at: [0, 0.03, 0], rot: [PI / 2, 0, 0], metal: 0.55, rough: 0.28 }).build(), toyMaterial()); lid.castShadow = true; lid.add(new T.Mesh(lid.geometry, inkMaterial(0.010))); body.add(lid);
   let tx = 0, tz = 0, vx = 0, vz = 0, lx = 0, lz = 0, wx = 0, wz = 0, spin = 0, mix = 0, lev = 0, goal = 0, pop = 0, pv = 0, held = false, px = 0, py = 0, out = 0, glug = 0, sq = 0, sv = 0; const inv = new T.Matrix4();
   return { root, get held() { return held; }, get level() { return lev; }, get mix() { return mix; },
-    show(at, rooms, fresh) { root.position.set(...at); root.visible = true; pop = 0; pv = 0; mix = fresh ? 1 : 0.3; tx = tz = vx = vz = lx = lz = wx = wz = spin = sq = sv = 0; held = false; const n = max(1, rooms.length); u.uN.value = n; for (let i = 0; i < 3; i++) { const c = COL(rooms[min(i, n - 1)]); u.uC.value[i].set(...c.lit); u.uD.value[i].set(...c.deep).multiplyScalar(1.5); } goal = 0.16 + n * 0.135; lev = fresh ? max(0.04, goal - 0.135) : goal; if (n === 1 && fresh) lev = 0.03; out = 0; },
+    show(at, rooms, fresh) { root.position.set(...at); root.visible = true; pop = 0; pv = 0; mix = fresh ? 1 : 0.3; tx = tz = vx = vz = lx = lz = wx = wz = spin = sq = sv = 0; held = false; const n = max(1, rooms.length); u.uN.value = n; for (let i = 0; i < 5; i++) { const c = COL(rooms[min(i, n - 1)]); u.uC.value[i].set(...c.lit); u.uD.value[i].set(...c.deep).multiplyScalar(1.5); } goal = 0.18 + n * 0.082; lev = fresh ? max(0.04, goal - 0.082) : goal; if (n === 1 && fresh) lev = 0.03; out = 0; },
     hide() { root.visible = false; held = false; },
     near(x, y) { if (!root.visible || pop < 0.6) return false; const a = g.toScreen(root.position.clone().add(V(0, 0.40, 0))), e = g.toScreen(root.position.clone().add(V(0, 0.92, 0))), r = max(30, abs(e.y - a.y)); return hypot((x - a.x) * 1.25, y - a.y) < r; },
     down() { held = true; px = g.ptr.x; py = g.ptr.y; sv += 5; g.SFX.gloop(random()); g.buzz(12); u.uB.value = 1; for (let i = 0; i < 5; i++) g.FX.add(root.position.clone().add(V((random() - 0.5) * 0.3, lev * 0.9, 0.3)), V((random() - 0.5) * 0.3, 0.5 + random() * 0.4, 0.1), 0.10, 1.4, 0xffffff, 3); },
@@ -59,4 +60,15 @@ export function makeJar(g, COL) {
       const n = max(1, Math.ceil(dt * 90)), h = dt / n; for (let i = 0; i < n; i++) { vx += (-tx * 90 - vx * 6) * h; vz += (-tz * 90 - vz * 6) * h; tx += vx * h; tz += vz * h; wx += ((tx * 1.9 - lx) * 70 - wx * 2.6) * h; wz += ((tz * 1.9 - lz) * 70 - wz * 2.6) * h; lx += wx * h; lz += wz * h; sv += (-sq * 200 - sv * 8) * h; sq += sv * h; }
       tx = max(-0.5, min(0.5, tx)); tz = max(-0.4, min(0.4, tz)); lx = max(-0.8, min(0.8, lx)); lz = max(-0.8, min(0.8, lz)); mix = max(0, mix - dt * (held ? 0 : 0.10)); u.uB.value = max(0, u.uB.value - dt * 1.6); spin *= Math.exp(-dt * 0.7); u.uA.value += spin * dt; if (abs(u.uA.value) > 9) u.uA.value -= Math.sign(u.uA.value) * (abs(u.uA.value) - 9) * min(1, dt * 2);
       body.rotation.set(tz * 0.55, 0, -tx * 0.55); const s = max(0.001, pop); root.scale.set(s * (1 + sq * 0.35), s * (1 - sq * 0.35), s * (1 + sq * 0.35)); u.uL.value = lev; u.uS.value.set(lx * 0.9, -lz * 0.9); u.uM.value = mix; root.updateMatrixWorld(true); u.uE.value.copy(g.E.camera.position).applyMatrix4(inv.copy(glass.matrixWorld).invert()); } };
+}
+
+
+// The extra for all five rooms: a golden lucky cat that comes to every ending from then on. It drifts around the dog, follows a finger a little, and a tap makes it spin and throw stars.
+export function makeLucky(g) {
+  const root = new T.Group(), cat = makeCat('gold', 0xffb51f, 0xffef9a), halo = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: glowTex(), color: 0xffc860, transparent: true, opacity: 0.35, depthWrite: false, blending: T.AdditiveBlending })); halo.scale.setScalar(1.5); halo.position.set(0, 0.25, -0.2); cat.scale.setScalar(0.34); root.add(cat, halo); root.visible = false; g.scene.add(root); let T0 = 0, spin = 0, sv = 0, n = 0, wait = 0; const at = V(), to = V();
+  return { root, get on() { return root.visible; },
+    show(delay = 0, around = [0.46, 1.70]) { root.visible = true; T0 = 0; wait = delay; spin = sv = 0; to.set(around[0], 0, around[1]); at.set(3.6, 4.4, 1.2); root.position.copy(at); root.scale.setScalar(0.001); },
+    hide() { root.visible = false; },
+    tap() { if (!root.visible || wait > 0) return false; const a = g.toScreen(root.position.clone().add(V(0, 0.22, 0))); if (hypot(a.x - g.ptr.x, a.y - g.ptr.y) > g.E.h * 0.062) return false; sv += 13; g.SFX.mew(n % 5); [0, 1, 2].forEach(i => g.later(i * 0.07, () => g.SFX.scale(7 + (n % 4) * 2 + i * 2))); n++; g.buzz([10, 30, 10]); for (let i = 0; i < 16; i++) { const w = i / 16 * PI * 2; g.FX.add(root.position.clone().add(V(cos(w) * 0.2, 0.25 + sin(w) * 0.2, 0.2)), V(cos(w) * 1.1, sin(w) * 1.1 + 0.5, 0.2), 0.14, 1.3, i % 2 ? 0xffd34a : 0xfff0b0, 1, 0.9); } return true; },
+    update(dt, t) { if (!root.visible) return; if (wait > 0) { wait -= dt; if (wait <= 0) { g.SFX.chime(4); g.SFX.mew(3); } return; } T0 += dt; const w = T0 * 0.42 + 0.6, P = V(to.x + cos(w) * 1.02, 1.42 + sin(T0 * 0.8) * 0.16, to.z + sin(w) * 0.55 - 0.1), k = 1 - Math.exp(-dt * min(2.4, 0.5 + T0)); at.lerp(P, k); root.position.copy(at); root.scale.setScalar(min(1, T0 * 1.6)); spin += sv * dt; sv *= Math.exp(-dt * 1.7); if (abs(sv) < 0.6) spin += (Math.round(spin / (PI * 2)) * PI * 2 - spin) * min(1, dt * 3); cat.rotation.set(0, spin - sin(w) * 0.35, sin(t * 1.7) * 0.10); halo.material.opacity = 0.30 + 0.08 * sin(t * 2.2); if (random() < dt * (T0 < 2.5 ? 26 : 3)) g.FX.add(at.clone().add(V((random() - 0.5) * 0.3, 0.1 + random() * 0.3, 0)), V(0, -0.12, 0), 0.10, 1.6, 0xffe08a, 1); } };
 }

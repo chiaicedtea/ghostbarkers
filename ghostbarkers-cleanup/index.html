@@ -7,34 +7,38 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14102c">
 <!-- The picture of the last room is fetched before anything else -->
-<script>(function () { var r = 'apartment'; try { r = JSON.parse(localStorage.ghostbarkers_cleanup || '{}').room || r; } catch (e) {} if (['apartment', 'theater', 'garden'].indexOf(r) < 0) r = 'apartment'; var d = false; try { d = !!JSON.parse(localStorage.ghostbarkers_cleanup || '{}').done[r]; } catch (e) {} window.STILL = 'img/' + (d ? 'still-' : 'nap-') + r + (innerWidth > innerHeight ? '-wide' : '') + '.webp?v=14'; var i = window.STILLIMG = new Image(); i.fetchPriority = 'high'; i.src = STILL; })();</script>
-<link rel="stylesheet" href="style.css?v=14">
+<script>(function () { var r = 'apartment'; try { r = JSON.parse(localStorage.ghostbarkers_cleanup || '{}').room || r; } catch (e) {} if (['apartment', 'theater', 'garden', 'station', 'bakery'].indexOf(r) < 0) r = 'apartment'; var d = false; try { d = !!JSON.parse(localStorage.ghostbarkers_cleanup || '{}').done[r]; } catch (e) {} window.STILL = 'img/' + (d ? 'still-' : 'nap-') + r + (innerWidth > innerHeight ? '-wide' : '') + '.webp?v=15'; var i = window.STILLIMG = new Image(); i.fetchPriority = 'high'; i.src = STILL; })();</script>
+<link rel="stylesheet" href="style.css?v=15">
 <!-- Raise ?v= everywhere in this page with every update, so old and new files never mix -->
 <script type="importmap">{ "imports": {
-  "./js/engine.js": "./js/engine.js?v=14", "./js/game.js": "./js/game.js?v=14", "./js/icons.js": "./js/icons.js?v=14", "./js/mesher.js": "./js/mesher.js?v=14",
-  "./js/models.js": "./js/models.js?v=14", "./js/puzzles.js": "./js/puzzles.js?v=14", "./js/kit.js": "./js/kit.js?v=14", "./js/apartment.js": "./js/apartment.js?v=14", "./js/theater.js": "./js/theater.js?v=14", "./js/garden.js": "./js/garden.js?v=14", "./js/head.js": "./js/head.js?v=14", "./js/life.js": "./js/life.js?v=14", "./js/opening.js": "./js/opening.js?v=14", "./js/beam.js": "./js/beam.js?v=14", "./js/fidgets.js": "./js/fidgets.js?v=14", "./js/toys.js": "./js/toys.js?v=14", "./js/finale.js": "./js/finale.js?v=14", "./js/words.js": "./js/words.js?v=14", "./js/slime.js": "./js/slime.js?v=14", "./js/sound.js": "./js/sound.js?v=14"
+  "./js/engine.js": "./js/engine.js?v=15", "./js/game.js": "./js/game.js?v=15", "./js/icons.js": "./js/icons.js?v=15", "./js/mesher.js": "./js/mesher.js?v=15",
+  "./js/models.js": "./js/models.js?v=15", "./js/puzzles.js": "./js/puzzles.js?v=15", "./js/kit.js": "./js/kit.js?v=15", "./js/apartment.js": "./js/apartment.js?v=15", "./js/theater.js": "./js/theater.js?v=15", "./js/garden.js": "./js/garden.js?v=15", "./js/station.js": "./js/station.js?v=15", "./js/bakery.js": "./js/bakery.js?v=15", "./js/tracks.js": "./js/tracks.js?v=15", "./js/icing.js": "./js/icing.js?v=15", "./js/head.js": "./js/head.js?v=15", "./js/life.js": "./js/life.js?v=15", "./js/opening.js": "./js/opening.js?v=15", "./js/beam.js": "./js/beam.js?v=15", "./js/fidgets.js": "./js/fidgets.js?v=15", "./js/toys.js": "./js/toys.js?v=15", "./js/finale.js": "./js/finale.js?v=15", "./js/words.js": "./js/words.js?v=15", "./js/slime.js": "./js/slime.js?v=15", "./js/sound.js": "./js/sound.js?v=15"
 } }</script>
 <link rel="modulepreload" href="vendor/three.min.js">
-<link rel="modulepreload" href="js/engine.js?v=14">
-<link rel="modulepreload" href="js/game.js?v=14">
-<link rel="modulepreload" href="js/icons.js?v=14">
-<link rel="modulepreload" href="js/mesher.js?v=14">
-<link rel="modulepreload" href="js/models.js?v=14">
-<link rel="modulepreload" href="js/puzzles.js?v=14">
-<link rel="modulepreload" href="js/kit.js?v=14">
-<link rel="modulepreload" href="js/apartment.js?v=14">
-<link rel="modulepreload" href="js/theater.js?v=14">
-<link rel="modulepreload" href="js/garden.js?v=14">
-<link rel="modulepreload" href="js/toys.js?v=14">
-<link rel="modulepreload" href="js/beam.js?v=14">
-<link rel="modulepreload" href="js/head.js?v=14">
-<link rel="modulepreload" href="js/life.js?v=14">
-<link rel="modulepreload" href="js/opening.js?v=14">
-<link rel="modulepreload" href="js/fidgets.js?v=14">
-<link rel="modulepreload" href="js/finale.js?v=14">
-<link rel="modulepreload" href="js/words.js?v=14">
-<link rel="modulepreload" href="js/slime.js?v=14">
-<link rel="modulepreload" href="js/sound.js?v=14">
+<link rel="modulepreload" href="js/engine.js?v=15">
+<link rel="modulepreload" href="js/game.js?v=15">
+<link rel="modulepreload" href="js/icons.js?v=15">
+<link rel="modulepreload" href="js/mesher.js?v=15">
+<link rel="modulepreload" href="js/models.js?v=15">
+<link rel="modulepreload" href="js/puzzles.js?v=15">
+<link rel="modulepreload" href="js/kit.js?v=15">
+<link rel="modulepreload" href="js/apartment.js?v=15">
+<link rel="modulepreload" href="js/theater.js?v=15">
+<link rel="modulepreload" href="js/garden.js?v=15">
+<link rel="modulepreload" href="js/station.js?v=15">
+<link rel="modulepreload" href="js/bakery.js?v=15">
+<link rel="modulepreload" href="js/tracks.js?v=15">
+<link rel="modulepreload" href="js/icing.js?v=15">
+<link rel="modulepreload" href="js/toys.js?v=15">
+<link rel="modulepreload" href="js/beam.js?v=15">
+<link rel="modulepreload" href="js/head.js?v=15">
+<link rel="modulepreload" href="js/life.js?v=15">
+<link rel="modulepreload" href="js/opening.js?v=15">
+<link rel="modulepreload" href="js/fidgets.js?v=15">
+<link rel="modulepreload" href="js/finale.js?v=15">
+<link rel="modulepreload" href="js/words.js?v=15">
+<link rel="modulepreload" href="js/slime.js?v=15">
+<link rel="modulepreload" href="js/sound.js?v=15">
 </head>
 <body class="title boot">
 <script>/* a tap before the game has loaded already allows the music */ (function () { var K = ['pointerup', 'touchend', 'click', 'keydown'], A = window.AudioContext || window.webkitAudioContext; function f() { if (!window.AC && A) window.AC = new A(); if (window.AC && AC.state !== 'running') AC.resume(); K.forEach(function (k) { removeEventListener(k, f, true); }); } window.EARLY = f; A && K.forEach(function (k) { addEventListener(k, f, true); }); })();</script>

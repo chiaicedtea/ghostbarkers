@@ -13,7 +13,15 @@ const SONGS = {
   // morning air: plucked notes like a thumb piano, long quiet chords
   garden: { bpm: 63, n: 16, pluck: true,
     ch: [[60, 64, 67, 74], [57, 64, 67, 72], [53, 60, 64, 69], [55, 62, 67, 72], [52, 59, 67, 74], [53, 60, 64, 67], [57, 60, 64, 71], [55, 60, 62, 67]], bass: [48, 45, 41, 43, 40, 41, 45, 43],
-    tune: [{ 0: 76, 6: 79, 10: 81 }, { 2: 79, 8: 76 }, { 0: 72, 6: 76, 10: 77 }, { 2: 74, 8: 67 }, { 0: 79, 6: 83, 10: 81 }, { 2: 79, 8: 76 }, { 0: 72, 4: 74, 8: 76 }, { 0: 74 }] } };
+    tune: [{ 0: 76, 6: 79, 10: 81 }, { 2: 79, 8: 76 }, { 0: 72, 6: 76, 10: 77 }, { 2: 74, 8: 67 }, { 0: 79, 6: 83, 10: 81 }, { 2: 79, 8: 76 }, { 0: 72, 4: 74, 8: 76 }, { 0: 74 }] },
+  // a late platform: a double bass walks up and down under soft vibes
+  station: { bpm: 84, n: 16, walk: true,
+    ch: [[50, 60, 65, 69, 76], [55, 59, 65, 69, 76], [48, 59, 64, 67, 74], [57, 60, 64, 67, 71], [50, 60, 65, 69, 72], [52, 59, 62, 67, 74], [53, 57, 64, 67, 72], [55, 60, 65, 69, 74]], bass: [38, 43, 36, 45, 38, 40, 41, 43], step: [[0, 3, 7, 5], [0, 4, 7, 2], [0, 4, 7, 9], [0, 3, 7, -2], [0, 3, 7, 9], [0, 3, 7, 5], [0, 4, 7, 4], [0, 2, 5, 7]],
+    tune: [{ 0: 77, 6: 76, 10: 72 }, { 2: 74, 8: 71 }, { 0: 72, 3: 74, 6: 76, 10: 79 }, { 4: 76 }, { 0: 81, 6: 79, 10: 77 }, { 2: 79, 8: 74 }, { 0: 76, 3: 77, 6: 76, 10: 72 }, { 2: 74 }] },
+  // a small guitar that sways, for warm ovens and a snowy street
+  bakery: { bpm: 96, n: 16, bossa: true,
+    ch: [[60, 64, 67, 71], [57, 60, 64, 67], [62, 65, 69, 72], [59, 62, 65, 67], [64, 67, 71, 74], [57, 60, 67, 69], [53, 57, 60, 64], [55, 59, 62, 65]], bass: [36, 45, 38, 43, 40, 45, 41, 43],
+    tune: [{ 0: 79, 4: 76, 7: 79, 10: 83 }, { 0: 81, 6: 76 }, { 2: 77, 5: 81, 8: 84, 12: 81 }, { 0: 79 }, { 0: 83, 4: 79, 7: 76, 10: 79 }, { 0: 76, 6: 72, 10: 74 }, { 2: 72, 5: 76, 8: 81, 12: 79 }, { 0: 74, 8: 71 }] } };
 export class Sound {
   constructor() { this.muted = false; this.layer = 0; this.step = 0; this.tune('apartment'); }
   init() {
@@ -47,10 +55,14 @@ export class Sound {
   tune(id) { this.fun = 0; this.song = SONGS[id] || SONGS.apartment; this.bpm = this.song.bpm; this.step = 0; this.amb = {}; if (this.c) ['fire', 'brook'].forEach(k => this.to(this[k].v.gain, 0, 0.3)); }
   play(s, t, d) { const S = this.song, n = S.n, k = s % n, bar = (s / n | 0) % S.ch.length, c = S.ch[bar], L = this.layer, h = () => (Math.random() - 0.5) * 0.018, tn = S.tune[bar][k];
     if (S.waltz) { if (k === 0) this.keys(c[0], t + 0.01, 2.6, 0.10); if (k === 4 || k === 8) c.slice(1).forEach((m, i) => this.keys(m, t + i * 0.018 + 0.01, 1.3, k === 4 ? 0.058 : 0.046)); }
+    else if (S.walk) { if (k === 0 || k === 10) c.slice(1).forEach((m, i) => { const v = k ? 0.026 : 0.044; this.note('sine', m, t + i * 0.03 + 0.01, k ? 1.4 : 3.4, v, this.mus, 0.02); this.note('sine', m + 12, t + i * 0.03 + 0.01, 0.8, v * 0.35, this.mus, 0.004); }); }
+    else if (S.bossa) { if (k === 0 || k === 3 || k === 6 || k === 10 || k === 13) c.forEach((m, i) => { this.note('triangle', m, t + i * 0.012 + h() + 0.01, k ? 0.42 : 0.9, k ? 0.034 : 0.048, this.mus, 0.004); this.note('sine', m + 12, t + i * 0.012 + 0.01, 0.16, 0.012, this.mus, 0.002); }); }
     else if (S.pluck) { if (k === 0) c.forEach((m, i) => { this.note('sine', m, t + i * 0.05, 4.4, 0.055, this.mus, 0.5); this.note('triangle', m - 12, t, 4.2, 0.020, this.mus, 0.9); }); }
     else { if (k === 0) c.forEach((m, i) => this.keys(m, t + i * 0.022 + h() + 0.01, 3.2, i ? 0.075 : 0.10)); if (k === 10) c.slice(1, 4).forEach((m, i) => this.keys(m, t + i * 0.015, 1.4, 0.04)); }
-    if (L > 0) { if (S.kit && (k === 0 || k === 7 || k === 10)) this.note('triangle', S.bass[bar] + (k === 10 ? 7 : 0), t, k ? 0.5 : 1.1, 0.24, this.mus, 0.02); if (!S.kit && k === 0) this.note('triangle', S.bass[bar], t, S.waltz ? 1.5 : 3.4, 0.20, this.mus, 0.03); }
+    if (L > 0) { if (S.walk) { if (k % 4 === 0) { this.note('triangle', S.bass[bar] + S.step[bar][k / 4], t + h() + 0.01, 0.62, 0.22, this.mus, 0.012); } } else if (S.bossa) { if (k === 0 || k === 6 || k === 8 || k === 14) this.note('triangle', S.bass[bar] + (k === 6 || k === 8 ? 7 : 0), t, k === 0 || k === 8 ? 0.7 : 0.25, 0.20, this.mus, 0.014); } else if (S.kit && (k === 0 || k === 7 || k === 10)) this.note('triangle', S.bass[bar] + (k === 10 ? 7 : 0), t, k ? 0.5 : 1.1, 0.24, this.mus, 0.02); else if (k === 0) this.note('triangle', S.bass[bar], t, S.waltz ? 1.5 : 3.4, 0.20, this.mus, 0.03); }
     if (L > 1) { if (S.kit) { if (k === 0 || k === 9) this.note('sine', 45, t, 0.22, 0.34, this.mus, 0.005, 28); if (k === 4 || k === 12) this.puff(t, 0.20, 0.085, 'bandpass', 1700, 0.6, this.mus); if (k % 2 === 0) this.puff(t, 0.05, k % 4 ? 0.032 : 0.018, 'highpass', 6500, 0.6, this.mus); }
+      if (S.walk) { if (k % 4 === 0) this.puff(t, 0.24, 0.030, 'bandpass', 3000, 0.4, this.mus); if (k % 8 === 4 || k % 8 === 7) this.puff(t, 0.05, 0.026, 'highpass', 6000, 0.6, this.mus); }
+      if (S.bossa) { this.puff(t, 0.035, k % 4 === 2 ? 0.026 : 0.011, 'highpass', 5500, 0.6, this.mus); if ([0, 3, 6, 10, 12].includes(k)) this.note('sine', 79, t, 0.05, 0.016, this.mus, 0.002); }
       if (S.waltz && (k === 4 || k === 8)) this.puff(t, 0.22, 0.045, 'bandpass', 2400, 0.5, this.mus);
       if (S.pluck && k % 2 === 0) { const m = c[[0, 2, 1, 3, 2, 1, 3, 2][k >> 1]] + 12; this.note('sine', m, t + h() + 0.01, 0.9, 0.060, this.mus, 0.004); this.note('sine', m + 28, t, 0.10, 0.012, this.mus, 0.002); } }
     if (L > 2 && tn) { const m = tn + 12; this.note('sine', m, t + h() + 0.01, 1.3, 0.075); this.note('sine', m + 19, t, 0.35, 0.014); this.note('sine', m + 0.06, t + 0.01, 1.0, 0.03); }
@@ -83,6 +95,7 @@ export class Sound {
   // ---- Fidgets: short, dry and soft, so they stay pleasant the hundredth time ----
   click(p = 0) { this.puff(this.t, 0.022, 0.20, 'bandpass', 2300 + p * 130, 3); this.note('sine', 62 + p, this.t, 0.055, 0.10, this.sfx, 0.002, 58 + p); }
   clunk() { this.note('sine', 43, this.t, 0.22, 0.42, this.sfx, 0.003, 36); this.puff(this.t, 0.06, 0.22, 'bandpass', 900, 1.4); this.puff(this.t + 0.045, 0.04, 0.12, 'bandpass', 2100, 2.4); }
+  horn() { [0, 0.34].forEach((d, n) => [60, 64, 67, 69].forEach(m => { this.note('triangle', m, this.t + d, n ? 0.9 : 0.26, 0.055, this.sfx, 0.03); this.note('sine', m - 12, this.t + d, n ? 0.9 : 0.26, 0.05, this.sfx, 0.03); })); }   // a soft train horn
   whoosh() { this.puff(this.t, 0.9, 0.12, 'bandpass', 400, 1.1, this.sfx, 2400); }
   boing(k = 0) { this.note('sine', 52 + k * 5, this.t, 0.30, 0.20, this.sfx, 0.004, 64 + k * 5); this.note('sine', 64 + k * 5, this.t + 0.09, 0.26, 0.10, this.sfx, 0.01, 57 + k * 5); }
   squish() { this.puff(this.t, 0.20, 0.13, 'lowpass', 900, 1, this.sfx, 240); this.note('sine', 50 + Math.random() * 4, this.t, 0.16, 0.12, this.sfx, 0.01, 43); }

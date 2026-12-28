@@ -11,6 +11,8 @@ export const GOOS = {
   apartment: { deep: [0.006, 0.20, 0.22], lit: [0.07, 0.66, 0.42], edge: [0.45, 0.34, 0.92], speck: [0.75, 1, 0.45] },
   theater: { deep: [0.20, 0.010, 0.14], lit: [0.92, 0.20, 0.52], edge: [0.55, 0.45, 1.0], speck: [1.0, 0.62, 0.75] },
   garden: { deep: [0.07, 0.03, 0.34], lit: [0.34, 0.24, 0.90], edge: [1.0, 0.50, 0.85], speck: [0.70, 0.85, 1.0] },
+  station: { deep: [0.10, 0.17, 0.005], lit: [0.62, 0.78, 0.05], edge: [0.35, 0.85, 0.75], speck: [1.0, 1.0, 0.62] },
+  bakery: { deep: [0.02, 0.12, 0.36], lit: [0.10, 0.60, 0.92], edge: [0.75, 0.50, 1.0], speck: [0.75, 0.95, 1.0] },
 };
 export const setGoo = g => { GOO.uGd.value.set(...g.deep); GOO.uGl.value.set(...g.lit); GOO.uGe.value.set(...g.edge); GOO.uGs.value.set(...g.speck); };
 const GN = `uniform vec3 uGd,uGl,uGe,uGs,uBc; uniform vec4 uBm;
