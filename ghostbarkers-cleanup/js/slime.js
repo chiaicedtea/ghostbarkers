@@ -6,6 +6,7 @@ import { U } from './engine.js';
 // Colours of the slime, set by each room
 export const GOO = { uGd: { value: new T.Vector3(0.006, 0.20, 0.22) }, uGl: { value: new T.Vector3(0.07, 0.66, 0.42) }, uGe: { value: new T.Vector3(0.45, 0.34, 0.92) }, uGs: { value: new T.Vector3(0.75, 1, 0.45) },
   uBm: { value: new T.Vector4(0, 0, 0, 0) }, uBc: { value: new T.Vector3(1, 1, 1) },   // light of the proton beam: where it touches, how strong, its colour
+  uLf: { value: 0 },   // near the end: how strongly the last slime glows
   uRp: { value: new T.Vector4(0, 0, 0, 0) } };   // the wobble that follows the beam: where, how strong
 export const GOOS = {
   apartment: { deep: [0.006, 0.20, 0.22], lit: [0.07, 0.66, 0.42], edge: [0.45, 0.34, 0.92], speck: [0.75, 1, 0.45] },
@@ -15,7 +16,7 @@ export const GOOS = {
   bakery: { deep: [0.02, 0.12, 0.36], lit: [0.10, 0.60, 0.92], edge: [0.75, 0.50, 1.0], speck: [0.75, 0.95, 1.0] },
 };
 export const setGoo = g => { GOO.uGd.value.set(...g.deep); GOO.uGl.value.set(...g.lit); GOO.uGe.value.set(...g.edge); GOO.uGs.value.set(...g.speck); };
-const GN = `uniform vec3 uGd,uGl,uGe,uGs,uBc; uniform vec4 uBm;
+const GN = `uniform vec3 uGd,uGl,uGe,uGs,uBc; uniform vec4 uBm; uniform float uLf;
 float beamAt(vec3 p){ vec3 d=p-uBm.xyz; return uBm.w*exp(-dot(d,d)*1.7); }
 float gh(vec3 p){ p=fract(p*vec3(.1031,.11369,.13787)); p+=dot(p,p.yzx+19.19); return fract((p.x+p.y)*p.z); }
 float gn(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -26,6 +27,7 @@ vec3 goo(vec3 N,vec3 V,float h,vec3 p){ float nv=max(dot(N,V),0.), f=pow(1.-nv,2
   c+=uGs*pow(gn(p*3.1-vec3(0.,uGT*.2,0.)),5.)*.75;
   vec3 L=normalize(vec3(-.35,.75,.55)), H=normalize(L+V); float s=max(dot(N,H),0.); c*=.62+.45*max(dot(N,L),0.); c+=vec3(1.,1.,.95)*(pow(s,70.)*1.6+pow(s,14.)*.16)+vec3(1.,.72,.95)*f*.22;
   float bl=beamAt(p); c+=(uGl*1.1+uBc*.35)*bl*(.45+.75*sw);
+  if(uLf>.004){ float pu=.62+.38*sin(uGT*2.6-p.y*2.+p.x*1.3); c=mix(c,c*1.10+uGl*.16+vec3(.05,.03,.0),uLf*pu*.8); c+=vec3(1.,.72,.28)*pow(1.-nv,2.2)*uLf*pu*1.1; }   // the last bits glow, with a golden edge
   return c; }`;
 
 const max01 = v => Math.max(0, Math.min(1, v));
@@ -54,6 +56,9 @@ export class Slime {
   fade(u, v, r) { this.fades.push([u, v, r, 1]); if (this.sleepy) this.rouse(u, v, r * 1.7); }
   // Lets go of specks: patches smaller than `most` dots that are cut off from the rest
   crumbs(most) { const { w, m } = this, n = m.length, seen = this.seen ||= new Uint8Array(n), st = []; seen.fill(0); for (let i = 0; i < n; i++) { if (seen[i] || m[i] <= 0.35) continue; const all = [i]; seen[i] = 1; st.push(i); while (st.length) { const c = st.pop(), x = c % w; for (const q of [x ? c - 1 : -1, x < w - 1 ? c + 1 : -1, c - w, c + w]) if (q >= 0 && q < n && !seen[q] && m[q] > 0.35) { seen[q] = 1; st.push(q); all.push(q); } } if (all.length < most) { const c = all[all.length >> 1]; this.fades.push([(c % w + 0.5) / w, ((c / w | 0) + 0.5) / this.h, 0.022, 0.8]); } } }
+  // The patches that are left, each with a point that really has slime on it, and its size
+  patches(least) { const { w, h, m } = this, n = m.length, seen = this.seen ||= new Uint8Array(n), st = [], out = []; seen.fill(0); for (let i = 0; i < n; i++) { if (seen[i] || m[i] <= 0.35) continue; const all = [i]; let sx = 0, sy = 0; seen[i] = 1; st.push(i); while (st.length) { const c = st.pop(), x = c % w; sx += x; sy += c / w | 0; for (const q of [x ? c - 1 : -1, x < w - 1 ? c + 1 : -1, c - w, c + w]) if (q >= 0 && q < n && !seen[q] && m[q] > 0.35) { seen[q] = 1; st.push(q); all.push(q); } }
+      if (all.length < least) continue; sx /= all.length; sy /= all.length; let b = i, bd = 1e9; for (const c of all) { const d = Math.hypot(c % w - sx, (c / w | 0) - sy); if (d < bd) { bd = d; b = c; } } out.push({ u: (b % w + 0.5) / w, v: ((b / w | 0) + 0.5) / h, r: Math.sqrt(all.length / Math.PI) / h, n: all.length }); } return out; }
   clear() { this.fades.push([0.5, 0.5, 2, 1.2]); }
   share() { let a = 0; const m = this.m; for (let i = 0; i < m.length; i++) if (m[i] > 0.35) a++; return a / this.total; }
   // Leave slime only where this screen can show it. lim: half the visible width, hi and lo: top and bottom, all at distance 1
@@ -75,7 +80,7 @@ export class Slime {
           outgoingLight*=1.-.5*smoothstep(.14,.30,h);
           if(k>0.){ vec2 e=uSlP*2.; float gx=texture2D(uSlT,u+vec2(e.x,0.)).r-texture2D(uSlT,u-vec2(e.x,0.)).r, gy=texture2D(uSlT,u+vec2(0.,e.y)).r-texture2D(uSlT,u-vec2(0.,e.y)).r; float ed=1.-smoothstep(.33,.52,h);
             vec3 b=vec3(gn(vSw*4.3+7.)-.5,gn(vSw*4.3+31.)-.5,0.), N=normalize(normalize(normal)+vec3(-gx,-gy,0.)*(2.2+ed*5.)+b*1.1);
-            outgoingLight=mix(outgoingLight*vec3(.55,1.05,.9),goo(N,normalize(vViewPosition),h,vSw),k*(.70+.28*smoothstep(.45,.85,h))); } }
+            outgoingLight=mix(outgoingLight*vec3(.55,1.05,.9),goo(N,normalize(vViewPosition),h,vSw)+vec3(1.,.74,.30)*ed*ed*uLf*(.50+.35*sin(uGT*2.6-vSw.y*2.+vSw.x*1.3)),k*(.70+.28*smoothstep(.45,.85,h))); } }
           if(fresh>.01){ float s=pow(gn(vSw*21.+vec3(0.,0.,uGT*1.6)),7.)*fresh; outgoingLight+=(outgoingLight*.55+vec3(.10,.075,.035))*fresh*fresh+vec3(1.,.86,.58)*s*2.6; } } }
         if(uBm.w>.01) outgoingLight+=(outgoingLight*1.5+uBc*.05)*beamAt(vSw);
         #include <opaque_fragment>`); };

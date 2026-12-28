@@ -7,38 +7,39 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14102c">
 <!-- The picture of the last room is fetched before anything else -->
-<script>(function () { var r = 'apartment'; try { r = JSON.parse(localStorage.ghostbarkers_cleanup || '{}').room || r; } catch (e) {} if (['apartment', 'theater', 'garden', 'station', 'bakery'].indexOf(r) < 0) r = 'apartment'; var d = false; try { d = !!JSON.parse(localStorage.ghostbarkers_cleanup || '{}').done[r]; } catch (e) {} window.STILL = 'img/' + (d ? 'still-' : 'nap-') + r + (innerWidth > innerHeight ? '-wide' : '') + '.webp?v=16'; var i = window.STILLIMG = new Image(); i.fetchPriority = 'high'; i.src = STILL; })();</script>
-<link rel="stylesheet" href="style.css?v=16">
+<script>(function () { var r = 'apartment'; try { r = JSON.parse(localStorage.ghostbarkers_cleanup || '{}').room || r; } catch (e) {} if (['apartment', 'theater', 'garden', 'station', 'bakery'].indexOf(r) < 0) r = 'apartment'; var d = false; try { d = !!JSON.parse(localStorage.ghostbarkers_cleanup || '{}').done[r]; } catch (e) {} window.STILL = 'img/' + (d ? 'still-' : 'nap-') + r + (innerWidth > innerHeight ? '-wide' : '') + '.webp?v=17'; var i = window.STILLIMG = new Image(); i.fetchPriority = 'high'; i.src = STILL; })();</script>
+<link rel="stylesheet" href="style.css?v=17">
 <!-- Raise ?v= everywhere in this page with every update, so old and new files never mix -->
 <script type="importmap">{ "imports": {
-  "./js/engine.js": "./js/engine.js?v=16", "./js/game.js": "./js/game.js?v=16", "./js/icons.js": "./js/icons.js?v=16", "./js/mesher.js": "./js/mesher.js?v=16",
-  "./js/models.js": "./js/models.js?v=16", "./js/puzzles.js": "./js/puzzles.js?v=16", "./js/kit.js": "./js/kit.js?v=16", "./js/apartment.js": "./js/apartment.js?v=16", "./js/theater.js": "./js/theater.js?v=16", "./js/garden.js": "./js/garden.js?v=16", "./js/station.js": "./js/station.js?v=16", "./js/bakery.js": "./js/bakery.js?v=16", "./js/tracks.js": "./js/tracks.js?v=16", "./js/icing.js": "./js/icing.js?v=16", "./js/head.js": "./js/head.js?v=16", "./js/life.js": "./js/life.js?v=16", "./js/opening.js": "./js/opening.js?v=16", "./js/beam.js": "./js/beam.js?v=16", "./js/fidgets.js": "./js/fidgets.js?v=16", "./js/toys.js": "./js/toys.js?v=16", "./js/finale.js": "./js/finale.js?v=16", "./js/words.js": "./js/words.js?v=16", "./js/slime.js": "./js/slime.js?v=16", "./js/sound.js": "./js/sound.js?v=16"
+  "./js/engine.js": "./js/engine.js?v=17", "./js/game.js": "./js/game.js?v=17", "./js/icons.js": "./js/icons.js?v=17", "./js/mesher.js": "./js/mesher.js?v=17",
+  "./js/models.js": "./js/models.js?v=17", "./js/puzzles.js": "./js/puzzles.js?v=17", "./js/kit.js": "./js/kit.js?v=17", "./js/apartment.js": "./js/apartment.js?v=17", "./js/theater.js": "./js/theater.js?v=17", "./js/garden.js": "./js/garden.js?v=17", "./js/station.js": "./js/station.js?v=17", "./js/bakery.js": "./js/bakery.js?v=17", "./js/tracks.js": "./js/tracks.js?v=17", "./js/icing.js": "./js/icing.js?v=17", "./js/head.js": "./js/head.js?v=17", "./js/life.js": "./js/life.js?v=17", "./js/opening.js": "./js/opening.js?v=17", "./js/beam.js": "./js/beam.js?v=17", "./js/fidgets.js": "./js/fidgets.js?v=17", "./js/left.js": "./js/left.js?v=17", "./js/toys.js": "./js/toys.js?v=17", "./js/finale.js": "./js/finale.js?v=17", "./js/words.js": "./js/words.js?v=17", "./js/slime.js": "./js/slime.js?v=17", "./js/sound.js": "./js/sound.js?v=17"
 } }</script>
 <link rel="modulepreload" href="vendor/three.min.js">
-<link rel="modulepreload" href="js/engine.js?v=16">
-<link rel="modulepreload" href="js/game.js?v=16">
-<link rel="modulepreload" href="js/icons.js?v=16">
-<link rel="modulepreload" href="js/mesher.js?v=16">
-<link rel="modulepreload" href="js/models.js?v=16">
-<link rel="modulepreload" href="js/puzzles.js?v=16">
-<link rel="modulepreload" href="js/kit.js?v=16">
-<link rel="modulepreload" href="js/apartment.js?v=16">
-<link rel="modulepreload" href="js/theater.js?v=16">
-<link rel="modulepreload" href="js/garden.js?v=16">
-<link rel="modulepreload" href="js/station.js?v=16">
-<link rel="modulepreload" href="js/bakery.js?v=16">
-<link rel="modulepreload" href="js/tracks.js?v=16">
-<link rel="modulepreload" href="js/icing.js?v=16">
-<link rel="modulepreload" href="js/toys.js?v=16">
-<link rel="modulepreload" href="js/beam.js?v=16">
-<link rel="modulepreload" href="js/head.js?v=16">
-<link rel="modulepreload" href="js/life.js?v=16">
-<link rel="modulepreload" href="js/opening.js?v=16">
-<link rel="modulepreload" href="js/fidgets.js?v=16">
-<link rel="modulepreload" href="js/finale.js?v=16">
-<link rel="modulepreload" href="js/words.js?v=16">
-<link rel="modulepreload" href="js/slime.js?v=16">
-<link rel="modulepreload" href="js/sound.js?v=16">
+<link rel="modulepreload" href="js/engine.js?v=17">
+<link rel="modulepreload" href="js/game.js?v=17">
+<link rel="modulepreload" href="js/icons.js?v=17">
+<link rel="modulepreload" href="js/mesher.js?v=17">
+<link rel="modulepreload" href="js/models.js?v=17">
+<link rel="modulepreload" href="js/puzzles.js?v=17">
+<link rel="modulepreload" href="js/kit.js?v=17">
+<link rel="modulepreload" href="js/apartment.js?v=17">
+<link rel="modulepreload" href="js/theater.js?v=17">
+<link rel="modulepreload" href="js/garden.js?v=17">
+<link rel="modulepreload" href="js/station.js?v=17">
+<link rel="modulepreload" href="js/bakery.js?v=17">
+<link rel="modulepreload" href="js/tracks.js?v=17">
+<link rel="modulepreload" href="js/icing.js?v=17">
+<link rel="modulepreload" href="js/toys.js?v=17">
+<link rel="modulepreload" href="js/beam.js?v=17">
+<link rel="modulepreload" href="js/head.js?v=17">
+<link rel="modulepreload" href="js/life.js?v=17">
+<link rel="modulepreload" href="js/opening.js?v=17">
+<link rel="modulepreload" href="js/fidgets.js?v=17">
+<link rel="modulepreload" href="js/left.js?v=17">
+<link rel="modulepreload" href="js/finale.js?v=17">
+<link rel="modulepreload" href="js/words.js?v=17">
+<link rel="modulepreload" href="js/slime.js?v=17">
+<link rel="modulepreload" href="js/sound.js?v=17">
 </head>
 <body class="title boot">
 <script>/* a tap before the game has loaded already allows the music */ (function () { var K = ['pointerup', 'touchend', 'click', 'keydown'], A = window.AudioContext || window.webkitAudioContext; function f() { if (!window.AC && A) window.AC = new A({ latencyHint: matchMedia('(pointer: coarse)').matches ? 0.12 : 'interactive' }); if (window.AC && AC.state !== 'running') AC.resume(); K.forEach(function (k) { removeEventListener(k, f, true); }); } window.EARLY = f; A && K.forEach(function (k) { addEventListener(k, f, true); }); })();</script>
@@ -50,7 +51,7 @@
 <nav id="nav"><button id="home" class="soft" data-i="home" aria-label="Back to the rooms"><span></span></button><button id="ask" class="soft" data-i="ask" aria-label="How to play"></button></nav>
 <button id="album" class="soft" data-i="cards" aria-label="Photo cards"><b></b></button>
 <div id="tip" role="status"></div>
-<div id="hud"><div id="ghosts" aria-label="Cat ghosts found"></div><div id="count" role="status"></div><div id="bar"><span></span><i><u></u></i></div></div>
+<div id="hud"><div id="ghosts" aria-label="Cat ghosts found"></div><div id="count" role="status"></div><div id="bar"><span></span><i><u></u></i><div id="few"></div></div></div>
 <div id="hint" aria-hidden="true"><b data-i="paw"></b></div>
 <div id="title">
   <h1><span>Ghost</span><span>barkers</span></h1>
