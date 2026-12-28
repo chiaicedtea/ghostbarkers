@@ -16,7 +16,7 @@ export function makeLeft(g) {
     // room: the slime. share: how much is left. lumps: loose lumps that are left, as {u, v, r}. dry: seconds since the player last hit any
     update(dt, room, share, lumps, dry, on) {
       if (on && (wait -= dt) < 0) { wait = 0.3; list = [];
-        if (share < 0.45) { const all = room.patches(45).concat(lumps.map(l => ({ u: l.u, v: l.v, r: l.r, n: 400 }))).sort((a, b) => b.n - a.n); all.forEach(p => { const near = list.find(q => hypot((q.u - p.u) * room.asp, q.v - p.v) < GAP + (q.r + p.r) * 0.5); if (near) { near.n += p.n; near.r = max(near.r, p.r); } else list.push({ ...p }); }); }
+        if (share < 0.45) { const all = room.patches(45, share < 0.30 ? 0.12 : 0).concat(lumps.map(l => ({ u: l.u, v: l.v, r: l.r, n: 400 }))).sort((a, b) => b.n - a.n); all.forEach(p => { const near = list.find(q => hypot((q.u - p.u) * room.asp, q.v - p.v) < GAP + (q.r + p.r) * 0.5); if (near) { near.n += p.n; near.r = max(near.r, p.r); } else list.push({ ...p }); }); }
         // a patch wiped through the middle is two for a moment: only count up when it stays that way
         const n = share < 0.30 && list.length <= FEW ? list.length : 0; if (n > shown && shown) { if ((more += 0.3) > 1.4) { shown = n; more = 0; } } else { shown = n; more = 0; } }
       if (!on) list = [];
