@@ -50,6 +50,8 @@ export class Slime {
   wipe(u, v, r, k) { let got = 0; const m = this.m; this.each(u, v, r, (i, d) => { if (m[i] > 0) { const q = Math.min(m[i], k * (1 - d * d) * (1.15 - d * 0.3)); if (m[i] > 0.3 && m[i] - q <= 0.3) { this.fr[i] = 1; this.glow = 1.4; } m[i] -= q; got += q; } }); if (this.sleepy) this.rouse(u, v, r * 2.1); this.dirty = true; return got; }
   left(u, v, r) { let a = 0, n = 0; this.each(u, v, r, i => { if (this.start[i] > 0.35) { n++; if (this.m[i] > 0.35) a++; } }); return n ? a / n : 0; }
   fade(u, v, r) { this.fades.push([u, v, r, 1]); if (this.sleepy) this.rouse(u, v, r * 1.7); }
+  // Lets go of specks: patches smaller than `most` dots that are cut off from the rest
+  crumbs(most) { const { w, m } = this, n = m.length, seen = this.seen ||= new Uint8Array(n), st = []; seen.fill(0); for (let i = 0; i < n; i++) { if (seen[i] || m[i] <= 0.35) continue; const all = [i]; seen[i] = 1; st.push(i); while (st.length) { const c = st.pop(), x = c % w; for (const q of [x ? c - 1 : -1, x < w - 1 ? c + 1 : -1, c - w, c + w]) if (q >= 0 && q < n && !seen[q] && m[q] > 0.35) { seen[q] = 1; st.push(q); all.push(q); } } if (all.length < most) { const c = all[all.length >> 1]; this.fades.push([(c % w + 0.5) / w, ((c / w | 0) + 0.5) / this.h, 0.022, 0.8]); } } }
   clear() { this.fades.push([0.5, 0.5, 2, 1.2]); }
   share() { let a = 0; const m = this.m; for (let i = 0; i < m.length; i++) if (m[i] > 0.35) a++; return a / this.total; }
   // Leave slime only where this screen can show it. lim: half the visible width, hi and lo: top and bottom, all at distance 1
