@@ -5,7 +5,8 @@ import { U } from './engine.js';
 
 // Colours of the slime, set by each room
 export const GOO = { uGd: { value: new T.Vector3(0.006, 0.20, 0.22) }, uGl: { value: new T.Vector3(0.07, 0.66, 0.42) }, uGe: { value: new T.Vector3(0.45, 0.34, 0.92) }, uGs: { value: new T.Vector3(0.75, 1, 0.45) },
-  uBm: { value: new T.Vector4(0, 0, 0, 0) }, uBc: { value: new T.Vector3(1, 1, 1) } };   // light of the proton beam: where it touches, how strong, its colour
+  uBm: { value: new T.Vector4(0, 0, 0, 0) }, uBc: { value: new T.Vector3(1, 1, 1) },   // light of the proton beam: where it touches, how strong, its colour
+  uRp: { value: new T.Vector4(0, 0, 0, 0) } };   // the wobble that follows the beam: where, how strong
 export const GOOS = {
   apartment: { deep: [0.006, 0.20, 0.22], lit: [0.07, 0.66, 0.42], edge: [0.45, 0.34, 0.92], speck: [0.75, 1, 0.45] },
   theater: { deep: [0.20, 0.010, 0.14], lit: [0.92, 0.20, 0.52], edge: [0.55, 0.45, 1.0], speck: [1.0, 0.62, 0.75] },
@@ -58,7 +59,7 @@ export class Slime {
     const old = mat.onBeforeCompile, key = mat.customProgramCacheKey.bind(mat)(), me = this;
     mat.onBeforeCompile = function (sh, r) { old.call(this, sh, r); Object.assign(sh.uniforms, me.u);
       sh.vertexShader = 'uniform mat4 uSlM; varying vec4 vSl; varying vec3 vSw;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 q=modelMatrix*vec4(transformed,1.); vSw=q.xyz; vSl=uSlM*q; }');
-      sh.fragmentShader = 'uniform sampler2D uSlT; uniform vec2 uSlP; uniform float uGT; varying vec4 vSl; varying vec3 vSw;\n' + GN + sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec2 u=vSl.xy/vSl.w*.5+.5;
+      sh.fragmentShader = 'uniform sampler2D uSlT; uniform vec2 uSlP; uniform float uGT; uniform vec4 uRp; varying vec4 vSl; varying vec3 vSw;\n' + GN + sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec2 u=vSl.xy/vSl.w*.5+.5; if(uRp.w>.0004){ vec3 rd=vSw-uRp.xyz; u+=uRp.w*exp(-dot(rd,rd)*.8)*vec2(sin(vSw.y*6.+uGT*9.),cos(vSw.x*6.-uGT*8.)); }
         if(vSl.w>0.&&u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){ vec2 mf=texture2D(uSlT,u).rg; float m=mf.x, fresh=mf.y; if(m>.08){ float a=gn(vSw*5.5), h=m+(a-.5)*.22+(gn(vSw*17.)-.5)*.07, k=smoothstep(.29,.36,h);
           outgoingLight*=1.-.5*smoothstep(.14,.30,h);
           if(k>0.){ vec2 e=uSlP*2.; float gx=texture2D(uSlT,u+vec2(e.x,0.)).r-texture2D(uSlT,u-vec2(e.x,0.)).r, gy=texture2D(uSlT,u+vec2(0.,e.y)).r-texture2D(uSlT,u-vec2(0.,e.y)).r; float ed=1.-smoothstep(.33,.52,h);
