@@ -7,32 +7,32 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14102c">
 <!-- The picture of the last room is fetched before anything else -->
-<script>(function () { var r = 'apartment'; try { r = JSON.parse(localStorage.ghostbarkers_cleanup || '{}').room || r; } catch (e) {} if (['apartment', 'theater', 'garden'].indexOf(r) < 0) r = 'apartment'; window.STILL = 'img/still-' + r + (innerWidth > innerHeight ? '-wide' : '') + '.webp?v=8'; var i = window.STILLIMG = new Image(); i.fetchPriority = 'high'; i.src = STILL; })();</script>
-<link rel="stylesheet" href="style.css?v=8">
+<script>(function () { var r = 'apartment'; try { r = JSON.parse(localStorage.ghostbarkers_cleanup || '{}').room || r; } catch (e) {} if (['apartment', 'theater', 'garden'].indexOf(r) < 0) r = 'apartment'; window.STILL = 'img/still-' + r + (innerWidth > innerHeight ? '-wide' : '') + '.webp?v=9'; var i = window.STILLIMG = new Image(); i.fetchPriority = 'high'; i.src = STILL; })();</script>
+<link rel="stylesheet" href="style.css?v=9">
 <!-- Raise ?v= everywhere in this page with every update, so old and new files never mix -->
 <script type="importmap">{ "imports": {
-  "./js/engine.js": "./js/engine.js?v=8", "./js/game.js": "./js/game.js?v=8", "./js/icons.js": "./js/icons.js?v=8", "./js/mesher.js": "./js/mesher.js?v=8",
-  "./js/models.js": "./js/models.js?v=8", "./js/puzzles.js": "./js/puzzles.js?v=8", "./js/kit.js": "./js/kit.js?v=8", "./js/apartment.js": "./js/apartment.js?v=8", "./js/theater.js": "./js/theater.js?v=8", "./js/garden.js": "./js/garden.js?v=8", "./js/head.js": "./js/head.js?v=8", "./js/beam.js": "./js/beam.js?v=8", "./js/fidgets.js": "./js/fidgets.js?v=8", "./js/toys.js": "./js/toys.js?v=8", "./js/finale.js": "./js/finale.js?v=8", "./js/words.js": "./js/words.js?v=8", "./js/slime.js": "./js/slime.js?v=8", "./js/sound.js": "./js/sound.js?v=8"
+  "./js/engine.js": "./js/engine.js?v=9", "./js/game.js": "./js/game.js?v=9", "./js/icons.js": "./js/icons.js?v=9", "./js/mesher.js": "./js/mesher.js?v=9",
+  "./js/models.js": "./js/models.js?v=9", "./js/puzzles.js": "./js/puzzles.js?v=9", "./js/kit.js": "./js/kit.js?v=9", "./js/apartment.js": "./js/apartment.js?v=9", "./js/theater.js": "./js/theater.js?v=9", "./js/garden.js": "./js/garden.js?v=9", "./js/head.js": "./js/head.js?v=9", "./js/beam.js": "./js/beam.js?v=9", "./js/fidgets.js": "./js/fidgets.js?v=9", "./js/toys.js": "./js/toys.js?v=9", "./js/finale.js": "./js/finale.js?v=9", "./js/words.js": "./js/words.js?v=9", "./js/slime.js": "./js/slime.js?v=9", "./js/sound.js": "./js/sound.js?v=9"
 } }</script>
 <link rel="modulepreload" href="vendor/three.min.js">
-<link rel="modulepreload" href="js/engine.js?v=8">
-<link rel="modulepreload" href="js/game.js?v=8">
-<link rel="modulepreload" href="js/icons.js?v=8">
-<link rel="modulepreload" href="js/mesher.js?v=8">
-<link rel="modulepreload" href="js/models.js?v=8">
-<link rel="modulepreload" href="js/puzzles.js?v=8">
-<link rel="modulepreload" href="js/kit.js?v=8">
-<link rel="modulepreload" href="js/apartment.js?v=8">
-<link rel="modulepreload" href="js/theater.js?v=8">
-<link rel="modulepreload" href="js/garden.js?v=8">
-<link rel="modulepreload" href="js/toys.js?v=8">
-<link rel="modulepreload" href="js/beam.js?v=8">
-<link rel="modulepreload" href="js/head.js?v=8">
-<link rel="modulepreload" href="js/fidgets.js?v=8">
-<link rel="modulepreload" href="js/finale.js?v=8">
-<link rel="modulepreload" href="js/words.js?v=8">
-<link rel="modulepreload" href="js/slime.js?v=8">
-<link rel="modulepreload" href="js/sound.js?v=8">
+<link rel="modulepreload" href="js/engine.js?v=9">
+<link rel="modulepreload" href="js/game.js?v=9">
+<link rel="modulepreload" href="js/icons.js?v=9">
+<link rel="modulepreload" href="js/mesher.js?v=9">
+<link rel="modulepreload" href="js/models.js?v=9">
+<link rel="modulepreload" href="js/puzzles.js?v=9">
+<link rel="modulepreload" href="js/kit.js?v=9">
+<link rel="modulepreload" href="js/apartment.js?v=9">
+<link rel="modulepreload" href="js/theater.js?v=9">
+<link rel="modulepreload" href="js/garden.js?v=9">
+<link rel="modulepreload" href="js/toys.js?v=9">
+<link rel="modulepreload" href="js/beam.js?v=9">
+<link rel="modulepreload" href="js/head.js?v=9">
+<link rel="modulepreload" href="js/fidgets.js?v=9">
+<link rel="modulepreload" href="js/finale.js?v=9">
+<link rel="modulepreload" href="js/words.js?v=9">
+<link rel="modulepreload" href="js/slime.js?v=9">
+<link rel="modulepreload" href="js/sound.js?v=9">
 </head>
 <body class="title boot">
 <div id="stage"></div>
@@ -40,7 +40,6 @@
 <script>document.getElementById('still').style.backgroundImage = 'url(' + STILL + ')';</script>
 <div id="flash"></div>
 <button id="mute" class="soft" aria-label="Sound"></button>
-<button id="tilt" class="soft" aria-label="Tilt for 3D"><i></i><span></span></button>
 <button id="ask" class="soft" data-i="ask" aria-label="How to play"></button>
 <button id="album" class="soft" data-i="cards" aria-label="Photo cards"><b></b></button>
 <div id="tip" role="status"></div>
@@ -49,6 +48,7 @@
 <div id="title">
   <h1><span>Ghost</span><span>barkers</span></h1>
   <p>The Clean-Up Crew</p>
+  <button id="tilt" role="switch" aria-checked="false"><i></i><span></span><u></u></button>
   <div class="grow"></div>
   <div class="rooms"></div>
   <div class="dogname"></div>
@@ -63,6 +63,7 @@
   <div class="row small"><button id="back" class="soft" data-i="home" aria-label="Back to the room"></button><button id="again" class="soft" data-i="retry" aria-label="Play again"></button><a id="ig" class="soft" data-i="cam" target="_blank" rel="noopener" aria-label="La La Corgi Studios on Instagram"></a><a id="shop" class="soft" data-i="tee" target="_blank" rel="noopener" aria-label="Shop merch"></a></div>
 </div>
 <div id="help" role="dialog" aria-label="How to play"><div class="sheet"><ol></ol><h2></h2><button id="go" class="big" data-i="play" aria-label="Start"></button></div></div>
+<div id="deep" role="dialog" aria-label="Tilt for 3D"><div class="sheet"><div class="phone" aria-hidden="true"><img fetchpriority="low" src="img/deep-sky.webp" alt=""><img fetchpriority="low" src="img/deep-room.webp" alt=""><img fetchpriority="low" src="img/deep-dog.webp" alt=""></div><h2></h2><button id="yes" class="big" data-i="check"><span></span></button><button id="no"></button></div></div>
 <div id="book" role="dialog" aria-label="Photo cards"><div class="grid"></div></div>
 <div id="prize" role="dialog" aria-label="Your photo card"><div class="rays"></div>
   <div class="pc"><img alt="Your photo card"><u></u></div>
