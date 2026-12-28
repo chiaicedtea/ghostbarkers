@@ -130,6 +130,9 @@ R.wicks.forEach((m, i) => { const k = o.fire * (0.9 + 0.12 * sin(t * 11 + i * 2)
     { m: it('frame'), of: it('frame'), r: 0.75, how: 'sway', amp: 0.30, stiff: 90, damp: 4, hit: () => g.SFX.boing(0) }, { m: it('mug'), of: it('mug'), r: 0.22, how: 'sway', amp: 0.6, hit: () => g.SFX.scale(9) }, { m: it('book'), of: it('book'), r: 0.36, how: 'squish', amp: 0.6, hit: () => g.SFX.click(1) },
     { at: [fx, 0.75, -1.6], r: 0.55, when: () => R.on.fire > 0.5, hit: () => { g.SFX.rustle(); for (let i = 0; i < 16; i++) g.FX.add(V(fx + (random() - 0.5) * 0.7, 0.5, -1.7), V((random() - 0.5) * 0.7, 1 + random() * 1.2, 0.3), 0.07, 1.4, 0xffb050, 0); } },
     { at: [2.3, 1.4, -0.3], r: 0.6, set: x => R.leaves.forEach((l, i) => { l.rotation.z = x * 0.35 * (i % 2 ? 1 : -1); l.rotation.x += x * 0.12; }), hit: () => g.SFX.rustle() }];
+  // The game here is untangling the lights (lights.js). With every string that is hung up, something on the floor hops home by itself.
+  R.game = 'lights'; R.held = { string: 1 }; R.look = { eye: V(0, 4.0, 9.2), at: V(0, 2.75, -1), half: 0.192, min: 0.278 };
+  R.act = (n, home) => { const o = R.items; if (n === 1) home(o[0]); if (n === 2) home(o[1]); if (n === 3) { home(o[2]); home(o[3]); R.goal.string = 1; } };
   R.goo = GOOS.apartment; R.sounds = { fire: 'fire' }; R.flash = '#b8ffe4,#3fd8a8 70%,#1f9a88';
   return R;
 }
