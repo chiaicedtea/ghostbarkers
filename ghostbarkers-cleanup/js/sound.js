@@ -17,9 +17,9 @@ const SONGS = {
 export class Sound {
   constructor() { this.muted = false; this.layer = 0; this.step = 0; this.tune('apartment'); }
   init() {
-    if (!this.c) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.c = new A(), g = v => { const n = c.createGain(); n.gain.value = v; return n; };
+    if (!this.c) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.c = window.AC || new A(), g = v => { const n = c.createGain(); n.gain.value = v; return n; };
       this.out = g(this.muted ? 0 : 0.9); const cp = c.createDynamicsCompressor(); cp.threshold.value = -16; cp.ratio.value = 3; this.out.connect(cp); cp.connect(c.destination);
-      this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 700; this.mus = g(0.95); this.mus.connect(this.lp); this.lp.connect(this.out); this.sfx = g(0.8); this.sfx.connect(this.out);
+      this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 700; this.mus = g(0); this.mus.connect(this.lp); this.lp.connect(this.out); this.sfx = g(0.8); this.sfx.connect(this.out);
       const nb = this.nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
       // a small warm room echo
       const ir = c.createBuffer(2, c.sampleRate * 1.8, c.sampleRate); for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); let l = 0; for (let i = 0; i < d.length; i++) { l += ((Math.random() * 2 - 1) - l) * 0.35; d[i] = l * Math.pow(1 - i / d.length, 3); } }
@@ -41,7 +41,8 @@ export class Sound {
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(0.0004, t + dur); o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05); }
   puff(t, dur, vol, type, fr, q = 1, dest = this.sfx, fr2 = fr) { if (!this.c || this.c.state !== 'running') return; const c = this.c, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); t = Math.max(t, c.currentTime); s.buffer = this.nb; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(fr, t); b.frequency.exponentialRampToValueAtTime(fr2, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0004, t + dur); s.connect(b); b.connect(g); g.connect(dest); s.start(t, Math.random()); s.stop(t + dur + 0.03); }
   keys(m, t, dur, vol) { this.note('sine', m, t, dur, vol, this.mus, 0.012); this.note('sine', m + 12, t, dur * 0.45, vol * 0.28, this.mus, 0.006); this.note('triangle', m, t, dur * 0.7, vol * 0.25, this.mus, 0.012); }
-  tick() { if (!this.c || this.c.state !== 'running') return; const d = 60 / this.bpm / 4; if (this.next < this.t - 0.4) this.next = this.t + 0.05; while (this.next < this.t + 0.18) { this.play(this.step, this.next + (this.step % 2 ? d * 0.16 : 0), d); this.next += d; this.step = (this.step + 1) % (this.song.n * 8); } }
+  tick() { if (!this.c || this.c.state !== 'running') return; if (!this.faded) { this.faded = true; this.next = this.t + 0.05; this.mus.gain.setTargetAtTime(this.quiet ? 0.16 : 0.95, this.t, 0.9); }   // the music comes in gently
+    const d = 60 / this.bpm / 4; if (this.next < this.t - 0.4) this.next = this.t + 0.05; while (this.next < this.t + 0.18) { this.play(this.step, this.next + (this.step % 2 ? d * 0.16 : 0), d); this.next += d; this.step = (this.step + 1) % (this.song.n * 8); } }
   // Change the song: the new one starts from its first bar
   tune(id) { this.fun = 0; this.song = SONGS[id] || SONGS.apartment; this.bpm = this.song.bpm; this.step = 0; this.amb = {}; if (this.c) ['fire', 'brook'].forEach(k => this.to(this[k].v.gain, 0, 0.3)); }
   play(s, t, d) { const S = this.song, n = S.n, k = s % n, bar = (s / n | 0) % S.ch.length, c = S.ch[bar], L = this.layer, h = () => (Math.random() - 0.5) * 0.018, tn = S.tune[bar][k];

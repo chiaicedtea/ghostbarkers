@@ -29,9 +29,9 @@ export function buildGarden(K, sl) {
       float st=smoothstep(.985,1.,vn(vec3(q*9.,2.)))*smoothstep(3.,6.,q.y); c+=vec3(.9,.95,1.)*st*(1.-uL)*(.6+.4*sin(uT*1.5+q.x*9.));
       vec2 s=vec2(1.05,mix(.3,3.75,smoothstep(0.,1.,uL))); float r=length(q-s); c+=vec3(1.,.72,.38)*(exp(-r*.95)*.42+exp(-r*2.6)*.5)*uL; c=mix(c,vec3(1.45,1.12,.66),smoothstep(.74,.68,r)*uL);
       for(int i=0;i<3;i++){ float f=float(i); vec2 p=vec2(q.x*.30-uT*(.010+.006*f)+f*5.3,(q.y-4.1-f*1.15)*(1.5+f*.2)); float cl=vn(vec3(p*vec2(1.6,1.),f))*.62+vn(vec3(p*vec2(3.6,2.4),f+4.))*.38; cl=smoothstep(.50,.70,cl-abs(p.y)*.30); vec3 cc=mix(vec3(.20,.20,.46),mix(vec3(.92,.46,.46),vec3(1.05,.72,.60),clamp(p.y+.5,0.,1.)),uL); c=mix(c,cc,cl*.75); }
-      q=vQ-e0*.55; { float u=fract(uT*.012)*22.-11.; for(int i=0;i<5;i++){ float f=float(i); vec2 b=q-vec2(u-abs(f-2.)*.42+.1*sin(uT*.5+f),5.0+(f-2.)*.20+.10*sin(uT*.7+f*2.)); c=mix(c,mix(vec3(.10,.10,.28),vec3(.30,.16,.36),uL),bird(b,.35+.75*sin(uT*5.+f*1.7))*.9); } }   // birds going by
+      q=vQ-e0*.62; { float u=fract(uT*.012)*22.-11.; for(int i=0;i<5;i++){ float f=float(i); vec2 b=q-vec2(u-abs(f-2.)*.42+.1*sin(uT*.5+f),5.0+(f-2.)*.20+.10*sin(uT*.7+f*2.)); c=mix(c,mix(vec3(.10,.10,.28),vec3(.30,.16,.36),uL),bird(b,.35+.75*sin(uT*5.+f*1.7))*.9); } }   // birds going by
       float a=tw(q,1.15,1.7,3.5,11.); c=mix(c,mix(vec3(.20,.20,.44),vec3(.62,.34,.50),uL),a*.82); c+=vec3(1.,.72,.36)*win(q,1.15,1.)*a*.30*(1.-uL*.8);
-      q=vQ-e0*.22; a=tw(q+vec2(.4,0.),.92,1.0,2.7,29.); c=mix(c,mix(vec3(.13,.13,.34),vec3(.38,.22,.44),uL),a*.92); c+=vec3(1.,.74,.38)*win(q,.92,5.)*a*.55*(1.-uL*.75);
+      q=vQ-e0*.30; a=tw(q+vec2(.4,0.),.92,1.0,2.7,29.); c=mix(c,mix(vec3(.13,.13,.34),vec3(.38,.22,.44),uL),a*.92); c+=vec3(1.,.74,.38)*win(q,.92,5.)*a*.55*(1.-uL*.75);
       float mi=smoothstep(2.6,.6,q.y)*(.5+.5*vn(vec3(q.x*.5-uT*.05,q.y,3.))); c=mix(c,mix(vec3(.26,.26,.52),vec3(.95,.54,.46),uL),mi*.5); outgoingLight=c; }\n` + FLAT); }, customProgramCacheKey: () => 'dawn' }))); sky.position.set(0, 3.6, -5.2); root.add(sky);
 
   // ---- Floor, low wall, white iron frame ----
