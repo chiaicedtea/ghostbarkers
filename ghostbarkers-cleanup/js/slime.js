@@ -4,9 +4,16 @@ import * as T from '../vendor/three.min.js';
 import { U } from './engine.js';
 
 // Colours of the slime, set by each room
-export const GOO = { uGd: { value: new T.Vector3(0.006, 0.20, 0.22) }, uGl: { value: new T.Vector3(0.07, 0.66, 0.42) }, uGe: { value: new T.Vector3(0.45, 0.34, 0.92) }, uGs: { value: new T.Vector3(0.75, 1, 0.45) } };
+export const GOO = { uGd: { value: new T.Vector3(0.006, 0.20, 0.22) }, uGl: { value: new T.Vector3(0.07, 0.66, 0.42) }, uGe: { value: new T.Vector3(0.45, 0.34, 0.92) }, uGs: { value: new T.Vector3(0.75, 1, 0.45) },
+  uBm: { value: new T.Vector4(0, 0, 0, 0) }, uBc: { value: new T.Vector3(1, 1, 1) } };   // light of the proton beam: where it touches, how strong, its colour
+export const GOOS = {
+  apartment: { deep: [0.006, 0.20, 0.22], lit: [0.07, 0.66, 0.42], edge: [0.45, 0.34, 0.92], speck: [0.75, 1, 0.45] },
+  theater: { deep: [0.20, 0.010, 0.14], lit: [0.92, 0.20, 0.52], edge: [0.55, 0.45, 1.0], speck: [1.0, 0.62, 0.75] },
+  garden: { deep: [0.07, 0.03, 0.34], lit: [0.34, 0.24, 0.90], edge: [1.0, 0.50, 0.85], speck: [0.70, 0.85, 1.0] },
+};
 export const setGoo = g => { GOO.uGd.value.set(...g.deep); GOO.uGl.value.set(...g.lit); GOO.uGe.value.set(...g.edge); GOO.uGs.value.set(...g.speck); };
-const GN = `uniform vec3 uGd,uGl,uGe,uGs;
+const GN = `uniform vec3 uGd,uGl,uGe,uGs,uBc; uniform vec4 uBm;
+float beamAt(vec3 p){ vec3 d=p-uBm.xyz; return uBm.w*exp(-dot(d,d)*1.7); }
 float gh(vec3 p){ p=fract(p*vec3(.1031,.11369,.13787)); p+=dot(p,p.yzx+19.19); return fract((p.x+p.y)*p.z); }
 float gn(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
  return mix(mix(mix(gh(i),gh(i+vec3(1,0,0)),f.x),mix(gh(i+vec3(0,1,0)),gh(i+vec3(1,1,0)),f.x),f.y),mix(mix(gh(i+vec3(0,0,1)),gh(i+vec3(1,0,1)),f.x),mix(gh(i+vec3(0,1,1)),gh(i+vec3(1,1,1)),f.x),f.y),f.z); }
@@ -15,6 +22,7 @@ vec3 goo(vec3 N,vec3 V,float h,vec3 p){ float nv=max(dot(N,V),0.), f=pow(1.-nv,2
   vec3 c=mix(uGd,uGl,smoothstep(.15,.95,h*.55+N.y*.22+sw*.38)); c=mix(c,uGe,f*.6*sw);
   c+=uGs*pow(gn(p*3.1-vec3(0.,uGT*.2,0.)),5.)*.75;
   vec3 L=normalize(vec3(-.35,.75,.55)), H=normalize(L+V); float s=max(dot(N,H),0.); c*=.62+.45*max(dot(N,L),0.); c+=vec3(1.,1.,.95)*(pow(s,70.)*1.6+pow(s,14.)*.16)+vec3(1.,.72,.95)*f*.22;
+  float bl=beamAt(p); c+=(uGl*1.1+uBc*.35)*bl*(.45+.75*sw);
   return c; }`;
 
 const max01 = v => Math.max(0, Math.min(1, v));
@@ -57,6 +65,7 @@ export class Slime {
             vec3 b=vec3(gn(vSw*4.3+7.)-.5,gn(vSw*4.3+31.)-.5,0.), N=normalize(normalize(normal)+vec3(-gx,-gy,0.)*(2.2+ed*5.)+b*1.1);
             outgoingLight=mix(outgoingLight*vec3(.55,1.05,.9),goo(N,normalize(vViewPosition),h,vSw),k*(.70+.28*smoothstep(.45,.85,h))); } }
           if(fresh>.01){ float s=pow(gn(vSw*21.+vec3(0.,0.,uGT*1.6)),7.)*fresh; outgoingLight+=(outgoingLight*.55+vec3(.10,.075,.035))*fresh*fresh+vec3(1.,.86,.58)*s*2.6; } } }
+        if(uBm.w>.01) outgoingLight+=(outgoingLight*1.5+uBc*.05)*beamAt(vSw);
         #include <opaque_fragment>`); };
     mat.customProgramCacheKey = () => key + 'slime'; return mat;
   }

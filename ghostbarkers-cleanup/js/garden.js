@@ -1,4 +1,5 @@
 // Room 3: a glasshouse on a New York rooftop, just before sunrise. Cleaning the glass lets the morning in.
+import { GOOS } from './slime.js';
 import * as T from '../vendor/three.min.js';
 import { U } from './engine.js';
 import { sdf as S, sculpt, smooth, rgb, mixc, Parts, G } from './mesher.js';
@@ -18,17 +19,19 @@ export function buildGarden(K, sl) {
   const tint = o => sl.coat(toyMaterial(o));   // a surface of its own, so it can change colour when it wakes
   // ---- Dawn over the city, seen through the glass ----
   const uL = { value: 0 };
-  const sky = new T.Mesh(new T.PlaneGeometry(30, 17), sl.coat(Object.assign(new T.MeshStandardMaterial({ color: 0x000000, roughness: 1 }), { onBeforeCompile(sh) { Object.assign(sh.uniforms, { uL, uT: U.uTime, uBend: U.uBend, uScroll: U.uScroll }); sh.vertexShader = 'uniform vec2 uBend; uniform float uScroll; varying vec2 vQ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vQ=position.xy+vec2(0.,3.6);');
-    sh.fragmentShader = 'uniform float uL,uT; varying vec2 vQ;\n' + NOISE + `float hs(float n){ return fract(sin(n*91.7)*4375.5); }
+  const sky = new T.Mesh(new T.PlaneGeometry(46, 20), sl.coat(Object.assign(new T.MeshStandardMaterial({ color: 0x000000, roughness: 1 }), { onBeforeCompile(sh) { Object.assign(sh.uniforms, { uL, uT: U.uTime, uEye: U.uEye, uBend: U.uBend, uScroll: U.uScroll }); sh.vertexShader = 'uniform vec2 uBend; uniform float uScroll; varying vec2 vQ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vQ=position.xy+vec2(0.,3.6);');
+    sh.fragmentShader = 'uniform float uL,uT; uniform vec2 uEye; varying vec2 vQ;\n' + NOISE + `float bird(vec2 p,float w){ p.x=abs(p.x); return smoothstep(.030,.008,abs(p.y-p.x*w+p.x*p.x*2.2))*step(p.x,.17); }
+      float hs(float n){ return fract(sin(n*91.7)*4375.5); }
       float tw(vec2 p,float w,float lo,float hi,float sd){ float i=floor(p.x/w), h=lo+(hi-lo)*hs(i+sd), f=fract(p.x/w); float top=h; if(hs(i+sd+3.)>.62) top+=max(0.,.55-abs(f-.5)*2.6)*w*1.1; if(hs(i+sd+7.)>.80&&abs(f-.5)<.05) top+=w*.9; return smoothstep(.025,-.025,p.y-top)*step(.03,f); }
-      float win(vec2 p,float w,float sd){ vec2 c=vec2(p.x/w*6.,p.y*5.), i=floor(c), f=fract(c); return step(.72,hs(i.x*1.3+i.y*7.7+sd))*step(.25,f.x)*step(f.x,.75)*step(.25,f.y)*step(f.y,.72); }\n` + sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec2 q=vQ; float y=clamp((q.y-1.)/8.,0.,1.);
+      float win(vec2 p,float w,float sd){ vec2 c=vec2(p.x/w*6.,p.y*5.), i=floor(c), f=fract(c); return step(.72,hs(i.x*1.3+i.y*7.7+sd))*step(.25,f.x)*step(f.x,.75)*step(.25,f.y)*step(f.y,.72); }\n` + sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec2 e0=uEye,q=vQ-e0*.95; float y=clamp((q.y-1.)/8.,0.,1.);
       vec3 n=mix(mix(vec3(.30,.26,.52),vec3(.14,.16,.40),smoothstep(0.,.35,y)),vec3(.05,.07,.24),smoothstep(.3,1.,y));
       vec3 d=mix(mix(vec3(.98,.56,.30),vec3(.92,.42,.42),smoothstep(0.,.28,y)),mix(vec3(.56,.38,.66),vec3(.20,.36,.72),smoothstep(.55,1.,y)),smoothstep(.22,.62,y)); vec3 c=mix(n,d,uL);
       float st=smoothstep(.985,1.,vn(vec3(q*9.,2.)))*smoothstep(3.,6.,q.y); c+=vec3(.9,.95,1.)*st*(1.-uL)*(.6+.4*sin(uT*1.5+q.x*9.));
       vec2 s=vec2(1.05,mix(.3,3.75,smoothstep(0.,1.,uL))); float r=length(q-s); c+=vec3(1.,.72,.38)*(exp(-r*.95)*.42+exp(-r*2.6)*.5)*uL; c=mix(c,vec3(1.45,1.12,.66),smoothstep(.74,.68,r)*uL);
       for(int i=0;i<3;i++){ float f=float(i); vec2 p=vec2(q.x*.30-uT*(.010+.006*f)+f*5.3,(q.y-4.1-f*1.15)*(1.5+f*.2)); float cl=vn(vec3(p*vec2(1.6,1.),f))*.62+vn(vec3(p*vec2(3.6,2.4),f+4.))*.38; cl=smoothstep(.50,.70,cl-abs(p.y)*.30); vec3 cc=mix(vec3(.20,.20,.46),mix(vec3(.92,.46,.46),vec3(1.05,.72,.60),clamp(p.y+.5,0.,1.)),uL); c=mix(c,cc,cl*.75); }
+      q=vQ-e0*.55; { float u=fract(uT*.012)*22.-11.; for(int i=0;i<5;i++){ float f=float(i); vec2 b=q-vec2(u-abs(f-2.)*.42+.1*sin(uT*.5+f),5.0+(f-2.)*.20+.10*sin(uT*.7+f*2.)); c=mix(c,mix(vec3(.10,.10,.28),vec3(.30,.16,.36),uL),bird(b,.35+.75*sin(uT*5.+f*1.7))*.9); } }   // birds going by
       float a=tw(q,1.15,1.7,3.5,11.); c=mix(c,mix(vec3(.20,.20,.44),vec3(.62,.34,.50),uL),a*.82); c+=vec3(1.,.72,.36)*win(q,1.15,1.)*a*.30*(1.-uL*.8);
-      a=tw(q+vec2(.4,0.),.92,1.0,2.7,29.); c=mix(c,mix(vec3(.13,.13,.34),vec3(.38,.22,.44),uL),a*.92); c+=vec3(1.,.74,.38)*win(q,.92,5.)*a*.55*(1.-uL*.75);
+      q=vQ-e0*.22; a=tw(q+vec2(.4,0.),.92,1.0,2.7,29.); c=mix(c,mix(vec3(.13,.13,.34),vec3(.38,.22,.44),uL),a*.92); c+=vec3(1.,.74,.38)*win(q,.92,5.)*a*.55*(1.-uL*.75);
       float mi=smoothstep(2.6,.6,q.y)*(.5+.5*vn(vec3(q.x*.5-uT*.05,q.y,3.))); c=mix(c,mix(vec3(.26,.26,.52),vec3(.95,.54,.46),uL),mi*.5); outgoingLight=c; }\n` + FLAT); }, customProgramCacheKey: () => 'dawn' }))); sky.position.set(0, 3.6, -5.2); root.add(sky);
 
   // ---- Floor, low wall, white iron frame ----
@@ -100,7 +103,7 @@ export function buildGarden(K, sl) {
   Object.assign(R.on, { dawn: 0, tree: 0, fountain: 0, wisteria: 0, flowers: 0, chair: 0, w0: 0, w1: 0, w2: 0 });
   K.mood({ amb: [[0.30, 0.34, 0.68], [0.80, 0.70, 0.68]], key: [0x8fa0ff, 0xffd9b0], sky: [0x7088e0, 0xffe0d8], ground: [0x34304e, 0xa87868] }, [['dawn', 0xffb888, [1.0, 3.6, -1.4], 11, 8], ['fountain', 0xa8e8ff, [0.5, 1.9, -0.2], 5, 5], ['wisteria', 0xd8b8ff, [0, 4.9, -0.4], 8, 3]]);
   const dull = new T.Color(0x7c86b8), fresh = new T.Color(0xffffff), cush = R.items.find(i => i.key === 'cushion'), ch = V(1.86, 1.42, 0.10);
-  R.update = (dt, t, clean, FX) => { const o = R.on; R.shine(dt, clean); uL.value = smooth(0, 1, o.dawn); R.uW.value = o.fountain; R.treeM.color.copy(dull).lerp(fresh, o.tree); R.wistM.color.copy(dull).lerp(fresh, o.wisteria);
+  R.update = (dt, t, clean, FX) => { const o = R.on; R.shine(dt, clean); uL.value = smooth(0, 1, o.dawn); R.uW.value = o.fountain; puff.position.x = (puff.userData.x ??= puff.position.x) + sin(t * 0.8) * 0.035; puff.scale.set(1 + sin(t * 1.1) * 0.010, 1 + sin(t * 1.1 + 1) * 0.012, 1); R.treeM.color.copy(dull).lerp(fresh, o.tree); R.wistM.color.copy(dull).lerp(fresh, o.wisteria);
     R.blooms.forEach((b, i) => { const k = smooth(b.d * 0.6, b.d * 0.6 + 0.4, o.tree); put(R.bloomI, i, b.x + sin(t * 0.9 + b.x * 2) * 0.012, b.y, b.z, b.rx, b.ry, b.rz, b.s * k); }); R.bloomI.instanceMatrix.needsUpdate = true;
     RAC.forEach((r, j) => { const L = r.l * (0.55 + 0.45 * o.wisteria), sw = sin(t * 0.8 + r.ph) * 0.05 + (r.k || 0) * 0.35; for (let i = 0; i < NF; i++) { const v = i / NF, a = i * 2.4, w = 0.115 * (1 - v * 0.82) * (0.5 + 0.5 * o.wisteria); put(R.wist, j * NF + i, r.x + cos(a) * w + sw * v * v, by - 0.10 - v * L, r.z + sin(a) * w, 0, a, 0, (0.062 - v * 0.030) * (0.55 + 0.45 * o.wisteria)); } }); R.wist.instanceMatrix.needsUpdate = true;
     LV.forEach((l, i) => put(R.vine, i, l.x, l.y, l.z, 0.5, 0, l.a + sin(t + l.k * 6) * 0.06, l.s * (0.65 + 0.35 * o.wisteria))); R.vine.instanceMatrix.needsUpdate = true;
@@ -126,6 +129,6 @@ export function buildGarden(K, sl) {
     { m: it('can'), of: it('can'), r: 0.34, how: 'sway', amp: 0.4, hit: () => { g.SFX.clunk(); g.SFX.drip(2); } }, { m: it('plant'), of: it('plant'), r: 0.30, how: 'squish', hit: () => g.SFX.boing(3) }, { m: it('frame'), of: it('frame'), r: 0.55, how: 'sway', amp: 0.35, stiff: 50, damp: 2.5, hit: () => g.SFX.boing(1) }];
   // Its own game: water has to find its way from the fountain to three thirsty plants. The tree blooms once all three drink.
   R.game = 'pipes'; R.held = { tree: 1, w0: 1, w1: 1, w2: 1 }; R.look = { eye: V(0.14, 6.3, 5.6), at: V(0.14, 0.1, 1.55), half: 0.268, min: 0.36, dog: [-0.80, 4.05, 0.25] }; R.act = () => { R.goal.tree = 1; };
-  R.goo = { deep: [0.07, 0.03, 0.34], lit: [0.34, 0.24, 0.90], edge: [1.0, 0.50, 0.85], speck: [0.70, 0.85, 1.0] }; R.sounds = { fountain: 'brook', dawn: 'birds' }; R.flash = '#e4e0ff,#7d7af0 70%,#3c2fa0'; R.dust = 0xffe0c0;
+  R.goo = GOOS.garden; R.sounds = { fountain: 'brook', dawn: 'birds' }; R.flash = '#e4e0ff,#7d7af0 70%,#3c2fa0'; R.dust = 0xffe0c0;
   return R;
 }

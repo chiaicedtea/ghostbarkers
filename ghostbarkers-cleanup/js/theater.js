@@ -1,4 +1,5 @@
 // Room 2: a small old Broadway theater. The curtain opens on a painted night sky with a sleepy moon.
+import { GOOS } from './slime.js';
 import * as T from '../vendor/three.min.js';
 import { U } from './engine.js';
 import { sdf as S, sculpt, smooth, rgb, mixc, Parts, G } from './mesher.js';
@@ -44,7 +45,7 @@ export function buildTheater(K, sl) {
   // ---- Behind the curtain: painted sky, wooden city, stars on strings, the moon ----
   const sky = plane(6.4, 6.4, PAINT(backTex(), 0.95), [0, 3.4, -3.2], [0, 0, 0], 1, 1); sky.material.envMapIntensity = 0.1;
   const city = (z, c, c2, L) => { const p = new Parts(); L.forEach(([x, w, h, cap]) => { p.add(G.box(w, h, 0.07, 0.02), c, { at: [x, h / 2, 0], rough: 0.8 }); if (cap === 1) [-1, 1].forEach(k => p.add(G.cone(0.13, 0.24, 3), c, { at: [x + k * w * 0.3, h + 0.09, 0], sc: [1, 1, 0.4], rough: 0.8 })); if (cap === 2) p.add(G.cone(w * 0.28, 0.75, 8), c, { at: [x, h + 0.36, 0], sc: [1, 1, 0.3], rough: 0.8 }); for (let j = 0.22; j < h - 0.12; j += 0.24) for (let i = -w / 2 + 0.13; i < w / 2 - 0.05; i += 0.18) if (sin(i * 37 + j * 91 + x * 11) > -0.15) p.add(G.box(0.075, 0.10, 0.02, 0.01, 1), c2, { at: [x + i, j, 0.04], glow: 0.25 }); }); return mesh(p.build(), { at: [0, 0.6, z], ink: 0.012 }); };
-  city(-2.95, 0x5a4a9c, 0xffd48a, [[-1.75, 0.62, 1.5, 1], [-1.0, 0.70, 1.95, 2], [-0.1, 0.72, 1.35, 0], [0.75, 0.66, 1.75, 1], [1.6, 0.74, 2.2, 2]]); city(-2.65, 0x7a5cb4, 0xffe2a8, [[-1.5, 0.66, 0.95, 0], [-0.62, 0.62, 1.15, 1], [0.32, 0.70, 0.85, 0], [1.15, 0.60, 1.25, 1], [1.85, 0.60, 0.9, 0]]);
+  const cityA = city(-2.95, 0x5a4a9c, 0xffd48a, [[-1.75, 0.62, 1.5, 1], [-1.0, 0.70, 1.95, 2], [-0.1, 0.72, 1.35, 0], [0.75, 0.66, 1.75, 1], [1.6, 0.74, 2.2, 2]]); const cityB = city(-2.65, 0x7a5cb4, 0xffe2a8, [[-1.5, 0.66, 0.95, 0], [-0.62, 0.62, 1.15, 1], [0.32, 0.70, 0.85, 0], [1.15, 0.60, 1.25, 1], [1.85, 0.60, 0.9, 0]]);
   const moonM = glow(0xffd98a), moon = R.moon = new T.Group(); root.add(moon); moon.position.set(-0.55, 4.0, -2.3);
   mesh(sculpt((x, y, z) => { let d = S.ell(x, y, z, 0.80, 0.80, 0.20); d = S.sub(d, hypot(x - 0.44, y - 0.16) - 0.60, 0.07); d = S.un(d, S.sph(x + 0.12, y + 0.10, z - 0.10, 0.10), 0.12); return d; }, [-0.92, -0.92, -0.32], [0.92, 0.92, 0.36], 0.036, (x, y, z, o) => { mixc(o, rgb(0xffe6a6), 1); mixc(o, rgb(0xffb38a), 0.55 * Math.exp(-((x + 0.36) ** 2 + (y + 0.26) ** 2) * 60)); }), { to: moon, mat: moonM, ink: 0.016 });
   mesh(new Parts().add(G.tor(0.10, 0.018, PI * 0.8, 14, 6), 0x3a2440, { at: [-0.36, 0.06, 0.205], rot: [0, -0.1, PI + 0.35] }).add(G.tor(0.085, 0.016, PI * 0.75, 14, 6), 0x3a2440, { at: [-0.20, -0.33, 0.20], rot: [0, 0, PI + 0.75] }).build(), { to: moon, ink: 0, cast: false });
@@ -101,7 +102,8 @@ export function buildTheater(K, sl) {
   const M4 = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), P = V(0, 0, 0), O = V(0, 0, 0); let beat = 0;
   R.update = (dt, t, clean, FX) => { const o = R.on; R.shine(dt, clean, 0.95 + 0.05 * sin(t * 3.1)); const op = smooth(0.05, 0.95, o.curtain), mo = o.moon * smooth(0.3, 0.9, o.curtain);
     R.drapes.forEach((m, i) => { m.scale.x = 1 - 0.76 * op + sin(t * 0.8 + i) * 0.006; m.scale.z = 1 + op * 1.1; m.position.z = AZ - 0.24 + op * 0.02; });
-    moonM.emissiveIntensity = mo * (0.62 + 0.06 * sin(t * 1.2)); starM.emissiveIntensity = mo * 0.65; crestM.emissiveIntensity = o.crest * 0.05; lampM.emissiveIntensity = o.crest * 1.5; footM.emissiveIntensity = o.foot * (0.95 + 0.06 * sin(t * 2.3)); R.cornM.emissiveIntensity = o.popcorn * 0.20;
+    moonM.emissiveIntensity = mo * (0.62 + 0.06 * sin(t * 1.2)); starM.emissiveIntensity = mo * 0.65; crestM.emissiveIntensity = o.crest * 0.05; lampM.emissiveIntensity = o.crest * (1.45 + 0.12 * sin(t * 7) * sin(t * 3.1)); footM.emissiveIntensity = o.foot * (0.95 + 0.06 * sin(t * 2.3)); R.cornM.emissiveIntensity = o.popcorn * 0.20;
+    { const e = U.uEye.value; sky.position.set(e.x * 0.42, 3.4 + e.y * 0.3, -3.2); cityA.position.x = e.x * 0.30; cityB.position.x = e.x * 0.16; moon.position.x = -0.55 + e.x * 0.34; }   // the stage is deeper than it looks
     moon.position.y = 4.0 - (1 - mo) * 0.5 + sin(t * 0.5) * 0.05; moon.rotation.z = sin(t * 0.6) * 0.045; R.stars.forEach((g, i) => { g.rotation.z = sin(t * (0.5 + i * 0.07) + i * 2) * 0.035; g.position.y = 7 + (1 - op) * 0.8; g.children[0].rotation.y = sin(t * 0.4 + i) * 0.6; });
     const st = R.items.find(i => i.key === 'star'); if (st.done) st.m.rotation.z = 0.12 + sin(t * 0.7) * 0.10;
     beat += dt * 4; R.keys.forEach((m, i) => { const w = max(0, sin(beat * 0.9 + i * 2.4) * sin(beat * 0.37 + i * 1.13) - 0.45) * 1.8; m.position.y = m.userData.y - 0.022 * w * o.piano; m.rotation.x = 0.07 * w * o.piano; }); R.wicks.forEach((m, i) => { const k = o.piano * (0.92 + 0.1 * sin(t * 10 + i * 2)); m.scale.set(0.028 * k + 1e-4, 0.060 * k + 1e-4, 0.028 * k + 1e-4); });
@@ -131,6 +133,6 @@ export function buildTheater(K, sl) {
   // Its own game: a round picture of the dog hangs before the closed curtain, cut in rings. Each ring that fits opens the curtain further and sends things home.
   R.game = 'rings'; R.held = { curtain: 1 }; R.look = { eye: V(0, 4.0, 9.2), at: V(0, 2.75, -1), half: 0.192, min: 0.278 };
   R.act = (n, home) => { R.goal.curtain = [0, 0.42, 0.66, 1][n]; const by = k => R.items.find(i => i.key === k); [[], ['hat'], ['popcorn'], ['star', 'frame']][n].forEach(k => home(by(k))); };
-  R.goo = { deep: [0.20, 0.010, 0.14], lit: [0.92, 0.20, 0.52], edge: [0.55, 0.45, 1.0], speck: [1.0, 0.62, 0.75] }; R.sounds = { popcorn: 'corn' }; R.flash = '#ffd2e8,#e8559c 70%,#9a2268'; R.dust = 0xffc8b0;
+  R.goo = GOOS.theater; R.sounds = { popcorn: 'corn' }; R.flash = '#ffd2e8,#e8559c 70%,#9a2268'; R.dust = 0xffc8b0;
   return R;
 }

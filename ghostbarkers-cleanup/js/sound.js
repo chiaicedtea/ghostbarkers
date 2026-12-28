@@ -86,6 +86,11 @@ export class Sound {
   boing(k = 0) { this.note('sine', 52 + k * 5, this.t, 0.30, 0.20, this.sfx, 0.004, 64 + k * 5); this.note('sine', 64 + k * 5, this.t + 0.09, 0.26, 0.10, this.sfx, 0.01, 57 + k * 5); }
   squish() { this.puff(this.t, 0.20, 0.13, 'lowpass', 900, 1, this.sfx, 240); this.note('sine', 50 + Math.random() * 4, this.t, 0.16, 0.12, this.sfx, 0.01, 43); }
   stretch(s = 0.4) { const m = 57 - s * 18; this.note('sine', m, this.t, 0.26, 0.09, this.sfx, 0.02, m + 9); this.puff(this.t, 0.18, 0.05, 'lowpass', 500, 2, this.sfx, 1300); }
+  // bubble wrap: each pop in a row is one step higher
+  bubble(i) { const s = [0, 2, 4, 7, 9], m = 60 + 12 * Math.floor((i % 13) / 5) + s[(i % 13) % 5]; this.note('sine', m - 7, this.t, 0.10, 0.22, this.sfx, 0.002, m + 5); this.note('sine', m + 12, this.t + 0.02, 0.7, 0.07, this.sfx, 0.003); this.puff(this.t, 0.035, 0.12, 'bandpass', 2600, 1.6); }
+  gloop(k = 0.5) { const m = 45 + k * 14; this.note('sine', m, this.t, 0.17, 0.20, this.sfx, 0.006, m + 11); this.note('sine', m + 5, this.t + 0.09, 0.12, 0.10, this.sfx, 0.006, m + 17); this.puff(this.t, 0.12, 0.05, 'lowpass', 700, 2, this.sfx, 1500); }
+  spark() { const n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) this.puff(this.t + i * 0.022 + Math.random() * 0.01, 0.018, 0.022 + Math.random() * 0.018, 'bandpass', 3000 + Math.random() * 3800, 4); }
+  whip() { this.puff(this.t, 0.22, 0.07, 'bandpass', 2200, 1.5, this.sfx, 420); }
   rustle() { for (let i = 0; i < 4; i++) this.puff(this.t + i * 0.045 + Math.random() * 0.02, 0.07, 0.055, 'highpass', 2600 + Math.random() * 1600, 0.8); }
   splash() { this.puff(this.t, 0.28, 0.10, 'bandpass', 1500, 0.8, this.sfx, 600); this.drip(Math.random() * 6 | 0); }
   // one step of a scale that fits every room's song

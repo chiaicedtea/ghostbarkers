@@ -6,6 +6,7 @@ export const U = {
   uTime: { value: 0 },
   uAmb: { value: new T.Color(1, 1, 1) },   // light in the room: blue and dim at first, warm when it is clean
   uAmbD: { value: new T.Color(1, 1, 1) },  // the same light on the dog, which stays bright when the room goes dim for the show
+  uEye: { value: new T.Vector2(0, 0) },   // how far the player's eye has moved from the middle, in meters
   uScroll: { value: 0 },              // meters travelled
   uBend: { value: new T.Vector2(0, 0) }, // the room is straight
   uRes: { value: new T.Vector2(1, 1) },

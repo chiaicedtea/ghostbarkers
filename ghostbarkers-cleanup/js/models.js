@@ -307,11 +307,13 @@ export function buildDog() {
 // aEx: 0 = ghostly body, 1 = solid face detail (glows less), 2 = bright accent
 const ghostMat = () => new T.ShaderMaterial({
   vertexColors: true, transparent: true, depthWrite: true, side: T.FrontSide,
-  uniforms: { ...U, uCol: { value: new T.Color() }, uRim: { value: new T.Color() }, uHit: { value: 0 }, uPh: { value: 0 }, uAlpha: { value: 1 } },
-  vertexShader: `attribute float aEx; varying vec3 vN,vV,vC,vP; varying float vE,vD; uniform float uTime,uPh; ${BEND_GLSL}
+  uniforms: { ...U, uCol: { value: new T.Color() }, uRim: { value: new T.Color() }, uHit: { value: 0 }, uPh: { value: 0 }, uAlpha: { value: 1 }, uPull: { value: new T.Vector3() } },
+  vertexShader: `uniform vec3 uPull; attribute float aEx; varying vec3 vN,vV,vC,vP; varying float vE,vD; uniform float uTime,uPh; ${BEND_GLSL}
     void main(){ vec3 p=position; vE=aEx; vC=color; vP=p; float k=smoothstep(.9,-.1,p.y)*step(aEx,.5);
       p.x+=sin(uTime*6.+p.y*5.+uPh)*.10*k; p.z+=cos(uTime*5.+p.y*4.+uPh)*.10*k-k*k*.35;
-      vec4 w=modelMatrix*vec4(p,1.); w.xyz=bendWorld(w.xyz); vec4 mv=viewMatrix*w; vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
+      vec4 w=modelMatrix*vec4(p,1.); float pl=length(uPull);
+      if(pl>.001){ vec3 c=(modelMatrix*vec4(0.,.55,0.,1.)).xyz,dr=uPull/pl,d=w.xyz-c; float sc=length(modelMatrix[0].xyz),h=dot(d,dr)/sc,a=smoothstep(-.75,1.15,h); vec3 al=dr*dot(d,dr); w.xyz=c+al+(d-al)*(1.-min(.26,pl/sc*.20)*a*(1.-.4*a))+uPull*a*a; }   // mochi
+      w.xyz=bendWorld(w.xyz); vec4 mv=viewMatrix*w; vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
   fragmentShader: `varying vec3 vN,vV,vC,vP; varying float vE,vD; uniform vec3 uCol,uRim,uFogColor; uniform float uHit,uTime,uPh,uAlpha; uniform vec2 uFogRange; ${NOISE}
     void main(){ vec3 N=normalize(vN); float f=1.-max(dot(N,normalize(vV)),0.); vec3 c; float a=1.;
       if(vE<.5){ float sw=vn(vP*3.+vec3(0,-uTime*1.4,uPh)); float up=smoothstep(-.4,1.5,vP.y);
