@@ -51,6 +51,16 @@ function tooFast(request) {
   const h = hits.get(ip); if (!h || now - h.t > 60000) { hits.set(ip, { t: now, n: 1 }); return false; } return ++h.n > 90;
 }
 
+// Anonymous play counts per day and board: runs started and runs finished. No player id, no IP. Never allowed to break the game.
+let plays = null;
+async function count(DB, board, col) {
+  try {
+    plays ||= DB.prepare('CREATE TABLE IF NOT EXISTS plays (day TEXT NOT NULL, board TEXT NOT NULL, starts INTEGER NOT NULL DEFAULT 0, finishes INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, board))').run().catch(e => { plays = null; throw e; });
+    await plays;
+    await DB.prepare(`INSERT INTO plays (day, board, ${col}) VALUES (?, ?, 1) ON CONFLICT (day, board) DO UPDATE SET ${col} = ${col} + 1`).bind(new Date().toISOString().slice(0, 10), board).run();
+  } catch (e) { console.error('count', e); }
+}
+
 async function place(DB, board, player) {
   const mine = await DB.prepare('SELECT score FROM scores WHERE board = ? AND player = ?').bind(board, player).first(); if (!mine) return null;
   const above = await DB.prepare('SELECT COUNT(*) AS n FROM (SELECT 1 FROM scores WHERE board = ? AND score > ? LIMIT ?)').bind(board, mine.score, RANK_CAP).first();
@@ -85,7 +95,7 @@ export async function onRequest({ request, env }) {
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
     const q = await request.json().catch(() => null); if (!q || !okId(q.id)) return json({ error: 'bad' }, 400);
     const player = await playerKey(q.id), now = Date.now();
-    if (q.name === undefined) { const t = `${now}.${hex(crypto.getRandomValues(new Uint8Array(6)))}`; return json({ ticket: `${t}.${await sign(t + '.' + player)}` }); }
+    if (q.name === undefined) { const t = `${now}.${hex(crypto.getRandomValues(new Uint8Array(6)))}`; await count(DB, B.all, 'starts'); return json({ ticket: `${t}.${await sign(t + '.' + player)}` }); }
     if (!okName(q.name) || !DOGS.includes(q.dog)) return json({ error: 'bad' }, 400);
     const name = q.name.join(','), nick = cleanName(q.nick);
     if (q.score === undefined) {
@@ -95,6 +105,7 @@ export async function onRequest({ request, env }) {
 
     const [t, n, mac] = String(q.ticket).split('.'), age = now - Number(t);
     if (!mac || mac !== await sign(`${t}.${n}.${player}`) || !(age > 0 && age < TICKET_LIFE)) return json({ error: 'ticket' }, 403);
+    await count(DB, B.all, 'finishes');
     if (!Number.isInteger(q.score) || q.score < 1 || q.score > MAX_SCORE || q.score > HEAD_START + age / 1000 * MAX_PER_SECOND) return json({ error: 'score' }, 422);
     const cc = (request.cf && request.cf.country) || request.headers.get('cf-ipcountry') || '', country = /^[A-Z]{2}$/.test(cc) && cc !== 'XX' ? cc : '';
     const put = DB.prepare('INSERT INTO scores (board, player, score, country, name, dog, at, nick) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT (board, player) DO UPDATE SET score = ?3, country = ?4, name = ?5, dog = ?6, at = ?7, nick = ?8 WHERE ?3 > score');
