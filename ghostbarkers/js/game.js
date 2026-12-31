@@ -371,6 +371,7 @@ function visuals(raw, dt, ds) {
 // ---------- Levels ----------
 // Three places. The next one opens when the giant cat is beaten in the one before (owner, 2026-12-23).
 // ?round=2 or ?round=3 opens them for testing, but not on the real site.
+let lesson = new URLSearchParams(location.search).has('lesson');   // ?lesson shows the first lesson again on the next run, at any address
 const TRY = location.hostname === 'play.lalacorgi.com' ? 0 : clamp(+new URLSearchParams(location.search).get('round') || 0, 0, K.LEVELS);
 if (TRY) save.lvl = TRY;
 const opened = () => Math.max(save.level, TRY), level = () => clamp(save.lvl, 1, opened());
@@ -388,7 +389,7 @@ function menuPlace() { setPlace(level() - 1); city.setMood(moodF = 0); }
 // ---------- Run flow ----------
 let board, rivalS = -1;
 const setMode = c => { ['menu', 'play', 'end', 'boss', 'locked', 'won', 'paused', 'rev', 'lapnext'].forEach(k => k !== 'play' && body.classList.remove(k)); body.classList.toggle('play', c === 'play'); c && body.classList.add(c); };
-function startRun() { snd.init(); resetRun(); if (level() > 1 && !G.sim) { G.lap = level() - 1; G.tut = -1; G.nextRow = 60; setPlace(placeOf(G.lap)); city.setMood(moodF = 0); } G.mode = 'play'; G.speed = 12; G.wasWin = false; setMode('play'); if (!G.sim) board.begin(); rivalS = -1; hint(''); coach(-1); snd.zoom = false; snd.level = 1; snd.bpm = 114; snd.start(); snd.muffle(false); snd.soon(() => snd.bark()); meow.root.visible = true; for (const k in shown) delete shown[k]; if (G.sim) return; dec.ring(0, 0.07, 0, 0xffe2a8, 7, 0.5); if (G.lap) roundSign(); }
+function startRun() { snd.init(); const again = lesson; if (again) { lesson = false; save.seen = false; } resetRun(); if (again) { setPlace(0); city.setMood(moodF = 0); } else if (level() > 1 && !G.sim) { G.lap = level() - 1; G.tut = -1; G.nextRow = 60; setPlace(placeOf(G.lap)); city.setMood(moodF = 0); } G.mode = 'play'; G.speed = 12; G.wasWin = false; setMode('play'); if (!G.sim) board.begin(); rivalS = -1; hint(''); coach(-1); snd.zoom = false; snd.level = 1; snd.bpm = 114; snd.start(); snd.muffle(false); snd.soon(() => snd.bark()); meow.root.visible = true; for (const k in shown) delete shown[k]; if (G.sim) return; dec.ring(0, 0.07, 0, 0xffe2a8, 7, 0.5); if (G.lap) roundSign(); }
 // Second chance: spend bones to get back up, as often as the bones last. Each heart in a run costs more, and the row of prices shows it.
 // Too few bones: say so for a moment if they have bought one before in this run, otherwise go straight to the results.
 function offerRevive() {
