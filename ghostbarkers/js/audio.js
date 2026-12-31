@@ -8,11 +8,13 @@ export class Sound {
     try {
       if (!this.c) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.c = new A(); this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : 0.8; const cp = c.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; this.out.connect(cp); cp.connect(c.destination);
         this.mus = c.createGain(); this.mus.gain.value = 0.42; this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 18000; this.mus.connect(this.lp); this.lp.connect(this.out); this.sfx = c.createGain(); this.sfx.gain.value = 0.75; this.sfx.connect(this.out);
-        const d = c.createDelay(0.6); d.delayTime.value = 0.26; const fb = c.createGain(); fb.gain.value = 0.3; this.dly = c.createGain(); this.dly.gain.value = 0.25; this.dly.connect(d); d.connect(fb); fb.connect(d); d.connect(this.mus);
+        const d = c.createDelay(0.6); d.delayTime.value = 0.26; const fb = c.createGain(); fb.gain.value = 0.3; c.onstatechange = () => this.onwake && this.onwake(); this.dly = c.createGain(); this.dly.gain.value = 0.25; this.dly.connect(d); d.connect(fb); fb.connect(d); d.connect(this.mus);
         const n = this.nb = c.createBuffer(1, c.sampleRate, c.sampleRate), a = n.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
       if (wake && this.c.state !== 'running' && this.c.state !== 'closed') this.c.resume().then(() => { const q = this.after; this.after = null; q && q(); }).catch(() => {});
     } catch (e) {}
   }
+  get awake() { return !!this.c && this.c.state === 'running'; }
+  calm(on) { if (this.c) this.mus.gain.setTargetAtTime(on ? 0.3 : 0.42, this.c.currentTime, 0.15); }   // softer on the menu
   soon(f) { this.c && this.c.state !== 'running' ? (this.after = f) : f(); }   // play once the sound engine is awake
   mute(m) { this.muted = m; if (this.c) this.out.gain.setTargetAtTime(m ? 0 : 0.8, this.c.currentTime, 0.03); }
   hide() { if (this.c && this.c.state === 'running') this.c.suspend().catch(() => {}); }
@@ -23,7 +25,7 @@ export class Sound {
   }
   noise(dur, vol, type, fr, q = 1, t = 0, dest = this.sfx, fr2 = fr) { if (!this.c || this.c.state !== 'running') return; const c = this.c, now = Math.max(c.currentTime, t || c.currentTime), s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.nb; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(fr, now); b.frequency.exponentialRampToValueAtTime(fr2, now + dur); g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.0008, now + dur); s.connect(b); b.connect(g); g.connect(dest); s.start(now, Math.random() * 0.5); s.stop(now + dur + 0.02); }
   // ---- Music: a bouncy street-funk loop in D minor. Layers stack up as the run heats up. ----
-  start() { this.init(); if (this.playing || !this.c) return; this.playing = true; this.step = 0; this.next = this.c.currentTime + 0.06; this.timer = setInterval(() => this.tick(), 25); }
+  start() { this.init(!document.hidden); if (this.playing || !this.c) return; this.playing = true; this.step = 0; this.next = this.c.currentTime + 0.06; this.timer = setInterval(() => this.tick(), 25); }
   stop() { this.playing = false; clearInterval(this.timer); }
   tick() { if (!this.c || this.c.state !== 'running') return; if (this.next < this.c.currentTime - 0.4) this.next = this.c.currentTime + 0.05; while (this.next < this.c.currentTime + 0.13) { const d = 60 / (this.bpm * (this.zoom ? 1.18 : 1)) / 4; this.play(this.step, this.next + (this.step % 2 ? d * 0.12 : 0), d); this.next += d; this.step = (this.step + 1) % 128; } }
   play(s, t, d) {
