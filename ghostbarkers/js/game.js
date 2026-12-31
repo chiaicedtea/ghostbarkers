@@ -32,7 +32,7 @@ window.GB = G;
 
 function resetRun() {
   clearEnts();
-  Object.assign(G, { dist: 0, speed: 0, lane: 1, x: 0, vx: 0, jump: 0, y: 0, hearts: K.HEARTS, inv: 0, slow: 0, combo: 0, comboT: 0, maxCombo: 0, score: 0, shown: 0, bones: 0, busts: 0, zoom: 0, zoomT: 0, perks: {}, nextRow: save.seen ? 46 : 1e9, queue: [], district: -1, gates: [...K.GATES_AT], laneT: -9, fromLane: 1, run: 0, boss: null, boneRun: 0, boneT: 0, gold: 0, hitstop: 0, ts: 1, tsTarget: 1, shake: 0, over: false, lastPat: null, readyT: 0, beamK: 0, fired: false, pads: [...K.PADS_AT], lap: 0, revives: 0, banked: 0, jumpD: 0.64, jumpH: 2.15, clearedAll: false, crowned: false, stepT: 0, movers: 0 });
+  Object.assign(G, { dist: 0, speed: 0, lane: 1, x: 0, vx: 0, jump: 0, y: 0, hearts: K.HEARTS, inv: 0, slow: 0, combo: 0, comboT: 0, maxCombo: 0, score: 0, shown: 0, bones: 0, busts: 0, zooms: 0, zoom: 0, zoomT: 0, perks: {}, nextRow: save.seen ? 46 : 1e9, queue: [], district: -1, gates: [...K.GATES_AT], laneT: -9, fromLane: 1, run: 0, boss: null, boneRun: 0, boneT: 0, gold: 0, hitstop: 0, ts: 1, tsTarget: 1, shake: 0, over: false, lastPat: null, readyT: 0, beamK: 0, fired: false, pads: [...K.PADS_AT], lap: 0, revives: 0, banked: 0, jumpD: 0.64, jumpH: 2.15, clearedAll: false, crowned: false, stepT: 0, movers: 0 });
   picks(null); setPlace(0);
   G.goldAt = [rand(330, 470), rand(900, 1080), rand(1350, 1500)];
   if (!save.seen) { G.tut = 0; [[44, '.C.'], [84, 'FFF'], [122, 'g.b'], [134, 'g.b'], [172, 'bgb'], [LESSON_WALL, 'CCC']].forEach(([d, r]) => placeRow(r, d)); G.nextRow = LESSON_WALL + 54; } else G.tut = -1;
@@ -119,11 +119,11 @@ function move(d) {
 function jump() { if (G.mode !== 'play' || G.paused) return; if (G.jump > 0) { G.buffer = G.t; return; } G.jump = 1e-4; G.jumpD = G.boss ? 0.6 : 0.64; G.jumpH = 2.15; snd.jump(); dec.ring(G.x, 0.07, 0, 0x9fd8ff, 2.6, 0.35); }
 function duck() { if (G.jumpH < 3 && G.jump > 0 && G.jump < 0.7) G.jump = 0.8; }
 function tap() { if (G.mode !== 'play' || G.paused) return; if (G.zoom >= 100 && G.zoomT <= 0) zoomies(); else if (G.t - (G.barkT || -9) > 0.35) { G.barkT = G.t; snd.bark(); if (!G.sim) { dec.ring(G.x, 0.07, -0.6, 0xffe2a8, 3.4, 0.35); } } }
-function zoomies() { G.zoom = 0; G.zoomT = K.ZOOM_TIME; G.shake = 0.5; snd.zoomies(); snd.zoom = true; buzz([30, 30, 60]); banner(['paw', '#5effdc'], ['power', '#ffd257']); mission('paw'); dec.ring(G.x, 0.08, 0, 0x5effdc, 12, 0.6); E.fx.flash.setRGB(0.25, 0.5, 0.45); if (hintKey === 'tap') hint(''); }
+function zoomies() { G.zoom = 0; if (!(G.tut >= 0)) G.zooms++; G.zoomT = K.ZOOM_TIME; G.shake = 0.5; snd.zoomies(); snd.zoom = true; buzz([30, 30, 60]); banner(['paw', '#5effdc'], ['power', '#ffd257']); mission('paw'); dec.ring(G.x, 0.08, 0, 0x5effdc, 12, 0.6); E.fx.flash.setRGB(0.25, 0.5, 0.45); if (hintKey === 'tap') hint(''); }
 const HEAT = [0x46ffd8, 0x46ffd8, 0x5fd0ff, 0xffd257, 0xffb03a, 0xff8a2b, 0xff5a9a, 0xff4fd0, 0xffffff];   // blaster colour for each step of the combo
 function addCombo(n = 1) { const m = mult(); G.combo += n; G.comboT = K.COMBO_TIME; G.maxCombo = Math.max(G.maxCombo, G.combo); mission('flame', G.combo); if (mult() > m) { const x = mult(), c = HEAT[x]; pop('\u00d7' + x, G.x, 3.1, 0, '#ffd257', 34 + x * 4, 'flame'); snd.streak(x); if (!G.sim) { dec.ring(G.x, 0.08, 0, c, 3 + x, 0.45); fxp.burst(G.x + 0.8, 1.2, -0.8, c, 8 + x * 3, 5, 0.4, 0, 3); dog.kick = 1; } } }
 function points(p) { const v = Math.round(p * mult() * (1 + (G.perks.double || 0))); G.score += v; return v; }
-function charge(v) { if (G.zoomT > 0) return; const was = G.zoom; G.zoom = Math.min(100, G.zoom + v * (1 + 0.5 * (G.perks.zoomer || 0))); if (was < 100 && G.zoom >= 100) snd.ready(); }
+function charge(v) { if (G.zoomT > 0) return; const was = G.zoom; G.zoom = Math.min(100, G.zoom + v / (1 + K.ZOOM_STEP * Math.min(G.zooms, 3)) * (1 + 0.5 * (G.perks.zoomer || 0))); if (was < 100 && G.zoom >= 100) snd.ready(); }
 // Players forget the bar is full (owner, 2026-12-27): a tapping paw under the dog and a ring at its feet, right away and again every few seconds until they tap
 function remind(dt) {
   if (G.zoom < 100 || G.zoomT > 0 || G.tut >= 0) { G.readyT = 0; if (hintKey === 'tap') hint(''); return; }
@@ -199,7 +199,7 @@ function trapBoss(B, dt, Z) {
     meow.root.visible = false; meow.root.rotation.z = 0; U.uSuck.value.w = 0; meow.shadow(true); snd.clank(); snd.boom(); snd.win(); G.shake = 1.4; E.fx.flash.setRGB(0.6, 0.6, 0.5); buzz([80, 40, 140]);
     for (let i = 0; i < 60; i++) fxp.emit(rand(-0.6, 0.6), rand(0.6, 1.2), TRAP_Z, rand(-9, 9), rand(3, 15), rand(-3, 12), rand(0.25, 0.7), rand(0.8, 1.6), pick([0xfffaf0, 0xfff0dc, 0xf2b46a, 0xffd3e0]), 1, 1, 17); for (let i = 0; i < 16; i++) fxp.emit(rand(-0.8, 0.8), 0.8, TRAP_Z, rand(-3, 3), rand(1, 6), rand(-1, 3), rand(1.4, 2.8), rand(0.8, 1.6), 0xdfe8ff, 2);
     for (let i = 0; i < 40; i++) addEnt({ kind: 'bone', x: rand(-0.6, 0.6), y: rand(1, 2), z: TRAP_Z, fly: rand(0.4, 1.4), vx: rand(-7, 7), vy: rand(5, 14) }); dec.ring(0, 0.1, TRAP_Z, 0xffe0b0, 30, 0.9);
-    G.mode = 'won'; G.wonT = 0; G.tsTarget = 1; snd.stop(); G.inv = 99; body.classList.remove('boss'); body.classList.add('won'); banner(['crown', '#ffd257']); mission('cat'); if (!G.sim) openNext();
+    G.mode = 'won'; G.wonT = 0; G.tsTarget = 1; snd.stop(); G.inv = 99; body.classList.remove('boss'); body.classList.add('won'); banner([lastLevel() ? 'trophy' : 'crown', '#ffd257']); mission('cat'); if (!G.sim) openNext();
   }
 }
 // Where the trap is: flying out, on the street, then hopping back to sit by the dog, still rattling
@@ -283,7 +283,7 @@ function stepEnts(dt, ds, frozen) {
       if (frozen) continue; if (e.z > -1.0 && e.z < 1.0 && Math.abs(e.x - G.x) < (G.zoomT > 0 ? 2.7 : 1.2) && (e.type !== 'gold')) { if (G.zoomT > 0) bust(e); else if (G.y < 1.35) hurt(e); } if (!e.dead && e.z > 6) drop(e); continue;
     }
     if (e.kind === 'block') { const m = e.mesh; if (!frozen) roll(e, dt); m.position.z = e.z; if (e.spin) { m.rotation.x += dt * 11; m.position.y = 0.62 + (e.lift || 0) + Math.abs(Math.sin(e.z * 0.35)) * 0.12; }
-      if (frozen) continue; const dx = Math.abs(e.x - G.x); if (Math.abs(e.z) < e.half + 0.45) { if (dx < (G.zoomT > 0 ? 2.7 : G.lane !== e.lane ? 1.0 : 1.35) && !e.ok) { if (G.zoomT > 0) { smash(e); continue; } if (G.y < e.clear) { if (G.inv <= 0) hurt(e); e.ok = true; if (e.dead) continue; } else if (!e.leap) { e.leap = true; charge(2); } } }
+      if (frozen) continue; const dx = Math.abs(e.x - G.x); if (Math.abs(e.z) < e.half + 0.45) { if (dx < (G.zoomT > 0 ? 2.7 : G.lane !== e.lane ? 1.0 : 1.35) && !e.ok) { if (G.zoomT > 0) { smash(e); continue; } if (G.y < e.clear) { if (G.inv <= 0) hurt(e); e.ok = true; if (e.dead) continue; } else if (!e.leap) { e.leap = true; charge(K.ZOOM_PER_LEAP); } } }
       if (!e.passed && e.z > e.half) { e.passed = true; if ((e.type === 'cab' || e.type === 'scooter') && !e.ok && G.fromLane === e.lane && G.lane !== e.lane && G.t - G.laneT < 0.42) { addCombo(); if (e.type === 'cab') mission('taxi'); const v = points(120); charge(K.ZOOM_PER_CLOSE); snd.close(); pop('+' + v, G.x, 2.8, 0, '#9fe8ff', 32, e.type === 'cab' && G.place !== 2 ? 'taxi' : 'star'); G.hitstop = 0.03; } }
       if (e.z > 5.8) drop(e); }
   }
@@ -343,7 +343,7 @@ function visuals(raw, dt, ds) {
   dog.animate(dt, G.t, { pose: playing ? (G.boss && G.boss.ko && G.speed < 5 ? 'idle' : 'run') : G.mode === 'dying' || (ended && !G.wasWin) ? 'lose' : G.mode === 'won' || (ended && G.wasWin) || G.cheer > 0 ? 'happy' : 'idle', speed: clamp(G.speed / 26, 0.75, 1.7), air: G.jump, lean: playing ? clamp(G.vx * 0.022, -0.35, 0.35) : 0, look: menu ? Math.sin(G.t * 0.6) * 0.2 : 0 }); G.cheer = Math.max(0, (G.cheer || 0) - raw);
   if (playing && G.y < 0.05 && Math.random() < 0.35) fxp.emit(G.x + rand(-0.35, 0.35), 0.12, 0.6, rand(-1, 1), rand(0.6, 2.2), rand(2, 5), rand(0.12, 0.28), 0.35, 0xbfd0ff, 0, 0.6, 9);
   // camera
-  let f, k = 6; if (menu) { cp.set(Math.sin(G.t * 0.25) * 0.5 + 0.55, 1.45, P ? 7.4 : 6.6); cl.set(P ? 0 : 1.15, P ? 0.72 : 1.25, 0); f = P ? 40 : 30; k = 5; if (P) { const [mid, gap] = menuGap(), H = clamp(2.05 / gap, 5.2, 9); cl.y = 1.38 - (0.5 - mid) * H; f = Math.atan(H / 2 / 7.4) * 114.6; } } else if (show || G.mode === 'dying' || ended) { cp.set(G.x * 0.7 + (P ? 0 : ended ? 0.6 : 0), P && ended ? 1.9 : 1.5, P ? (ended ? 8.6 : 6.6) : 6.4); cl.set(G.x + (!P && ended ? 1.5 : 0), P && ended ? -1.25 : 1.15, 0); f = P ? 50 : 36; k = 4.5; if (P && ended) { const [mid, gap] = cardGap(), H = clamp((G.wasWin ? 2.8 : 2.35) / gap, 4.6, 11); cp.set(G.x, 1.45, 7.4); cl.set(G.x, (G.wasWin ? 1.3 : 1.12) - (0.5 - mid) * H, 0); f = Math.atan(H / 2 / 7.4) * 114.6; } }
+  let f, k = 6; if (menu) { cp.set(Math.sin(G.t * 0.25) * 0.5 + 0.55, 1.45, P ? 7.4 : 6.6); cl.set(P ? 0 : 1.15, P ? 0.72 : 1.25, 0); f = P ? 40 : 30; k = 5; if (P) { const [mid, gap] = menuGap(), H = clamp(2.05 / gap, 5.2, 9); cl.y = 1.38 - (0.5 - mid) * H; f = Math.atan(H / 2 / 7.4) * 114.6; } } else if (show || G.mode === 'dying' || ended) { cp.set(G.x * 0.7 + (P ? 0 : ended ? 0.6 : 0), P && ended ? 1.9 : 1.5, P ? (ended ? 8.6 : 6.6) : 6.4); cl.set(G.x + (!P && ended ? (innerHeight <= 480 ? 2.25 : 1.5) : 0), P && ended ? -1.25 : 1.15, 0); f = P ? 50 : 36; k = 4.5; if (P && ended) { const [mid, gap] = cardGap(), H = clamp((G.wasWin ? 2.8 : 2.35) / gap, 4.6, 11); cp.set(G.x, 1.45, 7.4); cl.set(G.x, (G.wasWin ? 1.3 : 1.12) - (0.5 - mid) * H, 0); f = Math.atan(H / 2 / 7.4) * 114.6; } }
   else { cp.set(G.x * 0.55, P ? 6.7 : 6.1, P ? 8.9 : 8.8); cl.set(G.x * 0.65, P ? 1.5 : 1.7, -10); f = (P ? 61 : 52); if (G.boss) { cp.set(G.x * 0.5, P ? 7.3 : 6.9, P ? 9.2 : 9.4); cl.set(G.x * 0.6, P ? 1.7 : 2.0, -10); f += P ? 2 : 3; if (G.boss.ko) { cp.set(G.x * 0.3, 5.6, 7.6); cl.set(0, 2.7, -12); } } f += G.zoomT > 0 ? 12 : 0; if (G.zoomT > 0) { cp.y += 2.4; cp.z += 1.3; } if (G.jumpH > 3) { cp.y += G.y * 0.62; cl.y += G.y * 0.42; } k = G.run < 1 ? 6.5 : 11; }
   G.run += raw; cam.p.lerp(cp, 1 - Math.exp(-k * raw)); cam.l.lerp(cl, 1 - Math.exp(-k * raw)); cam.f = damp(cam.f, f, 5, raw); const c = E.camera; G.shake = damp(G.shake || 0, 0, 7, raw); const s = (G.shake || 0) * (CALM ? 0.05 : 0.22); c.position.set(cam.p.x + rand(-s, s), cam.p.y + rand(-s, s), cam.p.z); c.up.set(clamp(-G.vx * 0.0018, -0.05, 0.05) * (playing ? 1 : 0), 1, 0); c.lookAt(cam.l); c.fov = cam.f; c.updateProjectionMatrix();
   fxp.scale.value = E.h * E.dpr / (2 * Math.tan(cam.f * Math.PI / 360)); city.cull(G.dist, E.lean); city.sky.position.set(c.position.x, 0, c.position.z);
@@ -376,7 +376,8 @@ const TRY = location.hostname === 'play.lalacorgi.com' ? 0 : clamp(+new URLSearc
 if (TRY) save.lvl = TRY;
 const opened = () => Math.max(save.level, TRY), level = () => clamp(save.lvl, 1, opened());
 let justOpened = 0;
-function openNext() { save.won = true; const n = Math.min(K.LEVELS, placeOf(G.lap) + 2); if (n > save.level) { save.level = n; justOpened = n; } save.lvl = Math.min(n, opened()); store(); levelRows(); }
+const lastLevel = () => G.lap >= K.LEVELS - 1;   // beating the cat here ends the game (owner, 2026-12-31: the score must not keep going up)
+function openNext() { save.won = true; const n = Math.min(K.LEVELS, placeOf(G.lap) + 2); if (n > save.level) { save.level = n; justOpened = n; } save.lvl = lastLevel() ? 1 : Math.min(n, opened()); store(); levelRows(); }
 function levelRows() { $$('.levels').forEach(e => { e.innerHTML = Array.from({ length: K.LEVELS }, (_, i) => { const n = i + 1, ok = n <= opened(); return `<button data-lv="${n}" class="l${n}${ok ? '' : ' shut'}${n === level() ? ' on' : ''}${n === justOpened ? ' new' : ''}" aria-pressed="${n === level()}" aria-label="Level ${n}${ok ? '' : ', locked. Beat the giant cat in level ' + i + ' first'}">${svg(SHOWN[i][0][0][0])}<b>${n}</b>${ok ? '' : `<s>${svg('lock')}</s>`}</button>`; }).join(''); }); }
 function pickLevel(n, b) {
   if (n > opened()) { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); snd.init(); snd.swish(); toast('lock', `<b>${opened()}</b>${svg('cat')}<span>${word('win')}</span>`); return; }
@@ -388,7 +389,7 @@ function menuPlace() { setPlace(level() - 1); city.setMood(moodF = 0); }
 
 // ---------- Run flow ----------
 let board, rivalS = -1;
-const setMode = c => { ['menu', 'play', 'end', 'boss', 'locked', 'won', 'paused', 'rev', 'lapnext'].forEach(k => k !== 'play' && body.classList.remove(k)); body.classList.toggle('play', c === 'play'); c && body.classList.add(c); };
+const setMode = c => { ['menu', 'play', 'end', 'boss', 'locked', 'won', 'paused', 'rev', 'lapnext', 'done'].forEach(k => k !== 'play' && body.classList.remove(k)); body.classList.toggle('play', c === 'play'); c && body.classList.add(c); };
 function startRun() { snd.init(); const again = lesson; if (again) { lesson = false; save.seen = false; } resetRun(); if (again) { setPlace(0); city.setMood(moodF = 0); } else if (level() > 1 && !G.sim) { G.lap = level() - 1; G.tut = -1; G.nextRow = 60; setPlace(placeOf(G.lap)); city.setMood(moodF = 0); } G.mode = 'play'; G.speed = 12; G.wasWin = false; setMode('play'); if (!G.sim) board.begin(); rivalS = -1; hint(''); coach(-1); snd.zoom = false; snd.level = 1; snd.bpm = 114; snd.start(); snd.calm(false); snd.muffle(false); snd.soon(() => snd.bark()); meow.root.visible = true; for (const k in shown) delete shown[k]; if (G.sim) return; dec.ring(0, 0.07, 0, 0xffe2a8, 7, 0.5); if (G.lap) roundSign(); }
 // Second chance: spend bones to get back up, as often as the bones last. Each heart in a run costs more, and the row of prices shows it.
 // Too few bones: say so for a moment if they have bought one before in this run, otherwise go straight to the results.
@@ -404,9 +405,10 @@ function revive() {
 }
 // The number of the round and where it is
 function roundSign() { banner(G.lap + 1, SHOWN[G.place][0][0]); }
-// Boss beaten: on to the next part of town, faster, and keep the score
+// Boss beaten: on to the next part of town, faster, and keep the score. After the last level the game is complete, and Play starts a new one from level 1.
 function nextLap() {
-  const keep = { score: G.score, shown: G.score, bones: G.bones, banked: G.banked, busts: G.busts, maxCombo: G.maxCombo, perks: G.perks, hearts: Math.min(5, G.hearts + 1), lap: G.lap + 1, revives: G.revives, clearedAll: true, crowned: true, zoom: 100 };
+  if (lastLevel()) return startRun();
+  const keep = { score: G.score, shown: G.score, bones: G.bones, banked: G.banked, busts: G.busts, maxCombo: G.maxCombo, perks: G.perks, hearts: Math.min(5, G.hearts + 1), lap: G.lap + 1, revives: G.revives, clearedAll: true, crowned: true, zoom: 50 };
   resetRun(); Object.assign(G, keep, { mode: 'play', speed: 14, wasWin: false, nextRow: 60 }); setPlace(placeOf(G.lap)); setMode('play'); snd.zoom = false; snd.level = 1; snd.start(); snd.bark(4); for (const k in shown) delete shown[k]; E.fx.flash.setRGB(2, 1.8, 1.5); moodF = 0; if (!G.sim) { city.setMood(0); roundSign(); }
 }
 // Results card after losing: how close the saved bones are to buying a heart next time
@@ -414,7 +416,7 @@ function saveRow(win) { const c = K.reviveCost(0), b = save.bones; $('#save').hi
 function finish(win) {
   if (G.over) return; G.over = true; G.jump = G.y = 0; body.classList.remove('rev'); if (win) G.clearedAll = true; G.mode = 'end'; G.wasWin = win; snd.beam(false); const score = Math.round(G.score), stars = win || G.clearedAll ? 3 : G.dist < K.DISTRICTS[0].length ? 1 : 2, old = save.best; G.result = { win, score, stars, district: G.boss ? 3 : G.district, dist: G.dist };
   if (G.sim) return; save.best = Math.max(old, score); save.bones += G.bones - G.banked; G.banked = G.bones; if (!win) save.lvl = Math.min(placeOf(G.lap) + 1, opened()); store(); levelRows(); saveRow(win); setMode('end'); body.classList.add('locked'); setTimeout(() => body.classList.remove('locked'), 650);
-  board.submit(score); save.missions = save.missions.filter(m => !m.done); fillMissions(); store(); body.classList.toggle('lapnext', win); const np = placeOf(G.lap + 1); $('#again').innerHTML = win ? svg('next') + `<b>${G.lap + 2}</b>${svg(SHOWN[np][0][0][0])}` : svg('retry') + (opened() > 1 ? `<b>${level()}</b>` : ''); if (win) setTimeout(() => openPlace(city, np), 1300);   // build the next place while the stars land
+  board.submit(score); save.missions = save.missions.filter(m => !m.done); fillMissions(); store(); const all = win && lastLevel(), on = win && !all; body.classList.toggle('lapnext', on); body.classList.toggle('done', all); $('#fin').innerHTML = all ? `<b>${svg('trophy')}${word('done')}</b><span>${word('final')}</span>` : ''; const np = placeOf(G.lap + 1); $('#again').innerHTML = on ? svg('next') + `<b>${G.lap + 2}</b>${svg(SHOWN[np][0][0][0])}` : svg('retry') + (opened() > 1 ? `<b>${level()}</b>` : ''); if (on) setTimeout(() => openPlace(city, np), 1300);   // build the next place while the stars land
   $$('#stars b').forEach((b, i) => { b.className = ''; if (i < stars) setTimeout(() => { b.className = 'on'; snd.bone(i * 2); }, 260 + i * 220); });
   const eb = $('#ebest'), nb = score > old; eb.className = nb ? 'nb' : ''; eb.innerHTML = nb ? svg('crown') : `${svg('crown')}<i><u style="transform:scaleX(${clamp(score / old, 0, 1)})"></u></i>${old.toLocaleString()}`;
   const t0 = performance.now(), sc = $('#escore'); (function roll() { const k = Math.min(1, (performance.now() - t0) / 800); sc.textContent = Math.round(score * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1 && G.mode === 'end') requestAnimationFrame(roll); })();

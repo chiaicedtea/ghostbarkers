@@ -31,12 +31,12 @@ export const DISTRICTS = [
 export const PARK_START = DISTRICTS[0].length + DISTRICTS[1].length;
 export const BOSS_AT = PARK_START + DISTRICTS[2].length;
 export const LEVELS = 3;           // places to open one after the other
-export const BOSS_HP = 50;        // seconds of plain beam to melt Meowmallow
+export const BOSS_HP = 40;        // seconds of plain beam to melt Meowmallow
 export const BOSS_SPEED = 33;
 export const GATES_AT = [150, 330, 575, 860, 1210, 1560]; // where the "pick a treat" gates stand
 
 export const PADS_AT = [245, 455, 720, 980, 1330];     // steam geysers that launch the corgi into the sky
-export const LAP_SPEED = 0.10;    // each lap after beating the boss is this much faster
+export const LAP_SPEED = 0.10;    // each level is this much faster than the one before
 export const REVIVE_TIME = 8;      // seconds to decide
 export const REVIVE_COST = [150, 400, 1000];  // bones for the 1st, 2nd and 3rd heart in one run. After that the price doubles each time (reviveCost)
 export const reviveCost = n => REVIVE_COST[n] || REVIVE_COST[REVIVE_COST.length - 1] * 2 ** (n - REVIVE_COST.length + 1);
@@ -55,9 +55,11 @@ export const COMBO_TIME = 2.5;    // seconds before a combo runs out
 export const ZOOM_TIME = 4.6;     // seconds of Zoomies
 export const REMIND_EVERY = 5;     // when the bar is full and nobody taps, the reminder comes back this often (seconds)
 export const REMIND_FOR = 2.6;     // and stays this long
-export const ZOOM_PER_BUST = 5.5;   // meter is full at 100
-export const ZOOM_PER_BONE = 0.5;
-export const ZOOM_PER_CLOSE = 6;
+export const ZOOM_PER_BUST = 4.5;     // meter is full at 100
+export const ZOOM_PER_BONE = 0.3;
+export const ZOOM_PER_CLOSE = 4;
+export const ZOOM_PER_LEAP = 1;
+export const ZOOM_STEP = 0.15;     // each use in a level makes the next one take 15% longer to fill, up to three times
 
 // Playable dogs, all free from the start. Pictures are in img/<id>.jpg
 export const DOGS = [
