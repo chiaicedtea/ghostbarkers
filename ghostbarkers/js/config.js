@@ -31,6 +31,9 @@ export const DISTRICTS = [
 export const PARK_START = DISTRICTS[0].length + DISTRICTS[1].length;
 export const BOSS_AT = PARK_START + DISTRICTS[2].length;
 export const LEVELS = 3;           // places to open one after the other
+export const PERK_MAX = { power: 3, chain: 2 };   // how often each power-up can be picked in one level, once for the others. They start afresh in the next level
+export const ZOOM_BOSS = 0.55;     // Zoomies against the giant cat: they always hit, with about 1.5 times the usual strength (it was 4)
+export const BOSS_FEED = 45;       // after this many seconds the cat sends no more ghosts and bones, so nobody can stay in the fight to collect points
 export const BOSS_HP = 40;        // seconds of plain beam to melt Meowmallow
 export const BOSS_SPEED = 33;
 export const GATES_AT = [150, 330, 575, 860, 1210, 1560]; // where the "pick a treat" gates stand
@@ -69,4 +72,4 @@ export const DOGS = [
   { id: 'dachs',    name: 'Doxie',       voice: 0.92 },
 ];
 // Raise this together with RULES in functions/api/scores.js when scoring changes so much that old scores are no longer fair.
-export const RULES = 2;
+export const RULES = 3;
