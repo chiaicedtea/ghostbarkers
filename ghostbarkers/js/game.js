@@ -35,7 +35,7 @@ function resetRun() {
   Object.assign(G, { dist: 0, speed: 0, lane: 1, x: 0, vx: 0, jump: 0, y: 0, hearts: K.HEARTS, inv: 0, slow: 0, combo: 0, comboT: 0, maxCombo: 0, score: 0, shown: 0, bones: 0, busts: 0, zoom: 0, zoomT: 0, perks: {}, nextRow: save.seen ? 46 : 1e9, queue: [], district: -1, gates: [...K.GATES_AT], laneT: -9, fromLane: 1, run: 0, boss: null, boneRun: 0, boneT: 0, gold: 0, hitstop: 0, ts: 1, tsTarget: 1, shake: 0, over: false, lastPat: null, readyT: 0, beamK: 0, fired: false, pads: [...K.PADS_AT], lap: 0, revives: 0, banked: 0, jumpD: 0.64, jumpH: 2.15, clearedAll: false, crowned: false, stepT: 0, movers: 0 });
   picks(null); setPlace(0);
   G.goldAt = [rand(330, 470), rand(900, 1080), rand(1350, 1500)];
-  if (!save.seen) { G.tut = 0; [[44, '.C.'], [84, 'FFF'], [122, 'g.b'], [134, 'g.b']].forEach(([d, r]) => placeRow(r, d)); G.nextRow = 176; } else G.tut = -1;
+  if (!save.seen) { G.tut = 0; [[44, '.C.'], [84, 'FFF'], [122, 'g.b'], [134, 'g.b'], [172, 'bgb'], [LESSON_WALL, 'CCC']].forEach(([d, r]) => placeRow(r, d)); G.nextRow = LESSON_WALL + 54; } else G.tut = -1;
 }
 // Which part of town: Manhattan first, then Chinatown, then Coney Island, then around again
 function setPlace(p) { G.place = p; if (G.sim || !city) return; openPlace(city, p); if (city.place !== p) city.setPlace(p); meow && meow.wear(p); }
@@ -89,6 +89,8 @@ function updPops(dt) { pops.forEach(p => { if (p.t >= 1) return; p.t += dt / 0.8
 let bannerWord = ''; function banner(...a) { if (G.sim) return; const said = bannerWord; bannerWord = ''; const e = $('#banner'); e.classList.remove('go'); void e.offsetWidth; e.innerHTML = a.map(q => Array.isArray(q) ? `<span style="color:${q[1]}">${svg(q[0])}</span>` : `<b>${q}</b>`).join('') + (said ? `<p>${said}</p>` : ''); e.classList.add('go'); }
 let toastT; function toast(k, s = '') { const e = $('#toast'); e.innerHTML = svg(k) + s; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2200); }
 const KEYS = matchMedia('(hover: hover) and (pointer: fine)').matches, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The first lesson: three steps at the top, ticked off one by one, with one word for the move
+const LESSON_WALL = 226; let coachKey = ''; function coach(n, w = '') { if (G.sim || coachKey === n + w) return; coachKey = n + w; const e = $('#coach'); e.classList.toggle('on', n >= 0); if (n < 0) return; e.querySelectorAll('li').forEach((l, i) => { l.className = i < n ? 'ok' : i === n ? 'now' : ''; }); const p = e.querySelector('p'); p.textContent = w && !(KEYS && w === 'swipe') ? word(w) : ''; p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; }
 let hintKey = ''; function hint(k) { if (hintKey === k) return; hintKey = k; const h = $('#hint'); h.className = k ? 'on ' + k : ''; }
 const buzz = p => { try { !G.sim && navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 const shown = {}; const set = (k, v, f) => { if (shown[k] !== v) { shown[k] = v; f(v); } };
@@ -102,6 +104,7 @@ function hud() {
   set('rn', rivalS > 0 && G.score > rivalS * 0.6, v => $('#rival').classList.toggle('near', v));   // the next player up only appears once they can be caught
   set('bn', G.bones, v => { $('#bones b').textContent = v.toLocaleString(); if (v) $('#bones').animate([{ transform: 'scale(1.22)' }, { transform: 'none' }], 160); }); set('lp', G.lap, v => { $('#lap').innerHTML = v ? svg(SHOWN[G.place][0][0][0]) + (v + 1) : ''; });
   set('ub', G.bones > 0, v => $('#bones').classList.toggle('wait', !v)); set('uz', G.zoom > 0 || G.zoomT > 0 || !(G.tut >= 0), v => $('#zoom').classList.toggle('wait', !v));   // counters show up once there is something to count
+  if (hintKey === 'up') set('ho', G.lane === 2 ? -1 : 1, v => $('#hint').style.setProperty('--o', v));
   if (hintKey && project(G.x, 0, 0, scr)) set('hx', Math.round(scr.x - innerWidth / 2), v => $('#hint').style.setProperty('--x', v + 'px'));
   set('tr', Math.round(clamp(G.dist / K.BOSS_AT, 0, 1) * 200), v => { $('#track u').style.width = v / 2 + '%'; });
   if (G.boss) set('bh', Math.round(clamp(G.boss.hp / G.boss.max, 0, 1) * 100), v => { $('#bosshp u').style.transform = `scaleX(${v / 100})`; });
@@ -253,9 +256,12 @@ function choosing() {
 }
 function tutorial() {
   const near = (k, a, b) => ents.find(e => !e.dead && e.kind === 'block' && e.type === k && e.z > a && e.z < b);
-  if (G.tut === 0) { const c = near('cab', -17, 2); if (c && c.lane === G.lane) { G.tsTarget = 0.06; hint('side'); } else { if (G.tsTarget < 1 || (c && c.z > 0)) G.tut = 1; G.tsTarget = 1; hint(''); } }
-  else if (G.tut === 1) { const c = near('fence', -8.5, 1); if (!c && near('fence', -26, -8)) hint('up'); else if (c && G.jump <= 0) { G.tsTarget = 0.06; hint('up'); } else { if (G.tsTarget < 1) G.tut = 2; G.tsTarget = 1; hint(''); } if (G.dist > 90) G.tut = 2; }
-  else if (G.tut === 2) { if (G.dist > 94 && G.dist < 119 && !G.busts) hint('side'); else if (G.dist >= 119 && G.dist < 146) hint('side'); else if (G.dist >= 148) { hint(''); G.tut = -1; save.seen = true; store(); } }
+  // Three moves, one at a time (owner, 2026-12-31). Time all but stops until the player makes the move.
+  const slow = k => { G.tsTarget = 0.06; hint(k); }, go = () => { G.tsTarget = 1; hint(''); };
+  if (G.tut === 0) { coach(0, 'swipe'); const c = near('cab', -17, 2); if (c && c.lane === G.lane) slow('side'); else if (!c && G.lane === 1 && near('cab', -40, -16)) hint('side'); else { if (G.tsTarget < 1 || (c && c.z > 0)) { G.tut = 1; snd.gate(); } go(); } }
+  else if (G.tut === 1) { coach(1, 'jump'); const c = near('fence', -8.5, 1); if (!c && near('fence', -26, -8)) hint('up'); else if (c && G.jump <= 0) slow('up'); else { if (G.tsTarget < 1) { G.tut = 2; snd.gate(); } go(); } if (G.dist > 90) G.tut = 2; }
+  else if (G.tut === 2) { coach(2); if (G.dist > 94 && G.dist < 146 && (G.dist >= 119 || !G.busts)) hint('side'); else if (G.dist >= 148) hint(''); if (G.dist >= LESSON_WALL - 28) { G.tut = 3; $('#banner').classList.remove('go'); if (G.zoomT <= 0) { G.zoom = 100; snd.ready(); } } }
+  else { coach(2, 'tap'); if (G.zoomT > 0) go(); else if (near('cab', -17, 2)) slow('tap'); else hint('tap'); if (G.dist > LESSON_WALL + 3) { go(); coach(-1); snd.gate(); G.tut = -1; save.seen = true; store(); } }   // taxis block every lane: only a tap gets through
 }
 function stepEnts(dt, ds, frozen) {
   const magnet = G.perks.magnet || G.zoomT > 0 || G.mode === 'won';
@@ -382,7 +388,7 @@ function menuPlace() { setPlace(level() - 1); city.setMood(moodF = 0); }
 // ---------- Run flow ----------
 let board, rivalS = -1;
 const setMode = c => { ['menu', 'play', 'end', 'boss', 'locked', 'won', 'paused', 'rev', 'lapnext'].forEach(k => k !== 'play' && body.classList.remove(k)); body.classList.toggle('play', c === 'play'); c && body.classList.add(c); };
-function startRun() { snd.init(); resetRun(); if (level() > 1 && !G.sim) { G.lap = level() - 1; G.tut = -1; G.nextRow = 60; setPlace(placeOf(G.lap)); city.setMood(moodF = 0); } G.mode = 'play'; G.speed = 12; G.wasWin = false; setMode('play'); if (!G.sim) board.begin(); rivalS = -1; hint(''); snd.zoom = false; snd.level = 1; snd.bpm = 114; snd.start(); snd.muffle(false); snd.soon(() => snd.bark()); meow.root.visible = true; for (const k in shown) delete shown[k]; if (G.sim) return; dec.ring(0, 0.07, 0, 0xffe2a8, 7, 0.5); if (G.lap) roundSign(); }
+function startRun() { snd.init(); resetRun(); if (level() > 1 && !G.sim) { G.lap = level() - 1; G.tut = -1; G.nextRow = 60; setPlace(placeOf(G.lap)); city.setMood(moodF = 0); } G.mode = 'play'; G.speed = 12; G.wasWin = false; setMode('play'); if (!G.sim) board.begin(); rivalS = -1; hint(''); coach(-1); snd.zoom = false; snd.level = 1; snd.bpm = 114; snd.start(); snd.muffle(false); snd.soon(() => snd.bark()); meow.root.visible = true; for (const k in shown) delete shown[k]; if (G.sim) return; dec.ring(0, 0.07, 0, 0xffe2a8, 7, 0.5); if (G.lap) roundSign(); }
 // Second chance: spend bones to get back up, as often as the bones last. Each heart in a run costs more, and the row of prices shows it.
 // Too few bones: say so for a moment if they have bought one before in this run, otherwise go straight to the results.
 function offerRevive() {
@@ -414,7 +420,7 @@ function finish(win) {
   $('#eg').textContent = G.busts; $('#ec').textContent = G.maxCombo; $('#eb').textContent = '+' + G.bones;
   $('#tee').src = K.SHIRT_IMG; const won3 = stars === 3 || G.lap > 0; body.classList.toggle('won', won3); const off = word('off').replace('#', K.DISCOUNT_LABEL.replace(/[^0-9]/g, '')); $('#ctext').innerHTML = `<span>${word('tee')}</span><b>${off}${won3 ? '' : svg('lock')}</b>${won3 ? '' : `<i>${svg('cat')}${word('win')}</i>`}`; $('#copy').innerHTML = K.DISCOUNT_CODE + svg('copy');
 }
-function toMenu() { snd.stop(); resetRun(); G.mode = 'menu'; G.paused = false; G.x = 0; menuPlace(); levelRows(); setMode('menu'); chips('#mis'); hint(''); }
+function toMenu() { snd.stop(); resetRun(); G.mode = 'menu'; G.paused = false; G.x = 0; menuPlace(); levelRows(); setMode('menu'); chips('#mis'); hint(''); coach(-1); }
 function pause(on) { if (on && G.mode !== 'play' && G.mode !== 'won') return; if (on === G.paused) return; G.paused = on; body.classList.toggle('paused', on); if (on) chips('#pmis'); snd.muffle(on); if (on) snd.beam(false); else { snd.init(); if (G.mode === 'play') { G.count = 1.35; delete shown.ct; } } if (on) { G.count = 0; $('#count').textContent = ''; } }
 // After a pause: 3, 2, 1, so nobody lands straight in front of a taxi
 function countdown(s) { G.count = Math.max(0, G.count - s); set('ct', Math.ceil(G.count / 0.45), v => { const e = $('#count'); e.textContent = v || ''; if (v) { e.animate([{ transform: 'scale(1.7)', opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.35 }, { transform: 'scale(.9)', opacity: 0.6 }], 440); snd.bone(6 - v * 2); } }); }
