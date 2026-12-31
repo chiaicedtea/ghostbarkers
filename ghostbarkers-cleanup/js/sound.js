@@ -38,7 +38,7 @@ export class Sound {
       const loop = (fr, q) => { const s = c.createBufferSource(), b = c.createBiquadFilter(), b2 = c.createBiquadFilter(), v = g(0); s.buffer = nb; s.loop = true; b.type = 'bandpass'; b.frequency.value = fr; b.Q.value = q; b2.type = 'lowpass'; b2.frequency.value = fr * 1.6; s.connect(b); b.connect(b2); b2.connect(v); v.connect(this.sfx); s.start(); return v; }, osc = (type, fr, to) => { const o = c.createOscillator(); o.type = type; o.frequency.value = fr; o.connect(to); o.start(); return o; };
       this.water = loop(620, 0.6); this.scrub = loop(520, 0.9);
       this.hum = g(0); const breath = g(0.8), sway = g(0.2); osc('sine', 0.7, sway); sway.connect(breath.gain); breath.connect(this.hum); this.hum.connect(this.sfx); this.humT = [['triangle', 98, 1], ['sine', 196.4, 0.55], ['sine', 293.6, 0.30]].map(([k, fr, v]) => { const q = g(v); q.connect(breath); return osc(k, fr, q); });
-      this.pur = g(0); const am = g(0.5), lfo = g(0.5); osc('sine', 23, lfo); lfo.connect(am.gain); [['triangle', 69, 0.55], ['triangle', 138.5, 0.30], ['sine', 208, 0.16]].forEach(([k, fr, v]) => { const q = g(v); q.connect(am); osc(k, fr, q); }); am.connect(this.pur); this.pur.connect(this.sfx); }
+      this.pur = g(0); const am = g(0.72), lfo = g(0.28); osc('sine', 21, lfo); lfo.connect(am.gain); [['sine', 82, 0.50], ['sine', 164, 0.30], ['sine', 246, 0.10]].forEach(([k, fr, v]) => { const q = g(v); q.connect(am); osc(k, fr, q); }); am.connect(this.pur); this.pur.connect(this.sfx); }
     if (this.c.state !== 'running') this.c.resume().catch(() => {});
   }
   get t() { return this.c ? this.c.currentTime : 0; }
@@ -84,7 +84,7 @@ export class Sound {
     if (w > 0.12 && this.t > (this.bub || 0)) { this.bub = this.t + 0.07 + Math.random() * 0.13 / (0.4 + w); const m = [60, 62, 64, 67, 69, 72, 74, 76][Math.random() * 8 | 0]; this.note('sine', m - 7, this.t, 0.10 + Math.random() * 0.06, 0.045 + w * 0.04, this.sfx, 0.006, m + 5); } }
   rub(k) { this.c && this.to(this.scrub.gain, Math.round(k * 5) / 5 * 0.10, 0.07); }
   rain(k) { if (!this.c) return; this.to(this.water.gain, k * 0.075, 0.10); if (k && this.t > (this.wet || 0)) { this.wet = this.t + 0.06 + Math.random() * 0.12; const m = [72, 74, 76, 79, 81, 84][Math.random() * 6 | 0]; this.note('sine', m - 5, this.t, 0.09, 0.030, this.sfx, 0.004, m); } }
-  purr(k) { this.c && this.to(this.pur.gain, k * 0.30, 0.12); }
+  purr(k) { this.c && this.to(this.pur.gain, k * 0.17, 0.15); }
   // What the room itself sounds like: fire, brook, birds, popcorn
   room(kind) { if (kind) this.amb[kind] = true; }
   // ---- Moments. All notes belong to the music's scale, so nothing ever clashes. ----
