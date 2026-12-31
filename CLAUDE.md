@@ -94,5 +94,6 @@ Players see it as just **Ghostbarkers**: the first game never went out on Instag
 - Two boards: this week (restarts Monday 00:00 UTC) and all time. Top 50 shown.
 - Scores need a signed ticket from the start of the run and must be possible for the time played. This stops casual cheating, not a determined cheater. To remove a score, open the database's Console in Cloudflare and run `DELETE FROM scores WHERE score > 1000000;` with a suitable number.
 - Only `play.lalacorgi.com` writes to the real boards. Every other address uses boards named `test-...`.
+- A page left open keeps running the old game. After the game got an ending (2026-12-31), open pages went on sending scores of a million, so each score now carries a rules number, and the server refuses any other. Raise `RULES` in `js/config.js` and `functions/api/scores.js` together when scoring changes a lot. Players then need to reload before their scores count.
 - If the scoring changes a lot, revisit `MAX_PER_SECOND`. If dogs are added, update `DOGS` there too.
 - Run locally: `npx wrangler pages dev . --d1 DB`.
