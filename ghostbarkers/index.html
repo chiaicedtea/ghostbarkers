@@ -36,6 +36,7 @@ var loadAt = 0; function loadStep(p) { if (p > loadAt) { loadAt = p; var u = doc
 var filesIn = 0; function got(n) { filesIn += n; loadStep(0.04 + filesIn / 100 * 0.46); }
 </script>
 <!-- Everything the game needs is asked for at once, instead of one file leading to the next -->
+<link rel="preload" href="img/studio-logo.webp" as="image" fetchpriority="high">
 <link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/nunito-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="vendor/three.min.js" onload="got(44)">
@@ -119,7 +120,7 @@ var filesIn = 0; function got(n) { filesIn += n; loadStep(0.04 + filesIn / 100 *
 <div id="toast"></div>
 <!-- Loading screen: the studio, how to play, and how far along it is. It shows before any game file has arrived, so its few words live here. -->
 <div id="load">
-  <div class="llc"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M22 54 L30 10 L54 36 Z" fill="#f4a24c"/><path d="M30 46 L33 22 L47 38 Z" fill="#f7c6dc"/><path d="M98 54 L90 10 L66 36 Z" fill="#f4a24c"/><path d="M90 46 L87 22 L73 38 Z" fill="#f7c6dc"/><ellipse cx="60" cy="66" rx="42" ry="38" fill="#f4a24c"/><path d="M60 30 C52 30 50 48 50 60 L70 60 C70 48 68 30 60 30 Z" fill="#fffaf3"/><ellipse cx="60" cy="84" rx="30" ry="20" fill="#fffaf3"/><circle cx="42" cy="64" r="9" fill="#141428"/><circle cx="78" cy="64" r="9" fill="#141428"/><circle cx="45" cy="60" r="3.4" fill="#fff"/><circle cx="81" cy="60" r="3.4" fill="#fff"/><circle cx="39.5" cy="67.5" r="1.6" fill="#fff"/><circle cx="75.5" cy="67.5" r="1.6" fill="#fff"/><ellipse cx="32" cy="78" rx="7" ry="4.5" fill="#ff9cc4" opacity="0.85"/><ellipse cx="88" cy="78" rx="7" ry="4.5" fill="#ff9cc4" opacity="0.85"/><ellipse cx="60" cy="76" rx="7" ry="5" fill="#141428"/><path d="M52 86 Q56 91 60 86 Q64 91 68 86" stroke="#141428" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><b>La La Corgi Studios</b></div>
+  <img class="llc" src="img/studio-logo.webp" width="600" height="190" alt="La La Corgi Studios" fetchpriority="high">
   <ol>
     <li class="side"><span><i class="l"></i><i class="paw"></i><i class="r"></i></span><p></p></li>
     <li class="up"><span><i class="t"></i><i class="paw"></i></span><p></p></li>
