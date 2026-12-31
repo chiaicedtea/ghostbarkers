@@ -14,7 +14,7 @@ import { cleanName } from '../_names.js';
 const NAMES = 40;               // size of the emoji list in ghostbarkers/js/board.js
 const DOGS = ['corgi', 'pom', 'frenchie', 'dachs'];
 const MAX_PER_SECOND = 6000, HEAD_START = 6000, MAX_SCORE = 20000000, TICKET_LIFE = 6 * 3600e3;
-const RULES = 2;   // same number as RULES in ghostbarkers/js/config.js: scores from pages still running older rules are refused
+const RULES = 3;   // same number as RULES in ghostbarkers/js/config.js: scores from pages still running older rules are refused
 const TOP = 50, MIN_PLAYERS = 5, RANK_CAP = 1000, CACHE_MS = 6000;
 
 let ready = null, key = null;
