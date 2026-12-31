@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Ghostbarkers: The Clean-Up Crew</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#14102c">
+<!-- The picture of the last room is fetched before anything else -->
+<script>(function () { var r = 'apartment'; try { r = JSON.parse(localStorage.ghostbarkers_cleanup || '{}').room || r; } catch (e) {} if (['apartment', 'theater', 'garden', 'station', 'bakery'].indexOf(r) < 0) r = 'apartment'; var d = false; try { d = !!JSON.parse(localStorage.ghostbarkers_cleanup || '{}').done[r]; } catch (e) {} window.STILL = 'img/' + (d ? 'still-' : 'nap-') + r + (innerWidth > innerHeight ? '-wide' : '') + '.webp?v=21'; var i = window.STILLIMG = new Image(); i.fetchPriority = 'high'; i.src = STILL; })();</script>
+<link rel="stylesheet" href="style.css?v=21">
+<!-- Raise ?v= everywhere in this page with every update, so old and new files never mix -->
+<script type="importmap">{ "imports": {
+  "./js/engine.js": "./js/engine.js?v=21", "./js/game.js": "./js/game.js?v=21", "./js/icons.js": "./js/icons.js?v=21", "./js/mesher.js": "./js/mesher.js?v=21",
+  "./js/models.js": "./js/models.js?v=21", "./js/puzzles.js": "./js/puzzles.js?v=21", "./js/kit.js": "./js/kit.js?v=21", "./js/apartment.js": "./js/apartment.js?v=21", "./js/theater.js": "./js/theater.js?v=21", "./js/garden.js": "./js/garden.js?v=21", "./js/station.js": "./js/station.js?v=21", "./js/bakery.js": "./js/bakery.js?v=21", "./js/tracks.js": "./js/tracks.js?v=21", "./js/icing.js": "./js/icing.js?v=21", "./js/lights.js": "./js/lights.js?v=21", "./js/head.js": "./js/head.js?v=21", "./js/life.js": "./js/life.js?v=21", "./js/opening.js": "./js/opening.js?v=21", "./js/beam.js": "./js/beam.js?v=21", "./js/fidgets.js": "./js/fidgets.js?v=21", "./js/left.js": "./js/left.js?v=21", "./js/toys.js": "./js/toys.js?v=21", "./js/finale.js": "./js/finale.js?v=21", "./js/words.js": "./js/words.js?v=21", "./js/slime.js": "./js/slime.js?v=21", "./js/sound.js": "./js/sound.js?v=21"
+} }</script>
+<link rel="modulepreload" href="vendor/three.min.js">
+<link rel="modulepreload" href="js/engine.js?v=21">
+<link rel="modulepreload" href="js/game.js?v=21">
+<link rel="modulepreload" href="js/icons.js?v=21">
+<link rel="modulepreload" href="js/mesher.js?v=21">
+<link rel="modulepreload" href="js/models.js?v=21">
+<link rel="modulepreload" href="js/puzzles.js?v=21">
+<link rel="modulepreload" href="js/kit.js?v=21">
+<link rel="modulepreload" href="js/apartment.js?v=21">
+<link rel="modulepreload" href="js/theater.js?v=21">
+<link rel="modulepreload" href="js/garden.js?v=21">
+<link rel="modulepreload" href="js/station.js?v=21">
+<link rel="modulepreload" href="js/bakery.js?v=21">
+<link rel="modulepreload" href="js/tracks.js?v=21">
+<link rel="modulepreload" href="js/icing.js?v=21">
+<link rel="modulepreload" href="js/lights.js?v=21">
+<link rel="modulepreload" href="js/toys.js?v=21">
+<link rel="modulepreload" href="js/beam.js?v=21">
+<link rel="modulepreload" href="js/head.js?v=21">
+<link rel="modulepreload" href="js/life.js?v=21">
+<link rel="modulepreload" href="js/opening.js?v=21">
+<link rel="modulepreload" href="js/fidgets.js?v=21">
+<link rel="modulepreload" href="js/left.js?v=21">
+<link rel="modulepreload" href="js/finale.js?v=21">
+<link rel="modulepreload" href="js/words.js?v=21">
+<link rel="modulepreload" href="js/slime.js?v=21">
+<link rel="modulepreload" href="js/sound.js?v=21">
+</head>
+<body class="title boot">
+<script>/* a tap before the game has loaded already allows the music */ (function () { var K = ['pointerup', 'touchend', 'click', 'keydown'], A = window.AudioContext || window.webkitAudioContext; function f() { if (!window.AC && A) window.AC = new A({ latencyHint: matchMedia('(pointer: coarse)').matches ? 0.12 : 'interactive' }); if (window.AC && AC.state !== 'running') AC.resume(); K.forEach(function (k) { removeEventListener(k, f, true); }); } window.EARLY = f; A && K.forEach(function (k) { addEventListener(k, f, true); }); })();</script>
+<div id="stage"></div>
+<div id="still"></div>
+<script>document.getElementById('still').style.backgroundImage = 'url(' + STILL + ')';</script>
+<div id="flash"></div>
+<button id="mute" class="soft" aria-label="Sound"></button>
+<nav id="nav"><button id="home" class="soft" data-i="home" aria-label="Back to the rooms"><span></span></button><button id="ask" class="soft" data-i="ask" aria-label="How to play"></button></nav>
+<button id="album" class="soft" data-i="cards" aria-label="Photo cards"><b></b></button>
+<div id="tip" role="status"></div>
+<div id="hud"><div id="ghosts" aria-label="Cat ghosts found"></div><div id="count" role="status"></div><div id="bar"><span></span><i><u></u></i><div id="few"></div></div></div>
+<div id="hint" aria-hidden="true"><b data-i="paw"></b></div>
+<div id="title">
+  <h1><span>Ghost</span><span>barkers</span></h1>
+  <p>The Clean-Up Crew</p>
+  <button id="tilt" role="switch" aria-checked="false"><i></i><span></span><u></u></button>
+  <div class="grow"></div>
+  <div class="rooms"></div>
+  <div class="dogname"></div>
+  <div class="dogs"></div>
+  <button id="play" class="big" data-i="play" aria-label="Play"></button>
+  <small>La La Corgi Studios</small>
+</div>
+<button id="snap" data-i="photo" aria-label="Take a picture"></button>
+<div id="end">
+  <div id="photo"><img class="a" alt="The room after"><img class="b" alt="The room before"><em></em><input id="cmp" type="range" min="0" max="100" value="50" aria-label="Compare before and after"></div>
+  <div class="row"><button id="share" class="big" data-i="share" aria-label="Share the picture"></button><button id="next" aria-label="Next room"><img alt=""><b data-i="play"></b></button></div>
+  <div class="row small"><button id="back" class="soft" data-i="back" aria-label="Back to the room"></button><button id="again" class="soft" data-i="retry" aria-label="Play again"></button><a id="ig" class="soft" data-i="cam" target="_blank" rel="noopener" aria-label="La La Corgi Studios on Instagram"></a><a id="shop" class="soft" data-i="tee" target="_blank" rel="noopener" aria-label="Shop merch"></a></div>
+</div>
+<div id="help" role="dialog" aria-label="How to play"><div class="sheet"><ol></ol><h2></h2><button id="go" class="big" data-i="play" aria-label="Start"></button></div></div>
+<div id="deep" role="dialog" aria-label="Tilt for 3D"><div class="sheet"><div class="phone" aria-hidden="true"><img fetchpriority="low" src="img/deep-sky.webp" alt=""><img fetchpriority="low" src="img/deep-nap.webp" alt=""><img fetchpriority="low" src="img/deep-dog.webp" alt=""></div><h2></h2><button id="yes" class="big" data-i="check"><span></span></button><button id="no"></button></div></div>
+<div id="book" role="dialog" aria-label="Photo cards"><div class="grid"></div></div>
+<div id="prize" role="dialog" aria-label="Your photo card"><div class="rays"></div>
+  <div class="pc"><img alt="Your photo card"><u></u></div>
+  <div class="set"></div>
+  <div id="offer"><a target="_blank" rel="noopener"><img src="img/squad-shirt.webp" alt="" loading="lazy"><p><span class="t"></span><b class="d"></b></p></a><button id="code" aria-label="Copy the discount code"><span></span><i data-i="copy"></i><i data-i="check"></i></button></div>
+  <div class="row"><button id="pshare" class="soft" data-i="share" aria-label="Share the card"></button><button id="pok" class="big" data-i="check" aria-label="Continue"></button></div>
+</div>
+<div id="veil"></div>
+<div id="load"></div>
+<script>addEventListener('error', function (e) { if (window.GBC && GBC.ready) return; var l = document.getElementById('load'); if (l && e.message) l.innerHTML = '<button onclick="location.reload()" aria-label="Try again">&#8635;</button>'; }, true);</script>
+<!-- Paint the title and the picture of the room first, then start the game -->
+<script type="module">await Promise.race([STILLIMG.decode().catch(() => {}), new Promise(r => setTimeout(r, 1500))]); requestAnimationFrame(() => setTimeout(() => import('./js/game.js').catch(e => dispatchEvent(new ErrorEvent('error', { message: String(e) }))), 0));</script>
+</body>
+</html>
