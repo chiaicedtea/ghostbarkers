@@ -59,6 +59,17 @@ T.Material.prototype.onBeforeCompile = function (shader) { if (!this.isMeshDepth
 const FSQ_V = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }';
 const fsMat = (fs, uniforms) => new T.ShaderMaterial({ vertexShader: FSQ_V, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false, blending: T.NoBlending });
 
+// Picture quality, lightest first. px: sharpness, mp: most megapixels drawn (a tablet has far more to fill than a phone), lean: no shadow pass, simpler street, less glow, small street props only nearby.
+const LEVELS = [
+  { tier: 0, px: 0.6, mp: 0.36, lean: 1 }, { tier: 0, px: 0.8, mp: 0.5, lean: 1 }, { tier: 0, px: 1, mp: 0.7, lean: 1 }, { tier: 0, px: 1.1, mp: 0.9 },
+  { tier: 1, px: 1.15, mp: 1.1 }, { tier: 1, px: 1.4, mp: 1.6 }, { tier: 2, px: 2, mp: 9 }];
+// First guess from what the browser says about the device. The speed test on the loading screen then corrects it, up or down.
+function guessLevel(coarse) {
+  if (!coarse) return 6; const n = navigator, ua = n.userAgent, pad = /iPad/.test(ua) || (/Macintosh/.test(ua) && n.maxTouchPoints > 1), os = +((/ OS (\d+)_/.exec(ua) || /Version\/(\d+)/.exec(ua) || [])[1] || 99);
+  if (pad) return os < 17 ? 2 : os < 19 ? 3 : 5;   // iPads that stopped getting updates have the oldest chips
+  return (n.deviceMemory || 8) <= 2 || (n.hardwareConcurrency || 8) <= 2 ? 3 : 5;
+}
+
 export class Engine {
   constructor(container) {
     const r = this.renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
@@ -71,9 +82,9 @@ export class Engine {
     this.camera = new T.PerspectiveCamera(55, 1, 0.1, 420);
     this.fx = { aberr: 0, speed: 0, flash: new T.Color(0, 0, 0), sat: 1.0, vig: 1.0, fade: 0 };
     const coarse = matchMedia('(pointer: coarse)').matches;
-    this.tier = 2; // 2 full, 1 lighter, 0 lightest
+    this.top = coarse ? 5 : 6; this.level = guessLevel(coarse); this.tier = 2; // 2 full, 1 lighter, 0 lightest
     this.maxDpr = Math.min(window.devicePixelRatio || 1, coarse ? 2 : 1.75);
-    this.dpr = this.maxDpr;
+    this.dpr = 1; this.lean = false; this.cost = 99; this.onSettle = () => {};
     this.noMirror = [];  // objects hidden in the reflection
     this.onTier = () => {};
     const ho = { type: T.HalfFloatType, depthBuffer: false };
@@ -114,7 +125,7 @@ export class Engine {
         gl_FragColor=vec4(c,1.); }`,
       { t: { value: null }, b: { value: null }, aberr: { value: 0 }, speed: { value: 0 }, vig: { value: 1 }, sat: { value: 1 }, time: { value: 0 }, fade: { value: 0 }, flash: { value: this.fx.flash } });
     this.frames = 0; this.acc = 0;
-    this.resize();
+    this.setLevel(this.level);
     addEventListener('resize', () => this.resize());
   }
   resize(w = innerWidth, h = innerHeight) {
@@ -128,28 +139,42 @@ export class Engine {
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.portrait = w / h < 0.8; this.onResize && this.onResize();
   }
-  setTier(t) {
-    this.tier = t; U.uLite.value = t < 2 ? 1 : 0; this.rt.samples = t === 2 ? 4 : t === 1 ? 2 : 0; this.rt.dispose();
-    this.dpr = Math.min(this.maxDpr, t === 2 ? 2 : t === 1 ? 1.4 : 1.1);
-    this.onTier(t); this.resize();
+  setLevel(n) {
+    this.level = n = Math.max(0, Math.min(this.top, n)); const L = LEVELS[n], t = L.tier, was = this.tier;
+    if (t !== was) { this.tier = t; this.rt.samples = t === 2 ? 4 : t === 1 ? 2 : 0; this.rt.dispose(); }
+    this.lean = !!L.lean; U.uLite.value = this.lean ? 2 : t < 2 ? 1 : 0; this.bare = false;
+    this.dpr = Math.max(0.5, Math.min(this.maxDpr, L.px, Math.sqrt(L.mp * 1e6 / (innerWidth * innerHeight))));
+    if (t !== was) this.onTier(t); this.resize();
   }
-  // Before the curtain lifts: time a few real frames and step down if this device clearly can't keep up
+  // Hands every shader to the graphics driver at once and waits without blocking, so the loading screen keeps moving. The first real picture is quick after that.
+  async compile() {
+    const r = this.renderer, wait = []; r.setRenderTarget(this.rt); wait.push(r.compileAsync(this.scene, this.camera));
+    for (const [m, t] of [[this.mDown, this.mips[0]], [this.mUp, this.ups[0]], [this.mOut, null]]) { this.tri.material = m; r.setRenderTarget(t); wait.push(r.compileAsync(this.fsScene, this.fsCam)); }
+    r.setRenderTarget(null); await Promise.race([Promise.all(wait), new Promise(d => setTimeout(d, 15000))]).catch(() => {});
+  }
+  // On the loading screen: time real frames, and move down (or up, if there is lots of room) until the picture suits this device
   calibrate() {
     const gl = this.renderer.getContext(), px = new Uint8Array(4), time = () => { const t = performance.now(); this.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
-    for (let n = 0; n < 3; n++) { time(); const ms = Math.min(time(), time(), time()); if (ms < 24) break; if (this.tier > 0) this.setTier(this.tier - 1); else { this.dpr = Math.max(0.8, this.dpr - 0.15); this.resize(); } }
+    let best = this.top;
+    for (let n = 0; n < 3; n++) {
+      time(); let ms = time(); if (ms < 45) ms = Math.min(ms, time()); this.cost = ms;   // no need to time a slow device twice
+      if (ms > 22 && this.level > 0) { best = this.level - 1; this.setLevel(this.level - (ms > 45 ? 3 : ms > 30 ? 2 : 1)); }
+      else if (ms < 9 && this.level < best) this.setLevel(this.level + 1);
+      else break;
+    }
   }
-  adapt(ms) { // drop quality if the device can't keep up. Runs on the menu too, so a run starts at the right quality.
-    if (this.fixed || ms > 1000) return;
-    this.acc += ms; if (++this.frames < 45) return;
+  // While playing and on the menu: step down if frames come too slowly
+  adapt(ms) {
+    if (this.fixed || this.locked || ms > 1000) return;
+    this.acc += ms; this.frames++; if (this.frames < 45 && !(this.acc > 900 && this.frames > 11)) return;
     const avg = this.acc / this.frames; this.frames = 0; this.acc = 0;
-    if (this.locked) return;
-    // If the last drop didn't help, the phone itself is capping the frame rate (battery saver): go back and leave it.
-    if (this.before && avg > this.before.avg * 0.93) { this.locked = true; if (this.tier !== this.before.tier) this.setTier(this.before.tier); this.dpr = this.before.dpr; this.resize(); return; }
-    if (avg <= 18.6) { this.before = null; return; }
-    this.before = { avg, tier: this.tier, dpr: this.dpr };
-    if (this.tier === 1 && this.dpr > 1.2) { this.dpr = 1.15; this.resize(); }   // first a slightly softer picture, then fewer effects
-    else if (this.tier > 0) this.setTier(this.tier - 1);
-    else if (this.dpr > 0.8) { this.dpr = Math.max(0.8, this.dpr - 0.15); this.resize(); }
+    if (avg <= 18.6) { if (this.from) { this.from = null; this.onSettle(this.level); } return; }
+    // Screens show 60 or 30 pictures a second and little in between, so one step down often changes nothing you can measure. Go on to the bottom before judging.
+    const from = this.from || (this.from = { avg, level: this.level }), capped = Math.abs(avg - 33.3) < 1 && this.cost < 12;
+    if (this.level > 0 && !capped) { this.setLevel(this.level - (avg > 36 ? 2 : 1)); return; }
+    // Nothing helped at all: the device itself holds the frame rate down (battery saver). Give the good picture back, or a middle one if this device was slow in the speed test too.
+    if (capped || avg > from.avg * 0.93) this.setLevel(this.cost < 12 ? from.level : Math.min(from.level, 3)); else this.onSettle(this.level);
+    this.locked = true;
   }
   pass(mat, target) { this.tri.material = mat; this.renderer.setRenderTarget(target); this.renderer.render(this.fsScene, this.fsCam); }
   render() {
@@ -164,12 +189,14 @@ export class Engine {
       this.mirrorCleared = this.tier === 0;
     }
     // 2. Main picture
-    r.shadowMap.needsUpdate = true;
+    if (!this.lean) r.shadowMap.needsUpdate = true;
+    else if (!this.bare) { const c = []; s.traverse(o => { if (o.isMesh && o.castShadow) { o.castShadow = false; c.push(o); } }); r.shadowMap.needsUpdate = true; this.unbare = c; this.bare = true; }   // empty the shadow picture once, then leave it: the soft contact shadows stay
     r.setRenderTarget(this.rt); r.setClearColor(U.uFogColor.value, 1); r.clear(); r.render(s, this.camera);
+    if (this.unbare) { this.unbare.forEach(o => { o.castShadow = true; }); this.unbare = null; }
     // 3. Bloom
     let src = this.rt;
-    this.mips.forEach((m, i) => { const q = this.mDown.uniforms; q.t.value = src.texture; q.px.value.set(1 / src.width, 1 / src.height); q.first.value = i ? 0 : 1; this.pass(this.mDown, m); src = m; });
-    for (let i = 4; i >= 0; i--) { const q = this.mUp.uniforms; q.t.value = src.texture; q.b.value = this.mips[i].texture; q.px.value.set(1 / src.width, 1 / src.height); this.pass(this.mUp, this.ups[i]); src = this.ups[i]; }
+    const deep = this.lean ? 4 : 6; this.mips.forEach((m, i) => { if (i >= deep) return; const q = this.mDown.uniforms; q.t.value = src.texture; q.px.value.set(1 / src.width, 1 / src.height); q.first.value = i ? 0 : 1; this.pass(this.mDown, m); src = m; });
+    for (let i = deep - 2; i >= 0; i--) { const q = this.mUp.uniforms; q.t.value = src.texture; q.b.value = this.mips[i].texture; q.px.value.set(1 / src.width, 1 / src.height); this.pass(this.mUp, this.ups[i]); src = this.ups[i]; }
     // 4. Final color
     const o = this.mOut.uniforms, f = this.fx; o.t.value = this.rt.texture; o.b.value = this.ups[0].texture;
     o.aberr.value = f.aberr; o.speed.value = f.speed; o.vig.value = f.vig; o.sat.value = f.sat; o.time.value = U.uTime.value % 10; o.fade.value = f.fade;
