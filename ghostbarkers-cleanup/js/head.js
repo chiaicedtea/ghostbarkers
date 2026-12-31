@@ -15,7 +15,7 @@ export function makeHead(E, ptr) {
     stop() { on = false; live = 0; },
     // size: how far the eye may go, in meters
     update(dt, t, size) { live = max(0, live - dt); let tx = 0, ty = 0; if (still) { x = y = 0; return; }
-      if (live > 0) { const q = min(1, dt * 0.22); let dp = pitch - by; dp = atan2(sin(dp), cos(dp)); bx += (roll - bx) * q; by += dp * q * 1.4; tx = tanh((roll - bx) * 4.7); ty = -tanh(dp * 4.0); }   // the middle follows slowly, so any way of holding the phone is fine
+      if (live > 0) { const q = min(1, dt * 0.22); let dp = pitch - by; dp = atan2(sin(dp), cos(dp)); bx += (roll - bx) * q; by += dp * q * 1.4; tx = tanh((roll - bx) * 3.4); ty = -tanh(dp * 2.9); }   // the middle follows slowly, so any way of holding the phone is fine
       else if (mouse) { tx = -mx * 0.92; ty = -my * 0.7; } else if (ptr.on) { tx = -ptr.nx * 0.85; ty = -ptr.ny * 0.65; }
-      tx += sin(t * 0.23) * 0.16; ty += sin(t * 0.17 + 1) * 0.12; const s = 1 - Math.exp(-dt * (live > 0 ? 7 : mouse && !ptr.on ? 2.65 : 2.05)); k += (size - k) * (1 - Math.exp(-dt * 2)); x += (tx * k - x) * s; y += (ty * k * 0.44 - y) * s; } };
+      tx += sin(t * 0.23) * 0.16; ty += sin(t * 0.17 + 1) * 0.12; const s = 1 - Math.exp(-dt * (live > 0 ? 5 : mouse && !ptr.on ? 2.65 : 2.05)); k += (size - k) * (1 - Math.exp(-dt * 2)); x += (tx * k - x) * s; y += (ty * k * 0.44 - y) * s; } };
 }

@@ -370,7 +370,7 @@ let gunUp = 0;
 // The bars at the top of a phone screen hide what is behind them, so the room is framed below them
 const cP = V(), cL = V(), hudEl = $('#hud'); let lookK = 0, hudB = 72, vTop = 0.335, vLow = 0.335;
 const measure = () => { const b = document.body.className; if (b !== 'title') document.body.className = 'clean'; hudB = hudEl.getBoundingClientRect().bottom || 72; document.body.className = b; };
-const head = makeHead(E, ptr), near = makeNear(scene), DEEP = [1.33, 0.8, 1.68];   // how far the eye travels, in meters: while cleaning, in a puzzle, on the menu and at the end
+const head = makeHead(E, ptr), near = makeNear(scene), DEEP = [0.70, 0.42, 0.90];   // how far the eye travels, in meters: while cleaning, in a puzzle, on the menu and at the end
 // Tilting: the first press on Play asks "Tilt for 3D?" on a card. The answer is kept in save.deep, and the switch on the menu changes it.
 const tiltUi = () => { $('#tilt').classList.toggle('some', head.can); $('#tilt').setAttribute('aria-checked', String(!!save.deep && head.on)); };
 const setTilt = async yes => { save.deep = yes; keep(); if (!yes) head.stop(); else if (!head.on) { const go = head.start(); tiltUi(); await Promise.race([go, new Promise(q => setTimeout(q, 15000))]); } tiltUi(); };
