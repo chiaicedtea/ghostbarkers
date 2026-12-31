@@ -68,3 +68,5 @@ export const DOGS = [
   { id: 'frenchie', name: 'Frenchie',    voice: 0.78 },
   { id: 'dachs',    name: 'Doxie',       voice: 0.92 },
 ];
+// Raise this together with RULES in functions/api/scores.js when scoring changes so much that old scores are no longer fair.
+export const RULES = 2;

@@ -14,6 +14,7 @@ import { cleanName } from '../_names.js';
 const NAMES = 40;               // size of the emoji list in ghostbarkers/js/board.js
 const DOGS = ['corgi', 'pom', 'frenchie', 'dachs'];
 const MAX_PER_SECOND = 6000, HEAD_START = 6000, MAX_SCORE = 20000000, TICKET_LIFE = 6 * 3600e3;
+const RULES = 2;   // same number as RULES in ghostbarkers/js/config.js: scores from pages still running older rules are refused
 const TOP = 50, MIN_PLAYERS = 5, RANK_CAP = 1000, CACHE_MS = 6000;
 
 let ready = null, key = null;
@@ -103,6 +104,7 @@ export async function onRequest({ request, env }) {
       await DB.prepare('UPDATE scores SET name = ?, dog = ?, nick = ? WHERE player = ? AND board IN (?, ?)').bind(name, q.dog, nick, player, B.all, B.week).run(); cache.clear(); return json({ ok: true, nick });
     }
 
+    if (q.rules !== RULES) return json({ error: 'old' }, 409);
     const [t, n, mac] = String(q.ticket).split('.'), age = now - Number(t);
     if (!mac || mac !== await sign(`${t}.${n}.${player}`) || !(age > 0 && age < TICKET_LIFE)) return json({ error: 'ticket' }, 403);
     await count(DB, B.all, 'finishes');

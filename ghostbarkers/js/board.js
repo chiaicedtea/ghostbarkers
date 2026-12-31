@@ -2,7 +2,7 @@
 // a name of their own in any alphabet (optional, checked by the server). If the server part is not set up, everything here stays hidden.
 import { svg } from './icons.js';
 import { word } from './words.js';
-import { DOGS } from './config.js';
+import { DOGS, RULES } from './config.js';
 const API = '/api/scores', $ = q => document.querySelector(q), rnd = () => Array.from({ length: 3 }, () => Math.floor(Math.random() * 40));
 const flag = c => (c ? String.fromCodePoint(...[...c].map(l => 0x1F1E6 + l.charCodeAt(0) - 65)) : '\u{1F30D}'), breed = id => (DOGS.find(d => d.id === id) || DOGS[0]).name;
 const safe = t => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), who = r => (r.k ? `<bdi>${safe(r.k)}</bdi>` : breed(r.d));
@@ -45,7 +45,7 @@ export class Board {
   chip(r) { return `<b>${flag(r.c)}</b>${who(r)}<i>${r.s.toLocaleString()}</i>`; }
   async submit(score) {
     const bt = $('#beat'); $('#ladder').className = bt.className = ''; if (!this.on || !this.ticket || score < 1) return; score = Math.round(score); const s = Math.max(score, this.week ? this.week.score : 0); this.ladder({ rank: 1 + this.rivals.filter(r => r.s > s).length, score: s });
-    const d = await this.ask({ ticket: this.ticket, score, name: this.save.name, dog: this.save.dog, nick: this.save.nick }); if (!d || !d.week) { $('#rank').innerHTML = svg('trophy'); return; }
+    const d = await this.ask({ ticket: this.ticket, rules: RULES, score, name: this.save.name, dog: this.save.dog, nick: this.save.nick }); if (!d || !d.week) { $('#rank').innerHTML = svg('trophy'); return; }
     if (d.beat >= 5) { bt.innerHTML = safe(word('beat')).replace('%', `<b>${d.beat}%</b>`); bt.className = 'on'; }   // share of players this run beats, kept quiet when it is not good news
 this.tab = 'week'; const f = await this.ask(); if (f) this.fresh(f); this.ladder(d.week, true); this.mine(d.week);
   }
