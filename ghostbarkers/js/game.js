@@ -18,7 +18,7 @@ const PERKS = { power: '#ff7a2f', twin: '#1fc7a8', chain: '#4a7dff', magnet: '#e
 const PICON = { double: 'star', zoomer: 'paw' }, PNUM = { double: '\u00d72', heart: '+1' }; // a few upgrades also show a number
 
 // ---------- Save ----------
-const save = { best: 0, bones: 0, dog: 'corgi', seen: false, muted: false, won: false, level: 1, lvl: 1, missions: [], mlv: {} };   // level: furthest one opened, lvl: the one picked
+const save = { best: 0, bones: 0, dog: 'corgi', seen: false, muted: false, won: false, level: 1, lvl: 1, missions: [], mlv: {}, trips: 0 };   // level: furthest one opened, lvl: the one picked
 try { Object.assign(save, JSON.parse(localStorage.getItem(K.SAVE_KEY) || '{}')); } catch (e) {}
 const store = () => { try { localStorage.setItem(K.SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
 delete save.outfit; if (save.won && save.level < 2) save.level = save.lvl = 2;
@@ -90,7 +90,7 @@ let bannerWord = ''; function banner(...a) { if (G.sim) return; const said = ban
 let toastT; function toast(k, s = '') { const e = $('#toast'); e.innerHTML = svg(k) + s; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2200); }
 const KEYS = matchMedia('(hover: hover) and (pointer: fine)').matches, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The first lesson: three steps at the top, ticked off one by one, with one word for the move
-const LESSON_WALL = 226; let coachKey = ''; function coach(n, w = '') { if (G.sim || coachKey === n + w) return; coachKey = n + w; const e = $('#coach'); e.classList.toggle('on', n >= 0); if (n < 0) return; e.querySelectorAll('li').forEach((l, i) => { l.className = i < n ? 'ok' : i === n ? 'now' : ''; }); const p = e.querySelector('p'); p.textContent = w && !(KEYS && w === 'swipe') ? word(w) : ''; p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; }
+const LESSON_WALL = 226; let coachKey = ''; function coach(n, w = '') { if (G.sim || coachKey === n + w) return; coachKey = n + w; const e = $('#coach'); e.classList.toggle('on', n >= 0); if (n < 0) return; e.classList.toggle('word', n === 9); e.querySelectorAll('li').forEach((l, i) => { l.className = i < n ? 'ok' : i === n ? 'now' : ''; }); const p = e.querySelector('p'); p.textContent = w && !(KEYS && w === 'swipe') ? word(w) : ''; p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; }
 let hintKey = ''; function hint(k) { if (hintKey === k) return; hintKey = k; const h = $('#hint'); h.className = k ? 'on ' + k : ''; }
 const buzz = p => { try { !G.sim && navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 const shown = {}; const set = (k, v, f) => { if (shown[k] !== v) { shown[k] = v; f(v); } };
@@ -140,11 +140,24 @@ function bust(e, chained) {
   if (G.perks.chain && !chained) ents.filter(o => o.kind === 'ghost' && !o.dead && o.z < -1 && o.z > -46 && Math.hypot(o.x - x0, o.z - z0) < 17).sort((a, b) => Math.abs(a.z - z0) - Math.abs(b.z - z0)).slice(0, 1 + G.perks.chain).forEach((o, i) => { const a = arcs[i % arcs.length]; a.life = 0.2; a.b.set(v3.set(x0, y, z0), v3b.set(o.x, o.y + 0.6, o.z), 1.6); o.hp -= 0.45; o.hit = 1; if (o.hp <= 0) bust(o, true); });
 }
 function smash(e) { addCombo(); const v = points(50); snd.smash(); pop('+' + v, e.x, 2, e.z, '#ffd257', 28, 'power'); fxp.burst(e.x, 0.8, e.z, e.type === 'cab' ? 0xffb70f : e.type === 'cone' ? 0xff6a1f : 0xffffff, 26, 11, 0.32, 1, 20); fxp.burst(e.x, 0.8, e.z, 0xffe0a0, 14, 9, 0.5); dec.ring(e.x, 0.08, e.z, 0xffd257, 6, 0.4); G.shake = Math.max(G.shake, 0.35); buzz(20); drop(e); }
+// Someone who keeps running into cones and fences is shown to swipe up (owner, 2027-01-01): right after the second hit, then each time
+// something low comes up in their lane, until they have jumped over two. Remembered in the save, so it carries on in the next run.
+const LOW = e => e && e.kind === 'block' && e.clear < 2;
+function tripped(hit) {
+  if (G.sim || G.tut >= 0) return; const was = save.trips || 0; save.trips = hit ? (was ? 3 : 1) : Math.max(0, was - 1);
+  if (save.trips > 2) { save.armed = true; G.tripT = hit ? 1.8 : G.tripT; } else if (save.trips < 2) save.armed = false; if (save.trips !== was) store();
+}
+function jumpTip(dt) {
+  if (G.sim || G.tut >= 0) return; G.tripT = Math.max(0, (G.tripT || 0) - dt); const mine = hintKey === 'up';
+  const on = save.armed && G.zoomT <= 0 && G.jump <= 0 && !(G.boss && G.boss.ko) && (G.tripT > 0 || ents.some(e => { const t = -e.z / (G.speed + (e.vz || 0)); return LOW(e) && !e.dead && !e.ok && e.lane === G.lane && t > 0 && t < K.TIP_AHEAD; }));
+  if (on) { hint('up'); coach(9, 'jump'); } else if (mine) { hint(''); coach(-1); }
+}
 function hurt(e) {
   if (G.inv > 0 || G.zoomT > 0 || G.mode !== 'play') return; if (!(G.tut >= 0)) G.hearts--; // no hearts lost while learning
   G.run = 0; G.inv = 1.7; G.combo = 0; G.comboT = 0; G.slow = 1; G.shake = 1; G.hitstop = 0.09; snd.hit(); buzz([60, 40, 60]); E.fx.aberr = 1; $('#warnhit').style.opacity = 1; fxp.burst(G.x, 1, 0, 0xff5a7a, 20, 8, 0.4); fxp.burst(G.x, 1.5, 0, 0xffe27a, 6, 4, 0.8, 3, 0);
   if (e && e.kind) { if (e.kind === 'ghost') fxp.burst(e.x, 1, e.z, GHOSTS[e.type].col, 12, 5); G.killer = e.type; if (e.type !== 'cab') drop(e); }
-  if (G.hearts <= 0) { G.revived = false; G.mode = 'dying'; G.dieT = 0; G.speed = 0; G.tsTarget = 1; snd.stop(); snd.beam(false); snd.lose(); hint(''); }
+  if (LOW(e)) tripped(true);
+  if (G.hearts <= 0) { G.tripT = 0; coach(-1); G.revived = false; G.mode = 'dying'; G.dieT = 0; G.speed = 0; G.tsTarget = 1; snd.stop(); snd.beam(false); snd.lose(); hint(''); }
 }
 function takePerk(id) { snd.gate(); buzz(30); const P = PERKS[id]; if (id === 'heart') G.hearts = Math.min(5, G.hearts + 1); else G.perks[id] = (G.perks[id] || 0) + 1; bannerWord = word(id); banner([PICON[id] || id, P], ...(PNUM[id] ? [PNUM[id]] : [])); dec.ring(G.x, 0.08, 0, P, 9, 0.6); fxp.burst(G.x, 1.4, 0, P, 36, 8, 0.45, 0, 2); const c = new T.Color(P); E.fx.flash.setRGB(c.r * 0.35, c.g * 0.35, c.b * 0.35); }
 // Steam geyser: up over the rooftops along a trail of bones
@@ -169,7 +182,7 @@ function bossUpdate(dt) {
   if (B.ko && B.leap) { B.leap = null; B.y = 0; }
   if (B.ko) return trapBoss(B, dt, Z);
   // Someone who has never won and isn't aiming at the cat gets an arrow towards it
-  if (!save.won && B.t > 1.5) { B.off = B.lane === G.lane || B.warn || ents.some(e => !e.dead && e.type === 'mallow' && e.lane === B.lane && e.z < 0) ? 0 : (B.off || 0) + dt; if (B.off > 1) hint(B.lane > G.lane ? 'gor' : 'gol'); else if (hintKey !== 'tap') hint(''); }
+  if (!save.won && B.t > 1.5 && hintKey !== 'up') { B.off = B.lane === G.lane || B.warn || ents.some(e => !e.dead && e.type === 'mallow' && e.lane === B.lane && e.z < 0) ? 0 : (B.off || 0) + dt; if (B.off > 1) hint(B.lane > G.lane ? 'gor' : 'gol'); else if (hintKey !== 'tap') hint(''); }
   if (B.t < 1) { B.y = 34 * Math.pow(1 - B.t, 2); if (B.t + dt >= 1) { snd.boom(); G.shake = 1.4; dec.ring(0, 0.1, Z, 0xffffff, 24, 0.7); for (let i = 0; i < 30; i++) fxp.emit(rand(-3, 3), 0.4, Z, rand(-12, 12), rand(1, 5), rand(0, 12), rand(2, 4), rand(0.6, 1), 0x9aa8d8, 2); } } else if (!B.leap) B.y = 0;
   const rage = B.hp < B.max * 0.5; if ((B.moveT -= dt) <= 0) { const o = [0, 1, 2].filter(l => l !== B.lane); B.lane = pick(o); B.moveT = rage ? rand(1.7, 2.4) : rand(2.3, 3.2); } B.x = damp(B.x, K.LANES[B.lane] * 0.95, 3.2, dt);
   // Coney Island: the cat leaps, and its landing sends a wave down all three lanes
@@ -230,7 +243,7 @@ function update(raw) {
     if (G.goldAt.length && G.dist > G.goldAt[0]) { G.goldAt.shift(); if (Math.random() < 0.8) { const g = addGhost('gold', pick([0, 1, 2]), -52); g.stay = 5.5; snd.ready(); } }
     if (G.comboT > 0 && (G.comboT -= dt) <= 0) { G.combo = 0; } G.inv = Math.max(0, G.inv - dt);
     if (G.zoomT > 0) { G.zoomT -= dt; if (!save.zoomed) { save.zoomed = true; store(); } if (G.zoomT <= 0) { snd.zoom = false; G.inv = Math.max(G.inv, 1); } fxp.emit(G.x + rand(-0.4, 0.4), rand(0.3, 1.4), 0.9, 0, rand(0, 1), 9, rand(0.5, 1), 0.4, Math.random() < 0.5 ? 0x5effdc : 0xffa040); }
-    remind(dt);
+    remind(dt); jumpTip(dt);
     if (G.jump > 0) { G.jump += dt / G.jumpD; if (G.jump >= 1) { G.jump = 0; snd.land(); dec.ring(G.x, 0.07, 0, 0x9fb4ff, 2.2, 0.3); if (G.t - (G.buffer || -9) < 0.18) { G.buffer = -9; jump(); } } } G.y = G.jump > 0 ? 4 * G.jump * (1 - G.jump) * G.jumpH : 0;
     const tx = K.LANES[G.lane] + (G.nudge || 0); G.nudge = damp(G.nudge || 0, 0, 14, dt); const px = G.x; G.x = damp(G.x, tx, 17, dt); G.vx = damp(G.vx, (G.x - px) / Math.max(dt, 1e-3), 18, dt);
     if (G.zoomT > 0 && G.jump <= 0 && (G.stepT -= dt) <= 0) { G.stepT = 0.21; snd.stomp(); G.shake = Math.max(G.shake, 0.28); dec.ring(G.x + (G.sf = -(G.sf || 1)) * 0.6, 0.07, 0.4, 0x5effdc, 4.5, 0.35); }
@@ -283,7 +296,7 @@ function stepEnts(dt, ds, frozen) {
       if (frozen) continue; if (e.z > -1.0 && e.z < 1.0 && Math.abs(e.x - G.x) < (G.zoomT > 0 ? 2.7 : 1.2) && (e.type !== 'gold')) { if (G.zoomT > 0) bust(e); else if (G.y < 1.35) hurt(e); } if (!e.dead && e.z > 6) drop(e); continue;
     }
     if (e.kind === 'block') { const m = e.mesh; if (!frozen) roll(e, dt); m.position.z = e.z; if (e.spin) { m.rotation.x += dt * 11; m.position.y = 0.62 + (e.lift || 0) + Math.abs(Math.sin(e.z * 0.35)) * 0.12; }
-      if (frozen) continue; const dx = Math.abs(e.x - G.x); if (Math.abs(e.z) < e.half + 0.45) { if (dx < (G.zoomT > 0 ? 2.7 : G.lane !== e.lane ? 1.0 : 1.35) && !e.ok) { if (G.zoomT > 0) { smash(e); continue; } if (G.y < e.clear) { if (G.inv <= 0) hurt(e); e.ok = true; if (e.dead) continue; } else if (!e.leap) { e.leap = true; charge(K.ZOOM_PER_LEAP); } } }
+      if (frozen) continue; const dx = Math.abs(e.x - G.x); if (Math.abs(e.z) < e.half + 0.45) { if (dx < (G.zoomT > 0 ? 2.7 : G.lane !== e.lane ? 1.0 : 1.35) && !e.ok) { if (G.zoomT > 0) { smash(e); continue; } if (G.y < e.clear) { if (G.inv <= 0) hurt(e); e.ok = true; if (e.dead) continue; } else if (!e.leap) { e.leap = true; if (G.jumpH < 3) tripped(false); charge(K.ZOOM_PER_LEAP); } } }
       if (!e.passed && e.z > e.half) { e.passed = true; if ((e.type === 'cab' || e.type === 'scooter') && !e.ok && G.fromLane === e.lane && G.lane !== e.lane && G.t - G.laneT < 0.42) { addCombo(); if (e.type === 'cab') mission('taxi'); const v = points(120); charge(K.ZOOM_PER_CLOSE); snd.close(); pop('+' + v, G.x, 2.8, 0, '#9fe8ff', 32, e.type === 'cab' && G.place !== 2 ? 'taxi' : 'star'); G.hitstop = 0.03; } }
       if (e.z > 5.8) drop(e); }
   }
@@ -475,7 +488,7 @@ async function boot() {
   boneMesh = new T.InstancedMesh(props.bone(), TOY, 120); boneMesh.count = 0; boneMesh.frustumCulled = false; boneMesh.castShadow = true; E.scene.add(boneMesh); E.noMirror.push(...dec.lanes, ...dec.rings.map(r => r.m));
   if (save.gfx && Date.now() - save.gfx.t < 2592e5) E.setLevel(save.gfx.l); E.onSettle = l => { save.gfx = { l, t: Date.now() }; store(); }; G.engine = E;   // start where this device ended up last time, for three days
   document.documentElement.lang = LANG; document.documentElement.classList.toggle('kb', KEYS); document.documentElement.classList.toggle('rtl', RTL); $('#zoom p').textContent = word('tap');
-  $$('[data-i]').forEach(e => { e.innerHTML = svg(e.dataset.i) + e.innerHTML; }); fillMissions(); store(); chips('#mis'); resetRun(); board = G.board = new Board(save, store); board.wake(); dogRows(); levelRows(); levelTaps(); pickDog(save.dog); controls(); Object.assign(G, { dog, pickDog, update, startRun, move, doJump: jump, tap, finish, toMenu, save, snd, takePerk, startBoss, launch, nextLap, revive, mission, pop, banner, shareCard, addGhost, placeRow, addProp, setPlace, city, K });
+  $$('[data-i]').forEach(e => { e.innerHTML = svg(e.dataset.i) + e.innerHTML; }); fillMissions(); store(); chips('#mis'); resetRun(); board = G.board = new Board(save, store); board.wake(); dogRows(); levelRows(); levelTaps(); pickDog(save.dog); controls(); Object.assign(G, { dog, pickDog, update, startRun, move, doJump: jump, tap, finish, toMenu, save, snd, takePerk, put: addProp, startBoss, launch, nextLap, revive, mission, pop, banner, shareCard, addGhost, placeRow, addProp, setPlace, city, K });
   await step(0.75);
   // Build every shader up front so nothing stutters mid-run
   const dress = () => { const warm = [...Object.keys(GHOSTS).map(k => makeGhost(k)), ...['cab', 'cone', 'fence', 'mallow', 'heart', 'pad'].map(makeProp), makeTag('#fff', () => {})]; warm.forEach((m, i) => { m.position.set((i % 5) - 2, 1, -8); E.scene.add(m); }); trap.root.visible = true; trap.animate(0, { open: 1 }); funnel.set(0, 1, -8, 0.5); beams[0].set(v3.set(0, 1, 0), v3b.set(0, 1, -5)); arcs[0].b.set(v3, v3b); dec.ring(0, 0, 0, 0xffffff); dec.lane(0, 0, 0, -4, 0.1); boneMesh.count = 1; return warm; }, undress = warm => { warm.forEach(m => { E.scene.remove(m); m.userData.pool && m.userData.pool.push(m); }); dec.lane(0, 0, 0, 1, 0); dec.rings.forEach(r => { r.t = 1; }); arcs[0].b.hide(); beams[0].hide(); trap.root.visible = false; funnel.set(0, 0, 0, 0); }, warmUp = () => { const warm = dress(); E.render(); undress(warm); };

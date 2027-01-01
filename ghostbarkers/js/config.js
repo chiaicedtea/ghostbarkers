@@ -56,6 +56,7 @@ export const BEAM_TIME = 1.25;
 export const BEAM_MAX = 50;
 export const COMBO_TIME = 2.5;    // seconds before a combo runs out
 export const ZOOM_TIME = 4.6;     // seconds of Zoomies
+export const TIP_AHEAD = 1.0;      // the jump reminder shows this many seconds before a cone or fence
 export const REMIND_EVERY = 5;     // when the bar is full and nobody taps, the reminder comes back this often (seconds)
 export const REMIND_FOR = 2.6;     // and stays this long
 export const ZOOM_PER_BUST = 4.5;     // meter is full at 100
